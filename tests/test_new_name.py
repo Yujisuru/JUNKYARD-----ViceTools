@@ -14,12 +14,15 @@ from .test_update import copy_of, load, zipped  # noqa: E402
 def test_a_players_folder_of_the_old_name_stays_in_use(tmp_path, monkeypatch):
     for k in ("JUNKYARD_DATA", "VRC2GTAVI_DATA"):
         monkeypatch.delenv(k, raising=False)
-    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
-    assert project.data_folder() == str(tmp_path / "junkyard")
-    (tmp_path / "vrc2gtavi").mkdir()
-    assert project.data_folder() == str(tmp_path / "vrc2gtavi")
-    (tmp_path / "junkyard").mkdir()
-    assert project.data_folder() == str(tmp_path / "junkyard")
+    for k in ("XDG_DATA_HOME", "LOCALAPPDATA", "HOME", "USERPROFILE"):
+        monkeypatch.setenv(k, str(tmp_path))
+    mac = sys.platform == "darwin"
+    top, new, old = tmp_path / "Library" / "Application Support" if mac else tmp_path, *(("JUNKYARD", "VRC2GTAVI") if mac or os.name == "nt" else ("junkyard", "vrc2gtavi"))
+    assert project.data_folder() == str(top / new)
+    (top / old).mkdir(parents=True)
+    assert project.data_folder() == str(top / old)
+    (top / new).mkdir()
+    assert project.data_folder() == str(top / new)
     monkeypatch.setenv("VRC2GTAVI_DATA", "/given/before")
     assert project.data_folder() == "/given/before"
     # the updater looks for it in the same way

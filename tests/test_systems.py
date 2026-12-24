@@ -16,6 +16,7 @@ from junkyard import closet, dialog, game, launchers, server, six, system, wine 
 from vicetools import exchange, link  # noqa: E402
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="for Linux and Mac")
+linux_only = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="where Linux keeps things; a Mac has test_a_mac")
 
 
 def touch(path, text="", when=None):
@@ -50,6 +51,7 @@ def home(tmp_path, monkeypatch):
 
 # --- where the launchers are ---------------------------------------------------------------------------------------------
 
+@linux_only
 def test_every_kind_of_prefix(home, tmp_path):
     share, sd = home / ".local" / "share", tmp_path / "sdcard"
     prefix(share / "Steam" / "steamapps" / "compatdata" / "42" / "pfx")
@@ -65,6 +67,7 @@ def test_every_kind_of_prefix(home, tmp_path):
     assert wine.homes(str(home / ".wine")) == [(str(home / ".wine/drive_c/users/me/AppData/Local"), str(home / ".wine/drive_c/users/me/AppData/Roaming"))]  # not Public
 
 
+@linux_only
 def test_windows_paths(home, tmp_path):
     prefix(tmp_path / "p", drives=(("d:", str(tmp_path / "Big Drive")),))
     touch(tmp_path / "Big Drive" / "Larp" / "Bin" / "larp.exe")
@@ -76,6 +79,7 @@ def test_windows_paths(home, tmp_path):
     assert wine.path_of(r"E:\x", p) == "" == wine.path_of("larp.exe", p)
 
 
+@linux_only
 def test_the_launcher_that_is_used(home):
     now = time.time()
     pfx = home / ".local" / "share" / "Steam" / "steamapps" / "compatdata" / "42" / "pfx"
@@ -102,6 +106,7 @@ def test_the_launcher_that_is_used(home):
     assert launchers.is_game(f"{pfx}/drive_c/victory/victory.exe|{pfx}") and not launchers.is_game(f"/a/larp-launcher.exe|{pfx}") and not launchers.is_game("/larp.exe/other.exe|/larp.exe")
 
 
+@linux_only
 def test_what_the_player_picks(home, tmp_path):
     p = tmp_path / "bottle"
     local = prefix(p, "crossover")
@@ -145,6 +150,7 @@ def test_programs_for_another_system(tmp_path):
         assert six.find_six(str(picked)) == str(app)
 
 
+@linux_only
 def test_browser_folders(home):
     f = system.browser_folder
     assert f("/usr/bin/google-chrome", "/d/junkyard") == "/d/junkyard/window"
@@ -197,6 +203,7 @@ def test_the_file_window(tmp_path, monkeypatch, capsys):
     assert dialog.linux("outfit") == "/a folder/ünit.zip"
 
 
+@linux_only
 def test_sims_folder(home):
     at = home / ".local" / "share" / "Steam" / "steamapps" / "common" / "The Sims 4"
     (at / "Data" / "Client").mkdir(parents=True)
