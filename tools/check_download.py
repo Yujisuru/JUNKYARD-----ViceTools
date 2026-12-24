@@ -23,8 +23,21 @@ def start(folder: str, name: str, env: dict) -> None:
         subprocess.Popen([os.path.join(folder, name)], cwd=folder, env=env, start_new_session=True)
 
 
+def why() -> None:
+    """Start it once more, in sight, for what it says itself."""
+    app = os.path.join(sys.argv[1], "JUNKYARD.app", "Contents", "Resources", "app") if sys.platform == "darwin" else os.path.join(sys.argv[1], "app")
+    py = os.path.join(app, "python", *(("python.exe",) if os.name == "nt" else ("bin", "python3.12")))
+    for words in (["-c", "import sys, platform; print(sys.version, platform.platform(), platform.machine())"], ["-c", "import numpy, scipy.sparse.linalg, scipy.spatial, scipy.ndimage, PIL.Image, mmh3; print('libraries')"],
+                  [os.path.join(app, "start.pyw"), "--version"], [os.path.join(app, "start.pyw")]):
+        try:
+            r = subprocess.run([py, "-I", "-X", "utf8", *words], capture_output=True, timeout=25, env={**os.environ, "JUNKYARD_DATA": tempfile.mkdtemp()})
+            print("  tried", words[-1][:60], "->", r.returncode, (r.stdout + r.stderr).decode("utf-8", "replace")[-2500:], flush=True)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print("  tried", words[-1][:60], "->", type(e).__name__, str(getattr(e, "stdout", "") or e)[-1500:], str(getattr(e, "stderr", "") or "")[-2500:], flush=True)
+
+
 class Page:
-    def __init__(self, at: str, wait: int = 180):
+    def __init__(self, at: str, wait: int = 90):
         end = time.time() + wait
         while time.time() < end:
             try:
@@ -33,6 +46,7 @@ class Page:
                 return
             except (OSError, ValueError):
                 time.sleep(0.5)
+        why()
         log = os.path.join(at, "log.txt")
         sys.exit("it didn't open" + (":\n" + open(log, encoding="utf-8", errors="replace").read()[-3000:] if os.path.exists(log) else ", and wrote no log"))
 
