@@ -328,3 +328,23 @@ def test_one_file_for_both_macs():
     for i, want in ((0, intel), (1, arm)):
         cpu, _, at, size, align = struct.unpack_from(">IIIII", b, 8 + 20 * i)
         assert at % (1 << align) == 0 and b[at:at + size] == want and struct.unpack_from("<I", want, 4)[0] == cpu
+
+
+def test_a_library_that_comes_wrapped(tmp_path):
+    """scipy's libgcc_s is a universal file with one kind of Mac in it: the other half went missing once, and the app didn't open on an Intel Mac."""
+    import struct
+    spec = importlib.util.spec_from_file_location("make_unix", os.path.join(HERE, "..", "tools", "make_unix.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    thin = {c: b"\xcf\xfa\xed\xfe" + struct.pack("<II", c, 3) + bytes([k]) * 50 for k, c in ((1, m.ARM), (2, m.INTEL))}
+    wrap = lambda c: struct.pack(">II", 0xCAFEBABE, 1) + struct.pack(">IIIII", c, 3, 4096, len(thin[c]), 12) + bytes(4096 - 28) + thin[c]  # noqa: E731
+    for top, c, extra in (("arm", m.ARM, {}), ("intel", m.INTEL, {"only.dylib": thin[m.INTEL]})):
+        for n, b in {"lib/a.so": thin[c], "libgcc_s.dylib": wrap(c), "x.class": b"\xca\xfe\xba\xbe\x00\x00\x00\x34" + bytes(40), "a.py": b"1", **extra}.items():
+            p = tmp_path / top / n
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(b)
+    assert m.join(str(tmp_path / "arm"), str(tmp_path / "intel")) == 2
+    for n in ("lib/a.so", "libgcc_s.dylib"):
+        b = (tmp_path / "arm" / n).read_bytes()
+        assert m.part_of(b, m.ARM) == thin[m.ARM] and m.part_of(b, m.INTEL) == thin[m.INTEL]
+    assert (tmp_path / "arm" / "only.dylib").read_bytes() == thin[m.INTEL] and (tmp_path / "arm" / "a.py").read_bytes() == b"1"

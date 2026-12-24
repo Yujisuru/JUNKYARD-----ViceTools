@@ -110,6 +110,21 @@ def icon(name: str) -> Image.Image:
 MACH = b"\xcf\xfa\xed\xfe"
 
 
+ARM, INTEL = 0x100000C, 0x1000007
+
+
+def part_of(b: bytes, cpu: int) -> bytes:
+    """The program for one kind of Mac, from a file that may hold several (some libraries come like that, even with only one in it). b"" when it isn't there."""
+    if b[:4] == MACH:
+        return b if struct.unpack_from("<I", b, 4)[0] == cpu else b""
+    if b[:4] == b"\xca\xfe\xba\xbe" and struct.unpack_from(">I", b, 4)[0] < 20:  # a Java class starts like that too
+        for i in range(struct.unpack_from(">I", b, 4)[0]):
+            c, _, at, size, _ = struct.unpack_from(">IIIII", b, 8 + 20 * i)
+            if c == cpu:
+                return b[at:at + size]
+    return b""
+
+
 def both(arm: bytes, intel: bytes) -> bytes:
     """A universal file: a small table, then the two programs, each on a page of its own."""
     assert arm[:4] == intel[:4] == MACH, "not a program for a Mac"
@@ -123,35 +138,28 @@ def both(arm: bytes, intel: bytes) -> bytes:
 
 
 def join(arm: str, intel: str) -> int:
-    """intel's programs into arm's tree: every file of a kind that differs becomes one for both."""
+    """intel's programs into arm's tree, so that every program file there holds both kinds."""
     n = 0
-    for r, _, fs in os.walk(arm):
-        for f in fs:
-            a = os.path.join(r, f)
-            b = os.path.join(intel, os.path.relpath(a, arm))
-            with open(a, "rb") as x:
-                one = x.read()
-            if one[:4] != MACH:
-                continue
-            if not os.path.isfile(b):
-                print("  only for Apple Silicon:", os.path.relpath(a, arm))
-                continue
-            with open(b, "rb") as x:
-                two = x.read()
-            mode = os.stat(a).st_mode
-            with open(a, "wb") as x:
-                x.write(both(one, two))
-            os.chmod(a, mode)
-            n += 1
-    for r, _, fs in os.walk(intel):  # libraries that only one of them brings along
-        for f in fs:
-            b = os.path.join(r, f)
-            a = os.path.join(arm, os.path.relpath(b, intel))
-            with open(b, "rb") as x:
-                if x.read(4) == MACH and not os.path.exists(a):
-                    os.makedirs(os.path.dirname(a), exist_ok=True)
-                    shutil.copy(b, a)
-                    print("  only for Intel:", os.path.relpath(b, intel))
+    for f in sorted({os.path.relpath(os.path.join(r, f), top) for top in (arm, intel) for r, _, fs in os.walk(top) for f in fs}):
+        rows = []
+        for top in (arm, intel):
+            try:
+                with open(os.path.join(top, f), "rb") as x:
+                    rows.append(x.read())
+            except FileNotFoundError:
+                rows.append(b"")
+        halves = part_of(rows[0], ARM), part_of(rows[1], INTEL) or part_of(rows[0], INTEL)
+        if not any(halves):
+            continue  # not a program
+        at = os.path.join(arm, f)
+        if not all(halves):  # a library that only one of them brings along: its own programs ask for it, the other's don't
+            print("  only for", "Apple Silicon:" if halves[0] else "Intel:", f)
+            os.makedirs(os.path.dirname(at), exist_ok=True)
+        mode = os.stat(at if rows[0] else os.path.join(intel, f)).st_mode
+        with open(at, "wb") as x:
+            x.write(both(*halves) if all(halves) else halves[0] or halves[1])
+        os.chmod(at, mode)
+        n += all(halves)
     return n
 
 
