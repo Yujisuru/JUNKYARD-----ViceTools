@@ -1,7 +1,7 @@
 """Updates this copy of JUNKYARD from a newer download: on Windows a zip ("Update JUNKYARD.bat" runs this), on Linux a .tar.xz ("Update JUNKYARD").
 
-It runs twice, because a program can't replace the Python it runs with: first from the copy that is there (find the
-newest zip, ask, unpack it in the app's data folder), then from the unpacked new one (--finish), which moves the old
+It runs twice, because a program can't replace the Python it runs with: first from the copy that is there (ask GitHub for
+the newest release, ask the player, download and check it, unpack it in the app's data folder), then from the unpacked new one (--finish), which moves the old
 files to JUNKYARD-backup and puts its own in their place. Only files of JUNKYARD are touched. What the player made
 (mods, collections, settings, pictures) is in %LOCALAPPDATA%\\JUNKYARD (on Linux ~/.local/share/junkyard) and stays as it is.
 A Mac has no updater: there the two apps are put in place of the old ones, as with any other.
@@ -144,14 +144,27 @@ def newest_zip():
 
 GITHUB = "Yujisuru/JUNKYARD-----ViceTools"
 
-def curl(url, to, kind="application/octet-stream"):
+
+def curl(url, to, kind="application/octet-stream", more=()):
+    """An https address into a file. -> what curl says about it (see newest_release)"""
+    feed = os.environ.get("JUNKYARD_UPDATE_FEED")  # for the tests: a folder that stands for GitHub
+    if feed:
+        try:
+            shutil.copyfile(os.path.join(feed, "releases.json" if "api.github.com" in url else url.rsplit("/", 1)[-1]), to)
+        except OSError as e:
+            raise Stop(f"The download didn't work: {e}") from e
+        return ""
     exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "curl.exe")  # part of Windows 10 and 11
     exe = exe if os.path.isfile(exe) else shutil.which("curl")
     if not exe:
         raise Stop(("curl" if LINUX else "Windows' own curl.exe") + " isn't on this PC, so nothing can be downloaded. Download the new version yourself, then run this again.")
-    r = subprocess.run([exe, "-fsSL", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "20", "--retry", "2", "-A", "JUNKYARD-updater", "-H", f"Accept: {kind}", "-o", to, url], capture_output=True)
+    for extra in ((), ("--ssl-no-revoke",)):  # 35: Windows couldn't ask whether the certificate was called back (an antivirus or a proxy in the way). The certificate itself is checked all the same
+        r = subprocess.run([exe, "-fsSL", *extra, "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "20", "--retry", "2", "-A", "JUNKYARD-updater", "-H", f"Accept: {kind}", *more, "-o", to, url], capture_output=True)
+        if r.returncode != 35 or LINUX:
+            break
     if r.returncode:
         raise Stop(f"The download didn't work: {r.stderr.decode('utf-8', 'replace').strip()[:200] or f'curl said {r.returncode}'}")
+    return r.stdout.decode("utf-8", "replace")
 
 
 def repo():
@@ -168,7 +181,18 @@ def repo():
 def newest_release(name, get=curl):
     """(version, address, size, SHA-256 or '', file name) of the newest release that has a download for this system."""
     at = os.path.join(WORK, "releases.json")
-    get(f"https://api.github.com/repos/{name}/releases?per_page=20", at, "application/vnd.github+json")
+    try:
+        get(f"https://api.github.com/repos/{name}/releases?per_page=20", at, "application/vnd.github+json")
+    except Stop as e:
+        if not re.search(r"\b(?:403|429)\b", str(e)):
+            raise
+        # GitHub answers only so many of these an hour. The page of the newest release always opens, and its address ends in the version
+        end = get(f"https://github.com/{name}/releases/latest", os.path.join(WORK, "latest.html"), "text/html", ("-w", "%{url_effective}")) or ""
+        m = re.search(r"/releases/tag/v?(\d+(?:\.\d+)+)$", end.strip())
+        if not m:
+            raise
+        file = f"JUNKYARD-{m.group(1)}-" + ("Linux-x86_64.tar.xz" if LINUX else "Windows.zip")
+        return m.group(1), f"https://github.com/{name}/releases/download/{end.strip().rsplit('/', 1)[-1]}/{file}", 0, "", file
     with open(at, encoding="utf-8") as f:
         rows = json.load(f)
     best = None
@@ -176,18 +200,20 @@ def newest_release(name, get=curl):
         if r.get("draft"):
             continue
         for a in r.get("assets") or []:
-            m = re.match(r"JUNKYARD-v?(\d+(?:\.\d+)+)-" + (r"Linux-x86_64\.tar\.[xg]z$" if LINUX else r"Windows(?:-was-VRC2GTAVI)?\.zip$"), str(a.get("name")), re.I)
+            name = str(a.get("name"))
+            m = re.match(r"JUNKYARD.*Linux.*\.tar\.[xg]z$" if LINUX else r"JUNKYARD.*Windows.*\.zip$", name, re.I)
+            v = m and (re.search(r"JUNKYARD-v?(\d+(?:\.\d+)+)", name, re.I) or re.search(r"(\d+(?:\.\d+)+)", str(r.get("tag_name"))))  # its name says the version, or else the release does
             url = str(a.get("browser_download_url"))
-            if m and url.startswith("https://") and (best is None or key(m.group(1)) > key(best[0])):
+            if v and url.startswith("https://") and (best is None or key(v.group(1)) > key(best[0])):
                 d = str(a.get("digest") or "")
-                best = (m.group(1), url, int(a.get("size") or 0), d[7:].lower() if d.startswith("sha256:") else "", a["name"])
+                best = (v.group(1), url, int(a.get("size") or 0), d[7:].lower() if d.startswith("sha256:") else "", name)
     return best
 
 
 def download(rel, get=curl):
     v, url, size, sha, name = rel
     to = os.path.join(WORK, os.path.basename(name))
-    print(f"  Downloading {name}, {size / 1e6:.0f} MB ...")
+    print(f"  Downloading {name}" + (f", {size / 1e6:.0f} MB" if size else "") + " ...", flush=True)
     get(url, to)
     if size and os.path.getsize(to) != size:
         raise Stop("The download was cut short. Run this again.")
@@ -270,45 +296,66 @@ def close_one(name, folder):
         pass  # not open
 
 
+def from_github(name, now, args):
+    """(version, file, folder in it) of the newest release, downloaded; an exit code when there is nothing to do; None when that page has nothing for us."""
+    print(f"  Asking GitHub for the newest release (github.com/{name}) ...")
+    try:
+        rel = newest_release(name)
+    except Stop as e:
+        print(f"    {e}")
+        return None
+    if not rel:
+        print(f"    There is no {'Linux' if LINUX else 'Windows'} download on that page yet.")
+        return None
+    print(f"    Newest release: {rel[0]}\n")
+    if key(rel[0]) <= key(now):
+        print("  You have the newest one already. Nothing was changed.")
+        mine = newest_zip()
+        if mine and key(mine[0]) > key(now):
+            print(f"  There is a newer one on this PC, {mine[0]}: {mine[1]}\n  To use that, " + ("name it behind this command." if LINUX else "drag it onto this file."))
+        return 0
+    print(f"  What's new: https://github.com/{name}/releases")
+    if "/check" in args:
+        print(f"  Run this again without /check to update {now} to {rel[0]}.")
+        return 0
+    if "/y" not in args and not yes(f"  Update JUNKYARD and ViceTools from {now} to {rel[0]}? Your mods, settings and pictures stay."):
+        return 2
+    at = download(rel)
+    got = look_in(at)
+    if not got or got[0] != rel[0]:
+        raise Stop("The download isn't the version its page says, so it wasn't used.")
+    return got[0], at, got[1]
+
+
 def begin(args):
-    ask = "/y" not in args
     given = [a for a in args if a not in OPTIONS]
-    now = version_of(HERE) or "0"
-    print(f"\n  JUNKYARD updater\n  =================\n\n  This copy: {now}\n  {HERE}\n")
+    now, ask = version_of(HERE) or "0", "/y" not in args
+    print(f"\n  JUNKYARD updater\n  ================\n\n  This copy: {now}\n  {HERE}\n")
     os.makedirs(WORK, exist_ok=True)
+    best = None
     if given:
         got = look_in(given[0])
         if not got:
             raise Stop(f"{given[0]} isn't a JUNKYARD {'package for Linux' if LINUX else 'Windows zip'} that this updater can use, or it wasn't downloaded completely.")
         best = (got[0], given[0], got[1])
     else:
-        name, rel = repo(), None
+        name = repo()
         if name:
-            print(f"  Asking GitHub ({name}) for the newest release ...")
-            try:
-                rel = newest_release(name)
-            except Stop as e:
-                print(f"  {e}")
-        print("  Looking for a downloaded " + ("package" if LINUX else "zip") + " (this folder, Downloads, Desktop) ...")
-        best = newest_zip()
-        if rel and key(rel[0]) > key(now) and (best is None or key(rel[0]) > key(best[0])):
-            print(f"  Newest release: {rel[0]}")
-            if "/check" in args:
-                print(f"  Run this again without /check to update {now} to {rel[0]}.")
-                return 0
-            if ask and not yes(f"  Download it and update {now} to {rel[0]}?"):
-                return 2
-            ask = False
-            at = download(rel)
-            got = look_in(at)
-            if not got or got[0] != rel[0]:
-                raise Stop("The download isn't the version its page says, so it wasn't used.")
-            best = (got[0], at, got[1])
-    if best is None:
-        raise Stop(f"No JUNKYARD {'package' if LINUX else 'zip'} was found. Download the new {DOWNLOAD}, then run this again" + (" (or name the file behind it)." if LINUX else ", or drag the zip onto this file."))
-    print(f"  Found {best[0]}: {best[1]}\n")
+            best = from_github(name, now, args)
+            if isinstance(best, int):
+                return best
+        if best:
+            ask = False  # asked and answered
+        else:
+            print("  Looking for a " + ("package" if LINUX else "zip") + " you downloaded (this folder, Downloads, Desktop) ...")
+            best = newest_zip()
+            if best is None:
+                raise Stop(f"No JUNKYARD {'package' if LINUX else 'zip'} was found here either. " + (f"Try again later, or get {DOWNLOAD} from https://github.com/{name}/releases and " if name else f"Download the new {DOWNLOAD} and ")
+                           + ("name it behind this command." if LINUX else "drag it onto this file."))
+    if best[1] != os.path.join(WORK, os.path.basename(best[1])):
+        print(f"  Found {best[0]}: {best[1]}\n")
     if key(best[0]) == key(now) and not given:
-        print("  You have the newest one already. Nothing was changed.")
+        print("  That is the version you have. Nothing was changed.")
         return 0
     if key(best[0]) < key(now):
         print("  That is older than this copy. Nothing was changed.")
@@ -320,6 +367,8 @@ def begin(args):
         return 2
     close_app()
     new = unpack(best[1], best[2])
+    if os.path.dirname(best[1]) == WORK:  # what this downloaded isn't needed any more
+        os.remove(best[1])
     if LINUX:  # a program's files can be replaced there while it runs, so one go does it
         return subprocess.call([os.path.join(new, *PYTHON.split("/")), "-I", "-X", "utf8", os.path.join(new, "app", "update.py"), "--finish", HERE, *(["/nostart"] if "/nostart" in args else [])])
     return GO_ON

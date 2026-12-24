@@ -1068,8 +1068,8 @@ const loadStatus = guard(async fresh => {
 });
 const GITHUB = 'https://github.com/Yujisuru/JUNKYARD-----ViceTools';
 const SYSTEMS = {
-  windows: {name: 'Windows', pc: 'PC', get: '', six: 'sixng.exe', where: '', update: 'Update looks on GitHub and among your downloads, and asks before it changes anything. "Update JUNKYARD.bat" in the app\'s folder does the same.', exe: n => n + '.exe'},
-  linux: {name: 'Linux', pc: 'PC', get: ' for Linux', six: 'sixng', where: 'It looks in the Wine and Proton prefixes of Steam, Lutris, Heroic, Bottles and umu. You can choose a whole prefix too. PengVIn can\'t load these mods. ', update: 'Update looks on GitHub and among your downloads, and asks before it changes anything. "Update JUNKYARD" in the app\'s folder does the same.', exe: n => n},
+  windows: {name: 'Windows', pc: 'PC', get: '', six: 'sixng.exe', where: '', update: 'Update gets the newest JUNKYARD and ViceTools straight from GitHub, and asks before it changes anything. "Update JUNKYARD.bat" in the app\'s folder does the same.', exe: n => n + '.exe'},
+  linux: {name: 'Linux', pc: 'PC', get: ' for Linux', six: 'sixng', where: 'It looks in the Wine and Proton prefixes of Steam, Lutris, Heroic, Bottles and umu. You can choose a whole prefix too. PengVIn can\'t load these mods. ', update: 'Update gets the newest JUNKYARD and ViceTools straight from GitHub, and asks before it changes anything. "Update JUNKYARD" in the app\'s folder does the same.', exe: n => n},
   mac: {name: 'macOS', pc: 'Mac', get: ' for macOS', six: 'SixNG.app', where: 'For WinMac, choose the folder with winmac.exe (inside its target folder), and start it with WINMAC_MODS=1. For CrossOver, you can choose the whole bottle. ', update: 'Download the new version and put its two apps in place of the old ones.', exe: n => n},
 };
 const sys = () => SYSTEMS[S.st?.system] || SYSTEMS.windows;

@@ -34,3 +34,4 @@ jobs:
       - run: python -m pytest -q
         env:
           PYTHONUTF8: "1"
+          JUNKYARD_NET: "1"  # the updater's way to GitHub is tried for real

@@ -208,3 +208,139 @@ def test_it_covers_the_whole_folder():
     for n in __import__("re").findall(r'"([^"/]+\.(?:txt|md|cmd|bat|exe|pyw))"|"(LICENSE)"', text.split("ignore = shutil")[1].split("lic = ")[0]):
         n = n[0] or n[1]
         assert n in u.OURS or f"app/{n}" in u.OURS, n
+
+
+def release(feed, version, data, name="JUNKYARD-{}-Windows.zip", **more):
+    """A folder that stands for GitHub (JUNKYARD_UPDATE_FEED), with one release."""
+    feed.mkdir(exist_ok=True)
+    name = name.format(version)
+    (feed / name).write_bytes(data)
+    row = {"name": name, "browser_download_url": f"https://github.com/x/y/releases/download/v{version}/{name}", "size": len(data), "digest": "sha256:" + __import__("hashlib").sha256(data).hexdigest(), **more}
+    (feed / "releases.json").write_text(json.dumps([{"tag_name": f"v{version}", "assets": [row]}]))
+    return feed
+
+
+@pytest.fixture
+def github(place, monkeypatch):
+    tmp, down, old = place
+    monkeypatch.setenv("JUNKYARD_UPDATE_FEED", str(tmp / "feed"))
+    u = load(old)
+    monkeypatch.setattr(u, "GITHUB", "some-one/JUNKYARD")
+    return tmp, down, old, u
+
+
+def test_straight_from_the_release(github, monkeypatch, capsys):
+    tmp, down, old, u = github
+    make(tmp, "0.11.5", down / "JUNKYARD-0.11.5-Windows.zip")  # what lies in Downloads doesn't matter when GitHub answers
+    release(tmp / "feed", "0.12.0", make(tmp, "0.12.0", tmp / "z.zip").read_bytes())
+    assert u.main(["/check"]) == 0
+    said = capsys.readouterr().out
+    assert "github.com/some-one/JUNKYARD" in said and "to update 0.11.0 to 0.12.0" in said and "0.11.5" not in said
+    asked = []
+    monkeypatch.setattr("builtins.input", lambda q: asked.append(q) or "n")
+    assert u.main([]) == 2 and "ViceTools from 0.11.0 to 0.12.0" in asked[0] and not (tmp / "data" / "update" / "new").exists()
+    monkeypatch.setattr("builtins.input", lambda q: asked.append(q) or "y")
+    assert u.main([]) == u.GO_ON and len(asked) == 2  # asked once, not again after the download
+    said = capsys.readouterr().out
+    assert "matches the release's SHA-256" in said and u.version_of(os.path.join(u.WORK, "new")) == "0.12.0"
+    assert not [n for n in os.listdir(u.WORK) if n.endswith(".zip")]
+
+
+def test_nothing_newer_on_github(github, capsys):
+    tmp, down, old, u = github
+    release(tmp / "feed", "0.11.0", b"never read")
+    assert u.main(["/y"]) == 0
+    said = capsys.readouterr().out
+    assert "newest one already" in said and "drag it" not in said
+    make(tmp, "0.12.0", down / "JUNKYARD-0.12.0-Windows.zip")
+    assert u.main(["/y"]) == 0 and "drag it onto this file" in capsys.readouterr().out  # told, not taken
+
+
+def test_when_github_has_nothing(github, capsys):
+    tmp, down, old, u = github
+    assert u.main(["/y"]) == 1 and "https://github.com/some-one/JUNKYARD/releases" in capsys.readouterr().out  # no internet
+    (tmp / "feed").mkdir()
+    (tmp / "feed" / "releases.json").write_text("[]")
+    assert u.main(["/y"]) == 1 and "no Windows download on that page yet" in capsys.readouterr().out
+    make(tmp, "0.12.0", down / "JUNKYARD-0.12.0-Windows.zip")
+    assert u.main(["/y"]) == u.GO_ON and (down / "JUNKYARD-0.12.0-Windows.zip").exists()  # a zip of the player's stays
+
+
+def test_a_download_that_was_changed(github, capsys):
+    tmp, down, old, u = github
+    release(tmp / "feed", "0.12.0", make(tmp, "0.12.0", tmp / "z.zip").read_bytes(), digest="sha256:" + "0" * 64)
+    assert u.main(["/y"]) == 1 and "doesn't match" in capsys.readouterr().out and u.version_of(old) == "0.11.0"
+
+
+def test_a_file_with_another_name(github):
+    tmp, down, old, u = github
+    release(tmp / "feed", "0.12.0", b"x", name="JUNKYARD.Windows.zip")
+    os.makedirs(u.WORK)
+    assert u.newest_release("some-one/JUNKYARD")[0] == "0.12.0"
+    release(tmp / "feed", "0.12.0", b"x", name="JUNKYARD-{}-macOS.zip")
+    assert u.newest_release("some-one/JUNKYARD") is None
+
+
+def test_when_github_was_asked_too_often(github):
+    tmp, down, old, u = github
+    os.makedirs(u.WORK)
+
+    def get(url, to, kind="", more=()):
+        if "api.github.com" in url:
+            raise u.Stop("The download didn't work: curl: (22) The requested URL returned error: 403")
+        assert url == "https://github.com/a/b/releases/latest"
+        return "https://github.com/a/b/releases/tag/v0.12.0"
+    assert u.newest_release("a/b", get)[:2] == ("0.12.0", "https://github.com/a/b/releases/download/v0.12.0/JUNKYARD-0.12.0-Windows.zip")
+
+    def gone(url, to, kind="", more=()):
+        raise u.Stop("The download didn't work: curl: (6) Could not resolve host")
+    with pytest.raises(u.Stop, match="resolve"):
+        u.newest_release("a/b", gone)
+
+
+@pytest.mark.skipif(not os.environ.get("JUNKYARD_NET"), reason="goes on the internet: set JUNKYARD_NET=1")
+def test_curl_and_the_real_github(place, monkeypatch):
+    """The system's own curl, GitHub's way to its files, and a file whose SHA-256 is known."""
+    tmp, down, old = place
+    u = load(old)
+    os.makedirs(u.WORK)
+    url = "https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.2.5/vicerpf_mods.dll"
+    at = u.download(("0.2.5", url, 0, "345c13d16087f68435574a35525fad9b110b6db51bbcfe0513bc300c277df789", "vicerpf_mods.dll"))
+    assert os.path.getsize(at) > 10000
+    end = u.curl("https://github.com/0x000NULL/vicerpf-modloader/releases/latest", str(tmp / "l.html"), "text/html", ("-w", "%{url_effective}"))
+    assert "/releases/tag/v" in end
+    with pytest.raises(u.Stop, match="404"):
+        u.curl("https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.0.0/none", str(tmp / "n"))
+
+
+@pytest.mark.skipif(os.name != "nt", reason="runs the real .bat")
+def test_the_bat_itself(place):
+    """Update JUNKYARD.bat on a real Windows, from a double-click to the new version in its place."""
+    import shutil
+    import subprocess
+    tmp, down, old = place
+    py = tmp / "py"
+    skip = shutil.ignore_patterns("test", "tests", "site-packages", "idlelib", "tkinter", "ensurepip", "__pycache__", "turtledemo", "lib2to3")
+    shutil.copytree(os.path.join(sys.base_prefix, "Lib"), py / "Lib", ignore=skip)
+    shutil.copytree(os.path.join(sys.base_prefix, "DLLs"), py / "DLLs")
+    for n in os.listdir(sys.base_prefix):
+        if n.lower().endswith(".dll") or n.lower() == "python.exe":
+            shutil.copy(os.path.join(sys.base_prefix, n), py)
+    here = tmp / "My Apps (new) & more"
+    for v, at in (("0.21.0", here / "JUNKYARD"), ("0.22.0", tmp / "n")):
+        copy_of(at, v, {"my notes.txt": "keep"} if v == "0.21.0" else {})
+        shutil.rmtree(at / "app" / "python")
+        shutil.copytree(py, at / "app" / "python")
+        shutil.copy(os.path.join(HERE, "..", "tools", "windows", "Update JUNKYARD.bat"), at)
+    for at in (here / "JUNKYARD", tmp / "n"):  # the real address in it; what answers is the folder "feed"
+        shutil.copy(SRC, at / "app" / "update.py")
+    release(tmp / "feed", "0.22.0", zipped(tmp / "n", tmp / "n.zip").read_bytes())
+    env = {**os.environ, "JUNKYARD_UPDATE_FEED": str(tmp / "feed")}
+    go = lambda *a: subprocess.run(["cmd", "/d", "/c", "Update JUNKYARD.bat", *a, "/nopause"], cwd=here / "JUNKYARD", env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300)  # noqa: E731
+    r = go("/check")
+    assert "to update 0.21.0 to 0.22.0" in r.stdout and "Yujisuru" in r.stdout, r.stdout + r.stderr
+    r = go("/y")
+    assert r.returncode == 0 and "Done: 0.21.0 is now 0.22.0" in r.stdout, r.stdout + r.stderr
+    old = here / "JUNKYARD"
+    assert (old / "README.md").read_text() == "0.22.0" and (old / "my notes.txt").read_text() == "keep" and (old / "JUNKYARD-backup" / "0.21.0" / "README.md").read_text() == "0.21.0"
+    assert "newest one already" in go("/y").stdout

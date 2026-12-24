@@ -54,3 +54,16 @@ jobs:
         run: codesign --verify --deep --verbose=2 unpacked/JUNKYARD/JUNKYARD.app unpacked/JUNKYARD/ViceTools.app
       - name: Open JUNKYARD and ViceTools
         run: python -X utf8 tools/check_download.py unpacked/JUNKYARD
+      - name: An older copy updates itself straight from this release
+        if: runner.os != 'macOS'
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          MSYS_NO_PATHCONV: "1"
+        run: |
+          mkdir older && cp -r unpacked/JUNKYARD older/ && cd older/JUNKYARD
+          sed -i 's/^__version__ = .*/__version__ = "0.0.1"/' app/junkyard/__init__.py
+          if [ "$RUNNER_OS" = Windows ]; then cmd /d /c "Update JUNKYARD.bat" /y /nopause < /dev/null; else "./Update JUNKYARD" /y /nostart; fi | tr '\r' '\n' | grep '[^ ]' | tee said.txt
+          grep "Asking GitHub" said.txt
+          grep "matches the release's SHA-256" said.txt
+          grep "0.0.1 is now" said.txt
+          grep "__version__ = \"${TAG#v}\"" app/junkyard/__init__.py

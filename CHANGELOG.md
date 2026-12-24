@@ -1,5 +1,11 @@
 # What changed
 
+## 0.21.2
+
+- **Update goes straight to the releases on GitHub**, as Kerosene's does: it shows the newest version, asks once, downloads and checks it, and puts both programs in place. It looks
+  among your downloads only when GitHub doesn't answer.
+- When GitHub has been asked too often from your address, it finds the newest release another way.
+
 ## 0.21.1
 
 - Update looks for new versions on GitHub by itself, on Windows and Linux. A Mac gets a button to the download page.

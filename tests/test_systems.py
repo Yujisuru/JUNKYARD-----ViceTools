@@ -275,7 +275,7 @@ def test_updating_the_linux_package(linux):
             break
         time.sleep(0.1)
     assert "0.22.0" in (old / "started.txt").read_text()
-    assert "newest one already" in go("/y").stdout
+    assert "the version you have" in go("/y").stdout
 
 
 def test_an_update_that_was_cut_off(linux):

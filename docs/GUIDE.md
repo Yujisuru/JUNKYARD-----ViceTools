@@ -6,12 +6,12 @@ Everything the app does, page by page. For a first look see the [README](../READ
 
 **Mac:** download the new zip and put its two apps in place of the old ones.
 
-**Windows and Linux:** press Update in Setup, or start `Update JUNKYARD` in the app's folder (on Windows you can also drag a zip you downloaded onto it). It works the way Kerosene's
+**Windows and Linux:** double-click `Update JUNKYARD.bat` in the app's folder (`Update JUNKYARD` on Linux), or press Update in Setup. It works the way Kerosene's
 `update.bat` does:
 
-- it asks GitHub for the newest release, downloads it if you say yes, and checks it against the SHA-256 that GitHub lists;
-- it also finds the newest one you downloaded, in the app's folder, the one above it, Downloads and Desktop, says which version you have
-  and which it found, and asks before it changes anything (`/check` only looks);
+- it asks GitHub for [the newest release](https://github.com/Yujisuru/JUNKYARD-----ViceTools/releases), shows it beside the version you have, and asks before it changes anything (`/check` only looks);
+- it downloads it and checks it against the SHA-256 that GitHub lists: a download that doesn't match isn't used;
+- only when GitHub doesn't answer does it look for a zip in the app's folder, the one above it, Downloads and Desktop. You can also drag one onto the .bat;
 - it closes the app, moves the old files to `JUNKYARD-backup`, puts the new ones in place and starts the app again. If a file
   can't be replaced, the old version goes back;
 - coming from VRC2GTAVI (0.19 or older)? Its own `Update VRC2GTAVI.bat` does the step: drag the JUNKYARD zip

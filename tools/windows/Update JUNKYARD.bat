@@ -2,20 +2,22 @@
 rem =================================================================================================
 rem  JUNKYARD - updater
 rem
-rem  Double-click this file. Or download the new JUNKYARD-...-Windows.zip yourself and drag it onto this.
+rem  Double-click this file to update JUNKYARD and ViceTools to the newest release on GitHub:
+rem  https://github.com/Yujisuru/JUNKYARD-----ViceTools/releases
 rem
 rem  What it does, and nothing else:
-rem   - looks for the newest JUNKYARD zip in this folder, the folder above it, Downloads and Desktop;
-rem   - shows which version you have and which it found, and asks before changing anything;
+rem   - asks GitHub for the newest release, shows it beside the version you have, and asks before changing anything;
+rem   - downloads it over HTTPS with Windows' own curl.exe, and checks it against the SHA-256 that GitHub lists: a
+rem     download that doesn't match isn't used;
 rem   - closes JUNKYARD and ViceTools, moves its old files to the JUNKYARD-backup folder here, puts the new ones in
 rem     their place and starts it again. If something goes wrong, the old files go back.
 rem  Your mods, collections, settings and pictures stay: they are in %LOCALAPPDATA%\JUNKYARD, not here
 rem  (in %LOCALAPPDATA%\VRC2GTAVI if you had it under its first name).
 rem  Other files you keep in this folder are not touched. It never puts an older version over a newer one.
 rem
-rem  It asks GitHub for the newest release first (github.com/Yujisuru/JUNKYARD-----ViceTools) and downloads it for you,
-rem  through Windows' own curl.exe. To use only zips you downloaded yourself, write the word off in a file called
-rem  update-from.txt here.
+rem  Only when GitHub doesn't answer does it look for a JUNKYARD zip in this folder, the folder above it, Downloads
+rem  and Desktop. You can also drag a zip onto this file. To keep it off the internet, write the word off in a file
+rem  called update-from.txt here. Nothing about you or your PC is sent anywhere: it only downloads.
 rem
 rem  Options: /check  only say what would happen    /y  don't ask    /nopause  don't wait at the end
 rem =================================================================================================

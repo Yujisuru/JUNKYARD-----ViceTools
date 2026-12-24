@@ -228,10 +228,11 @@ Your save and wardrobe aren't changed. The game reads its clothes once, when it 
 
 ## Guide: update, undo, remove
 
-- **Update on Windows and Linux:** press **Update** in Setup, or start `Update JUNKYARD` in the app's folder. It looks for a newer release here on GitHub and among
-  your downloads, asks, checks the download, and keeps the old version in `JUNKYARD-backup`. Your mods, settings and pictures stay.
+- **Update on Windows and Linux:** double-click `Update JUNKYARD.bat` in the app's folder (`Update JUNKYARD` on Linux), or press **Update** in Setup. It gets the newest JUNKYARD
+  and ViceTools straight from [the releases here](../../releases/latest), asks first, checks the download, and keeps the old version in `JUNKYARD-backup`. Your mods, settings and
+  pictures stay.
 - **Update on a Mac:** download the new zip and put its two apps in place of the old ones.
-- **Without the internet:** download the new version yourself, or write `off` in a text file `update-from.txt` beside the updater. Then it only looks among your downloads.
+- **Without the internet:** drag a zip you downloaded onto the .bat (on Linux, name it behind the command).
 - **Undo:** "Undo in game" takes everything of JUNKYARD out of the mods folder. The game has its own clothes again.
 - **Remove:** press "Undo in game", then delete the folder (or the two apps). To delete your mods and settings too, delete
   [their folder](#how-junkyard-works).
