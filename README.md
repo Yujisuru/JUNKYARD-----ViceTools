@@ -21,7 +21,8 @@ JUNKYARD does the job of Penumbra, ViceTools the job of TexTools, if you know Fi
 or Mac**, run on your own computer and are free software (GPL-3.0).
 
 > **Experimental.** Swaps have been seen in the game. The newer fitting (since 0.18) and what ViceTools makes are tested up to the installed
-> files, not in the game yet. Start with one piece. The Linux version is tested with a pretend game, and nobody has started the Mac version on a Mac yet.
+> files, not in the game yet. Start with one piece. The Linux and Mac versions open and work on real computers, but haven't been tried
+> with the real game yet.
 > **PC only:** a standard PS5 or Xbox can't load this modded clothing.
 
 ![JUNKYARD: Lucia on the stage, her wardrobe beside her](docs/images/junkyard.png)
@@ -357,7 +358,8 @@ and the last steps, no outfit files.
 
 ## Questions
 
-**Is the Mac version tested?** Not on a Mac. It was put together and checked file by file on Linux. Please say in an issue what works and what doesn't.
+**Is the Mac version tested?** GitHub opens both apps on real Macs, Apple Silicon and Intel, and has them bring in an outfit and make clothes. Nobody has tried
+them with GTA VI on a Mac yet. Please say in an issue what works and what doesn't.
 
 **Does it work on PS5 or Xbox?** No. A console can't load mods, and JUNKYARD can't change that.
 

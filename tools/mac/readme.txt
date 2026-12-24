@@ -8,9 +8,9 @@ START
 3. Open JUNKYARD. It shows in Chrome, Edge, Brave or Chromium as a window of its own, else in your usual browser.
 It needs macOS 12.3 or later, on Apple Silicon or Intel.
 
-NEW AND UNTRIED
-The Mac version was put together without a Mac: nobody has started it on one yet. GTA VI on a Mac is itself at an early
-stage. Importing, fitting and making clothes don't need the game. Please say what works and what doesn't.
+NEW
+Both apps were opened and tried on Macs with Apple Silicon and Intel, but not with GTA VI, which is itself at an early stage
+on a Mac. Importing, fitting and making clothes don't need the game. Please say what works and what doesn't.
 
 THE GAME ON A MAC
 - WinMac loads mods from the "mods" folder beside its winmac.exe, inside its target folder, when it is started with

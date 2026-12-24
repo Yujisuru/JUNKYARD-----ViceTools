@@ -4,6 +4,7 @@
 
 - Update looks for new versions on GitHub by itself, on Windows and Linux. A Mac gets a button to the download page.
 - "Report a problem" in Setup opens the form on GitHub.
+- GitHub tests every change on Windows, Linux and Mac, and opens the downloads on real computers of each kind.
 - Smaller downloads: parts of the libraries that nothing here uses are left out. Linux's is a `.tar.xz` now.
 
 ## 0.21.0
@@ -11,7 +12,7 @@
 - **JUNKYARD and ViceTools for Linux and Mac**, each as one download with everything in it.
 - **Linux:** finds the launchers inside the Wine and Proton prefixes of Steam, Lutris, Heroic, Bottles and umu, and sees which one runs the game. Has the
   desktop's own file window, an updater, and a button that puts both programs in the app menu.
-- **Mac:** two apps for Apple Silicon and Intel. Looks in CrossOver's bottles and beside WinMac. Not tried on a Mac yet.
+- **Mac:** two apps for Apple Silicon and Intel. Looks in CrossOver's bottles and beside WinMac.
 - Setup asks for the tools of your system, and says so when a tool is the one for Windows.
 - A much longer README, with guides and how both programs work.
 

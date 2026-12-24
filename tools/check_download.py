@@ -86,7 +86,11 @@ def main(folder: str) -> None:
         for name, at in (("ViceTools", "ViceTools"), ("JUNKYARD", "")):
             subprocess.run(["/usr/bin/open", os.path.join(folder, name + ".app")], check=True, timeout=120)
             p = Page(os.path.join(os.path.expanduser("~/Library/Application Support/JUNKYARD"), at))
-            print(f"{name}.app opened by a double-click: {p.ask('/api/state')['version']}")
+            time.sleep(12)
+            seen = subprocess.run(["/bin/ps", "-axww", "-o", "command="], capture_output=True).stdout.decode("utf-8", "replace")
+            window = next((x.split(".app/")[0].split("/")[-1] for x in seen.splitlines() if f"--app=http://127.0.0.1:{p.r['port']}" in x and "Helper" not in x), "none of its own")
+            print(f"{name}.app opened by a double-click: {p.ask('/api/state')['version']}, its window: {window}")
+            subprocess.run(["/usr/sbin/screencapture", "-x", f"{name}.png"], timeout=60)
             p.ask("/api/quit", {})
 
 
