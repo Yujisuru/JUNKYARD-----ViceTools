@@ -364,12 +364,7 @@ them with GTA VI on a Mac yet. Please say in an issue what works and what doesn'
 
 **Does it work on PS5 or Xbox?** No. A console can't load mods, and JUNKYARD can't change that.
 
-**Can I be banned?** It is made for story mode on your own computer. Don't take modded files online.
-
 **Does it change my save?** No. It doesn't open saves.
-
-**May I share an outfit I put into the game?** Only if its creator allows it. Most Booth terms and many Sims creators let you change an outfit for
-yourself, not pass it on.
 
 **Are game files included?** No. No files, pictures or models of the game are in this repository or the download. They are read from your own copy.
 
