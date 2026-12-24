@@ -5,11 +5,11 @@
 - **JUNKYARD** is the mod manager. It takes in an outfit, fits it to Lucia or Jason, puts each piece on a garment of the game and installs it.
 - **ViceTools** is the workshop. It makes new clothes and changes existing ones in 3D, then sends them to JUNKYARD.
 
-If you know Final Fantasy XIV modding: JUNKYARD does the job of Penumbra, ViceTools the job of TexTools. Both come in one folder, run on your own
+JUNKYARD does the job of Penumbra, ViceTools the job of TexTools. Both come in one folder, run on your own
 computer and are free software (GPL-3.0).
 
 > **Experimental.** Swaps have been seen in the game. The newer fitting (since 0.18) and what ViceTools makes are tested up to the installed
-> files, not in the game yet. Start with one piece. **PC only:** a PS5 or Xbox can't load mods.
+> files, not in the game yet. Start with one piece. **PC only:** a standard PS5 or Xbox can't load these modded clothing.
 
 ![JUNKYARD: Lucia on the stage, her wardrobe beside her](docs/images/junkyard.png)
 
