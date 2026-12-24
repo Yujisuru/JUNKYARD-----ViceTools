@@ -55,7 +55,7 @@ or Mac**, run on your own computer and are free software (GPL-3.0).
 | **GTA VI on it**, with a launcher that loads mods | VIctory, larp, larp-more-better, darner or VODKA. On Linux through Wine or Proton, on a Mac through WinMac or CrossOver. |
 | **[vicerpf](https://github.com/0x000NULL/vicerpf/releases)** | Free. Reads your game and installs the swaps. Take the one for your system. |
 | **About 7 GB free** | For the rebuilt game archive in the mods folder. |
-| [Kerosene](https://github.com/ACDevkit/Kerosene) 0.14.5 or newer | Optional: the menu in the game that puts the clothes on. |
+| [Kerosene](https://github.com/ACDevkit/Kerosene) 0.14.5 or newer | The menu in the game that puts the clothes on. |
 | [SixNG](https://github.com/holdmysocks/SixNG/releases) | Optional: real colours and prints, and characters with their real face, skin and hair. |
 | [Blender](https://www.blender.org) 3.6 or newer | Optional: for work beyond ViceTools' own tools. |
 
