@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ViceTools</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="shapes.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="vt">
+<header class="bar">
+  <h1 class="logo"><img src="logo.svg" alt="" width="34" height="34"><span>Vice<b>Tools</b></span></h1>
+  <div class="proj" id="proj"></div>
+  <button type="button" class="round" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg class="i"><use href="#undo-2"/></svg></button>
+  <button type="button" class="round" id="redo" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><svg class="i"><use href="#redo-2"/></svg></button>
+  <span class="grow"></span>
+  <button type="button" class="pill" id="link-pill"><i class="dot"></i><span>JUNKYARD</span></button>
+  <button type="button" class="soft" id="blender" title="Work on it in Blender, on the lead's body"><svg class="i"><use href="#box"/></svg>Open in Blender</button>
+  <button type="button" class="main" id="send-btn"><svg class="i"><use href="#send"/></svg>Send to JUNKYARD</button>
+</header>
+<main class="desk">
+  <section class="side" aria-label="Start with">
+    <div class="tabs" role="tablist" id="ltabs">
+      <button type="button" role="tab" data-ltab="make" aria-selected="true">Create</button>
+      <button type="button" role="tab" data-ltab="game" aria-selected="false">Game clothes</button>
+      <button type="button" role="tab" data-ltab="mine" aria-selected="false">Projects</button>
+    </div>
+    <div class="pane" id="left"></div>
+  </section>
+  <section class="mid" aria-label="The piece">
+    <div class="stage" id="stage">
+      <canvas id="view" tabindex="0" aria-label="3D view: drag to turn, scroll to zoom, right-drag to move"></canvas>
+      <svg class="cutline" id="cutline" aria-hidden="true"><line/></svg>
+      <p class="no3d" id="no3d" hidden>The 3D view can't start on this computer, and ViceTools needs it.</p>
+      <div class="stage-tools">
+        <button type="button" class="chip" id="v-front">Front</button>
+        <button type="button" class="chip" id="v-back">Back</button>
+        <select id="v-pose" class="chip" aria-label="Pose" title="See how the piece moves"><option value="">Pose: standing</option><option value="relaxed">Arms down</option><option value="bent">Arms bent</option><option value="hip">Hand on hip</option><option value="up">Arms up</option><option value="walk">Walking</option><option value="lean">Leaning forward</option><option value="sit">Sitting</option></select>
+        <select id="v-model" class="chip" aria-label="Who wears it" title="Who wears it on the stage"></select>
+        <button type="button" class="chip" id="v-plain" aria-pressed="false">Clay</button>
+        <button type="button" class="chip" id="v-wire" aria-pressed="false">Mesh lines</button>
+      </div>
+      <div class="tools" id="tools" role="toolbar" aria-label="Tools" aria-orientation="vertical"></div>
+      <div class="opts" id="opts" hidden></div>
+      <div class="hello" id="hello" hidden>
+        <h2>Make clothes for GTA VI</h2>
+        <p>Pick a kind of clothing on the left to start a new piece, open one of the game's own, or drop a model here (.glb, .fbx, .obj, .unitypackage, .package).</p>
+      </div>
+      <div class="busy" id="busy" hidden><span class="spin"></span><span id="busy-x">Working</span></div>
+    </div>
+  </section>
+  <section class="side" aria-label="Details">
+    <div class="tabs" role="tablist" id="rtabs">
+      <button type="button" role="tab" data-rtab="model" aria-selected="true">Model</button>
+      <button type="button" role="tab" data-rtab="picture" aria-selected="false">Picture</button>
+      <button type="button" role="tab" data-rtab="wear" aria-selected="false">Wear</button>
+      <button type="button" role="tab" data-rtab="options" aria-selected="false">Options</button>
+      <button type="button" role="tab" data-rtab="pack" aria-selected="false">Pack</button>
+    </div>
+    <div class="pane" id="right"></div>
+  </section>
+</main>
+<p class="legal">
+  <a href="https://github.com/NotHGM/save-garage">Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)</a>.
+  A modified version, not the official one, and not made, checked or supported by NotHGM. <button type="button" id="credits-open">Credits</button>
+</p>
+<dialog id="dlg" aria-labelledby="dlg-t"></dialog>
+<div class="over" id="over" hidden><p>Drop it to bring it in</p></div>
+<div class="toasts" id="toasts" role="status" aria-live="polite" popover="manual"></div>
+<div class="gone" id="gone" popover="manual"><div><h2>ViceTools has stopped</h2><p>Everything you did is kept. Close this window and open ViceTools again from its icon.</p></div></div>
+<div id="icons" hidden></div>
+<input type="file" id="model-file" hidden multiple accept=".glb,.gltf,.fbx,.obj,.vrm,.unitypackage,.package,.zip,.png,.jpg,.jpeg,.tga,.bmp">
+<input type="file" id="pic-file" hidden accept=".png,.jpg,.jpeg,.webp,.bmp,.tga">
+<script type="module" src="app.js"></script>
+</body>
+</html>

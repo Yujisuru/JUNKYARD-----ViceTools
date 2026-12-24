@@ -1,0 +1,10 @@
+name: An idea
+description: Something JUNKYARD or ViceTools should be able to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+      description: Say what you want to get done. If another tool does it (Penumbra, TexTools, Blender), say which.
+    validations: {required: true}

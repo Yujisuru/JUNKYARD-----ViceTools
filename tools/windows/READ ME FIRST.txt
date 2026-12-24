@@ -1,0 +1,102 @@
+JUNKYARD - VRChat and Sims 4 clothes in place of GTA VI clothes
+(called VRC2GTAVI up to version 0.19)
+
+START
+1. Unzip the whole folder somewhere (not inside the zip).
+2. Open JUNKYARD. Windows may say it protected your PC, because this program isn't signed:
+   choose "More info", then "Run anyway". If it doesn't open, use "Start JUNKYARD.cmd".
+
+USE
+1. Drop your outfit in: a VRChat .unitypackage, .fbx or .glb, a Sims 4 .package, or the .zip they came in.
+2. Press "Place all for me", or pick a piece and then the GTA garment it takes the place of.
+3. Drag the sliders if a piece sits wrong. "Pose" above the stage shows how it moves: arms down,
+   bent or up, walking, leaning, sitting.
+4. Press "Install in GTA VI". The first time it asks for your game folder and for vicerpf
+   (free: https://github.com/0x000NULL/vicerpf/releases). It needs about 7 GB free.
+5. In the game, wear the garment you replaced. "Undo in game" puts everything back.
+
+THE FIT
+Every outfit is made to fit Lucia or Jason by itself. The app works out the body the clothes were made for and carries
+them over to the lead's body, tight ones on the skin and loose ones loose. They move with the body's own bones, and the
+skin they cover is left out, as the game does under its own clothes, so it can't poke through. If a piece leaves a hole
+in the skin, click the piece and untick "Hide the skin under it", then install again.
+
+HAIR
+An avatar's hair goes in the Hair slot, in place of a full-head mask: the game then hides the lead's own hair, and
+the face still shows. Wear it like the clothes, from the menu in the game. It turns with the head, but doesn't swing.
+
+CHARACTERS TAB
+Pick one of the game's characters by name or look number: they stand on the stage in their own clothes, taken
+from your game. Click something they wear and put your piece on it. "Outfits" has ready-made ones for Lucia
+and Jason. After you install, the pieces show on the characters you chose. They stay on the stage in every
+tab, so you can dress them from the wardrobe too.
+To see their real face, skin and hair, get SixNG (free: https://github.com/holdmysocks/SixNG/releases), choose
+sixng.exe in Setup and press "Read the game for SixNG" once.
+
+UPDATE
+Press "Update" in Setup, or double-click "Update JUNKYARD.bat" in this folder. It looks for a newer version on GitHub
+and in Downloads, asks, and keeps your mods, settings and pictures. The old files go to JUNKYARD-backup.
+Coming from VRC2GTAVI: use "Update VRC2GTAVI.bat" there once more. After that, open JUNKYARD.exe.
+
+IN THE GAME
+Open Kerosene's menu, then Addons, JUNKYARD. "Wear ..." puts a whole outfit on, each piece has a switch, and
+"My Own Clothes Back" takes it all off again. It needs Kerosene 0.14.5 or newer in the same mods folder.
+A few seconds after you are in the game, a message also says whether your swaps are on.
+
+NOT SHOWING IN THE GAME?
+Look at the bar at the bottom. If it says that your game ran without your swaps, press "Fix it": they were
+in another launcher's folder. If it says that your game read them, put them on: in Kerosene's menu, Addons,
+JUNKYARD. In larp-more-better, "Clean Session" must be off.
+
+VICETOOLS: MAKE YOUR OWN CLOTHES
+Open ViceTools in this folder, or press "ViceTools" at the top of JUNKYARD. It is to JUNKYARD what TexTools is to
+Penumbra.
+1. Create: pick a kind of clothing. It is cut to Lucia's or Jason's body; the sliders on the right change the cut.
+   Or open one of the game's own clothes, or drop a model in (.glb, .fbx, .obj, VRChat, Sims 4).
+2. Change it with the tools beside the stage: pull, push, smooth, cut, paint, put a picture on it.
+3. "Wear": pick the garment of the game that it takes the place of.
+4. "Send to JUNKYARD", then press Install there. Send again after a change: the same mod is updated.
+The list above the stage chooses who wears it: a plain body, or the real Lucia, Jason or an NPC from your own game. For
+their real face, skin and hair, set up SixNG in JUNKYARD (see CHARACTERS TAB). JUNKYARD has a "Real Lucia" button too.
+"Options" lets whoever uses your mod choose between colours or parts. "Open in Blender" and back works too.
+Clothes that began as a garment of the game hold Rockstar's model. Keep those for your own game.
+
+MODS TAB
+Switch outfits on and off, set priorities, change colours and shapes, dye or hide materials, and save
+packs. Collections at the top keep several full looks.
+
+PICTURES OF THE CLOTHES
+Once your game is connected, the wardrobe shows its real clothes, photographed from your own game as you
+look through them. With SixNG set up (see above) each one has its real colours and prints. Setup, "Your own"
+opens a folder for pictures of yours, each with the garment's hash in its name.
+
+SIMS 4 CLOTHES
+- Several .package files in one zip, or dropped together, become one set. Each item has its own colours.
+- A recolour needs the original mesh's .package in the same folder. For the game's own clothes, it is taken
+  from The Sims 4 if that is installed.
+- Clothes for children and pets, hair, make-up, tattoos and painted-on tights are left out.
+
+GOOD TO KNOW
+- See-through cloth and lace come out solid in the game, and the shine is that of the garment you replace.
+- Clothes move with the body, and skirts go with the legs. Chains and ribbons don't swing yet.
+- If something goes wrong: Setup, "Copy a help report", and send that text.
+- PC only. A PS5 can't load mods.
+- Every colour of the garment changes. People in the city who wear it get the new shape too,
+  and can look odd.
+- Your game's own files are never changed.
+- Hair goes wild when a piece is on? Then it may be on a garment with a hood, which the game still moves.
+  The bar at the bottom offers "Move it": press that, then "Install again".
+- This way of swapping is new. Start with one piece, and look at it in the game before you do more.
+- After an update that says clothes fit better, press "Install again": the clothes are made anew then.
+- Outfits belong to their creators. Most let you change them for yourself, not share them.
+
+Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)
+JUNKYARD is a modified version, not the official Save Garage, and NotHGM doesn't make, check or
+support it. Support the original: https://savegarage.dev/support
+The numbered looks and ready-made outfits are from:
+Astra XO by JazzBuzz (https://github.com/jazzbuzz/astraxo-gta6-save-editor) - Discord: https://discord.gg/vmpcVMerAN
+(changed here; not an official Astra XO). The look numbers are XENO Custom Build's, by Xeno.
+
+Free software under the GPL, version 3 or later, with no warranty. See LICENSE, NOTICE-SaveGarage.txt
+and CREDITS.md. Not made or approved by Rockstar Games, Take-Two,
+VRChat, Electronic Arts or Maxis.

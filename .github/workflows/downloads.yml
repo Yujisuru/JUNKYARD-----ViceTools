@@ -1,0 +1,56 @@
+# Opens the downloads of a release on real computers of each kind, as a player does.
+name: Downloads
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Which release, for example v0.21.1
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  open-it:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Windows, os: windows-latest, file: "JUNKYARD-*-Windows.zip"}
+          - {name: Linux, os: ubuntu-latest, file: "JUNKYARD-*-Linux-x86_64.tar.xz"}
+          - {name: Mac with Apple Silicon, os: macos-latest, file: "JUNKYARD-*-macOS.zip"}
+          - {name: Mac with Intel, os: macos-15-intel, file: "JUNKYARD-*-macOS.zip"}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Download it
+        run: gh release download "$TAG" --pattern "$FILE" --dir download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          FILE: ${{ matrix.file }}
+      - name: Unpack it
+        run: |
+          mkdir unpacked
+          case "$RUNNER_OS" in
+            macOS) ditto -xk download/*.zip unpacked ;;
+            Linux) tar xJf download/*.tar.xz -C unpacked ;;
+            Windows) 7z x -ounpacked download/*.zip > /dev/null ;;
+          esac
+          ls unpacked/JUNKYARD
+      - name: Are the apps whole?
+        if: runner.os == 'macOS'
+        run: codesign --verify --deep --verbose=2 unpacked/JUNKYARD/JUNKYARD.app unpacked/JUNKYARD/ViceTools.app
+      - name: Open JUNKYARD and ViceTools
+        run: python -X utf8 tools/check_download.py unpacked/JUNKYARD

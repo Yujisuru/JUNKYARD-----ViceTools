@@ -1,15 +1,28 @@
 <p align="center"><img src="junkyard/web/logo.svg" width="72" alt=""> <img src="vicetools/web/logo.svg" width="72" alt=""></p>
 <h1 align="center">JUNKYARD + ViceTools</h1>
 <p align="center"><b>Put VRChat outfits, Sims 4 clothes and clothes you make yourself into GTA VI, in place of clothes the game already has.</b></p>
+<p align="center">
+<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Yujisuru/JUNKYARD-----ViceTools?label=download&color=ff3d6e" alt="Newest release"></a>
+<a href="../../actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/Yujisuru/JUNKYARD-----ViceTools/tests.yml?branch=main&label=tests" alt="Tests"></a>
+<img src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20Mac-2ec4c6" alt="Windows, Linux, Mac">
+<a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-blue" alt="GPL-3.0-or-later"></a>
+</p>
+
+| Your system | Get this from the [newest release](../../releases/latest) | Then |
+|---|---|---|
+| **Windows** 10, 11 | `JUNKYARD-...-Windows.zip` | Unzip it, open `JUNKYARD.exe` |
+| **Linux**, Steam Deck | `JUNKYARD-...-Linux-x86_64.tar.xz` | Unpack it, open `JUNKYARD` |
+| **Mac** | `JUNKYARD-...-macOS.zip` | Move both apps to Applications, then [allow them](#install-and-set-up) |
 
 - **JUNKYARD** is the mod manager. It takes in an outfit, fits it to Lucia or Jason, puts each piece on a garment of the game and installs it.
 - **ViceTools** is the workshop. It makes new clothes and changes existing ones in 3D, then sends them to JUNKYARD.
 
-JUNKYARD does the job of Penumbra, ViceTools the job of TexTools. Both come in one folder, run on your own
-computer and are free software (GPL-3.0).
+JUNKYARD does the job of Penumbra, ViceTools the job of TexTools, if you know Final Fantasy XIV modding. Both come in one download for **Windows, Linux
+or Mac**, run on your own computer and are free software (GPL-3.0).
 
 > **Experimental.** Swaps have been seen in the game. The newer fitting (since 0.18) and what ViceTools makes are tested up to the installed
-> files, not in the game yet. Start with one piece. **PC only:** a standard PS5 or Xbox can't load these modded clothing.
+> files, not in the game yet. Start with one piece. The Linux version is tested with a pretend game, and nobody has started the Mac version on a Mac yet.
+> **PC only:** a standard PS5 or Xbox can't load this modded clothing.
 
 ![JUNKYARD: Lucia on the stage, her wardrobe beside her](docs/images/junkyard.png)
 
@@ -37,9 +50,9 @@ computer and are free software (GPL-3.0).
 
 | | |
 |---|---|
-| **Windows 10 or 11** | The download is for Windows. Linux and Mac versions are being made. |
-| **GTA VI on PC**, with a launcher that loads mods | VIctory, larp, larp-more-better, darner or VODKA. |
-| **[vicerpf](https://github.com/0x000NULL/vicerpf/releases)** | Free. Reads your game and installs the swaps. |
+| **A computer** | Windows 10 or 11, Linux on a 64-bit PC (also a Steam Deck in desktop mode), or macOS 12.3 or later. |
+| **GTA VI on it**, with a launcher that loads mods | VIctory, larp, larp-more-better, darner or VODKA. On Linux through Wine or Proton, on a Mac through WinMac or CrossOver. |
+| **[vicerpf](https://github.com/0x000NULL/vicerpf/releases)** | Free. Reads your game and installs the swaps. Take the one for your system. |
 | **About 7 GB free** | For the rebuilt game archive in the mods folder. |
 | [Kerosene](https://github.com/ACDevkit/Kerosene) 0.14.5 or newer | Optional: the menu in the game that puts the clothes on. |
 | [SixNG](https://github.com/holdmysocks/SixNG/releases) | Optional: real colours and prints, and characters with their real face, skin and hair. |
@@ -49,21 +62,45 @@ You can import, fit and make clothes without the game. You need it to install, a
 
 ## Install and set up
 
-1. Download `JUNKYARD-...-Windows.zip` from [Releases](../../releases) and unzip the **whole folder**.
+**Windows**
+
+1. Download `JUNKYARD-...-Windows.zip` from [Releases](../../releases/latest) and unzip the **whole folder**.
 2. Open `JUNKYARD.exe`. It isn't signed, so Windows may ask: "More info", then "Run anyway".
-3. Open **Setup** and go down the list. A tick shows what is done.
+
+**Linux**
+
+1. Download `JUNKYARD-...-Linux-x86_64.tar.xz` and unpack the **whole folder** somewhere in your home folder.
+2. Double-click `JUNKYARD`, or right-click it and choose "Run as a Program". In a terminal: `./JUNKYARD`. Nothing has to be installed.
+3. In Setup, "In your app menu" puts both programs among your others.
+
+**Mac**
+
+1. Download `JUNKYARD-...-macOS.zip`, open it, and move **JUNKYARD** and **ViceTools** together to Applications. They run on Apple Silicon and Intel.
+2. macOS stops apps without a paid Apple signature, and these have none. If you trust them, open Terminal and run
+   `xattr -dr com.apple.quarantine /Applications/JUNKYARD.app /Applications/ViceTools.app`. It takes away the "downloaded" mark from these two and
+   changes nothing else. Or open JUNKYARD once, then press "Open Anyway" in System Settings, Privacy & Security.
+3. Open JUNKYARD.
+
+**Then, on every system:** open **Setup** and go down the list. A tick shows what is done.
 
 | Step in Setup | What to do |
 |---|---|
 | **Your GTA VI folder** | Choose the folder with `packs.rpf` in it. It is only read, never changed. |
-| **vicerpf** | Press "Get vicerpf", unzip it, then choose `vicerpf.exe`. |
+| **vicerpf** | Press "Get vicerpf", take the one for your system, unpack it, then choose `vicerpf.exe` (`vicerpf` on Linux and Mac). |
 | **The names in your game** | Press "Read the game's names". Once, a few minutes. |
 | **The mod loader** | Press "Get the mod loader". vicerpf downloads it into your mods folder. |
-| **SixNG** (optional) | Choose `sixng.exe`, then "Read the game for SixNG". Once, several minutes, up to 3 GB. |
+| **SixNG** (optional) | Choose `sixng.exe` (`sixng` on Linux, `SixNG.app` on a Mac), then "Read the game for SixNG". Once, several minutes, up to 3 GB. |
 | **What runs your game** | Leave it on "Find it for me". If nothing is found, choose your launcher's own folder. |
 | **JUNKYARD in the game** | Leave it on if you use Kerosene. |
 
-`ViceTools.exe` uses the same settings, so there is nothing more to set up for it.
+ViceTools uses the same settings, so there is nothing more to set up for it.
+
+**Where the mods folder is on Linux.** The launchers are Windows programs there too, and run in a Wine or Proton "prefix". JUNKYARD looks through the prefixes
+of Steam, Lutris, Heroic, Bottles and umu, plus Games, Downloads and the like, and takes the launcher that your game last ran with. Start the game once
+before you install. If it finds nothing, choose the launcher's folder or the whole prefix. PengVIn takes only mods made for Linux, so it can't load these.
+
+**On a Mac**, choose the folder with `winmac.exe` (inside WinMac's `target` folder) and start WinMac with `WINMAC_MODS=1`. For CrossOver, choose the
+whole bottle. GTA VI on a Mac is itself at an early stage. Making and fitting clothes doesn't need the game.
 
 ## Guide: your first outfit in the game
 
@@ -190,11 +227,13 @@ Your save and wardrobe aren't changed. The game reads its clothes once, when it 
 
 ## Guide: update, undo, remove
 
-- **Update:** download the new zip, then double-click `Update JUNKYARD.bat`. It asks first, and keeps the old version in `JUNKYARD-backup`. Your
-  mods, settings and pictures stay.
-- **Updates from GitHub by themselves:** put this repository's name (`owner/name`) in a text file `update-from.txt` beside the .bat.
+- **Update on Windows and Linux:** press **Update** in Setup, or start `Update JUNKYARD` in the app's folder. It looks for a newer release here on GitHub and among
+  your downloads, asks, checks the download, and keeps the old version in `JUNKYARD-backup`. Your mods, settings and pictures stay.
+- **Update on a Mac:** download the new zip and put its two apps in place of the old ones.
+- **Without the internet:** download the new version yourself, or write `off` in a text file `update-from.txt` beside the updater. Then it only looks among your downloads.
 - **Undo:** "Undo in game" takes everything of JUNKYARD out of the mods folder. The game has its own clothes again.
-- **Remove:** press "Undo in game", then delete the folder. To delete your mods and settings too, delete `%LOCALAPPDATA%\JUNKYARD`.
+- **Remove:** press "Undo in game", then delete the folder (or the two apps). To delete your mods and settings too, delete
+  [their folder](#how-junkyard-works).
 
 *JUNKYARD was called VRC2GTAVI up to 0.19. The old `Update VRC2GTAVI.bat` does the step to the new name, and your data stays where it is.*
 
@@ -247,9 +286,13 @@ mixes a garment's colours itself, so the garment's entry is changed to show this
 
 **7. Checking.** JUNKYARD reads the logs of the launcher and the loader, and says in the bar at the bottom whether your game really read the swaps.
 
-**The window** is a page in Edge or Chrome, served by the program on your own computer only. Nothing about you or your outfits is sent anywhere.
+**The window** is a page in Edge, Chrome, Chromium or Brave (else your usual browser), served by the program on your own computer only. Nothing about you or your outfits is sent anywhere.
 
-**Where your things are** (`%LOCALAPPDATA%\JUNKYARD`, or `VRC2GTAVI` there if you had it under its first name):
+**Linux and Mac** run the same program with the same Python and libraries. Only the mesh simplifier and the way to open files and windows differ. The two helpers above
+stay Windows files, because the game is a Windows program everywhere.
+
+**Where your things are:** `%LOCALAPPDATA%\JUNKYARD` on Windows (or `VRC2GTAVI` there if you had it under its first name), `~/.local/share/junkyard` on Linux,
+`~/Library/Application Support/JUNKYARD` on a Mac.
 
 | | |
 |---|---|
@@ -292,6 +335,9 @@ Look at the bar at the bottom of JUNKYARD first.
 | Nothing after you changed something | Install again, then restart the game. |
 | larp-more-better shows no mods | "Clean Session" must be off. |
 | larp and its forks after a crash | They start once without mods (Safe Mode). Close the game normally and start it again. |
+| Linux: your launcher isn't found | Start the game once, press "Check again", or choose the launcher's folder or its whole prefix. |
+| Mac: the game shows no mods | Start WinMac with `WINMAC_MODS=1`. |
+| Mac: "macOS stopped vicerpf" | Allow it in System Settings, Privacy & Security, "Open Anyway". |
 | JUNKYARD isn't in Kerosene's menu | Update Kerosene to 0.14.5 or newer, in the same mods folder, and install again. |
 | "Your drive is full" | Free about 7 GB on the drive of the mods folder. |
 | "The game's files are in use" | Close GTA VI and other modding tools. |
@@ -311,6 +357,8 @@ and the last steps, no outfit files.
 
 ## Questions
 
+**Is the Mac version tested?** Not on a Mac. It was put together and checked file by file on Linux. Please say in an issue what works and what doesn't.
+
 **Does it work on PS5 or Xbox?** No. A console can't load mods, and JUNKYARD can't change that.
 
 **Can I be banned?** It is made for story mode on your own computer. Don't take modded files online.
@@ -322,8 +370,8 @@ yourself, not pass it on.
 
 **Are game files included?** No. No files, pictures or models of the game are in this repository or the download. They are read from your own copy.
 
-**Does it use the internet?** Only when you ask: vicerpf downloads its mod loader and a public list of names, and the updater looks at GitHub if you
-set `update-from.txt`.
+**Does it use the internet?** Only when you ask: vicerpf downloads its mod loader and a public list of names, and the updater asks GitHub
+for a newer release.
 
 ## For developers
 
@@ -340,10 +388,12 @@ vicetools       # the workshop
 | `junkyard/` | Reading outfits, fitting, writing garments, and the service behind the window |
 | `junkyard/web/` | JUNKYARD's window: plain JavaScript and three.js, no build step |
 | `vicetools/` | Patterns, mesh tools, fabrics, projects, and its window |
-| `tools/windows/` | The launcher, the updater, and the C source of the two helpers in the mods folder |
+| `tools/windows/` | The launcher, the updater (Linux uses it too), and the C source of the two helpers in the mods folder |
+| `tools/linux/`, `tools/mac/` | What starts it there, and their notes |
 | `tests/` | The tests, with a small pretend game, so you don't need the real one |
 
-Tests: `pip install .[test]`, then `python -m pytest`. `tools/make_windows.py` puts the Windows folder together; what it needs is written at its top.
+Tests: `pip install .[test]`, then `python -m pytest`. `tools/make_windows.py` puts the Windows folder together, `tools/make_unix.py` the Linux package and
+the Mac apps; what they need is written at their tops.
 
 More to read: [the long guide](docs/GUIDE.md), [ViceTools](docs/VICETOOLS.md), [commands](docs/COMMANDS.md), [helping out](CONTRIBUTING.md),
 [what changed](CHANGELOG.md).
@@ -365,4 +415,4 @@ Those tables are changed here, and JUNKYARD is not an official Astra XO. See [NO
 It stands on the work of vicerpf (0x000NULL), VicePeds (FrosttysBots), SixNG (holdmysocks), Kerosene and ViceHook, s4pi and TS4SimRipper, and on the
 ideas of Penumbra and TexTools. Everyone is in [CREDITS.md](CREDITS.md).
 
-**GPL-3.0-or-later**, no warranty. Not made or approved by Rockstar Games, Take-Two Interactive, VRChat, Electronic Arts or Maxis.
+Copyright (C) 2026 3Style, and the authors named in CREDITS.md for their parts. **GPL-3.0-or-later**, no warranty. Not made or approved by Rockstar Games, Take-Two Interactive, VRChat, Electronic Arts or Maxis.

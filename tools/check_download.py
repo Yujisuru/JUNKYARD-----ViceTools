@@ -1,0 +1,73 @@
+"""Start a download as a player does, and see that it works: python tools/check_download.py <the unpacked JUNKYARD folder>
+
+Opens JUNKYARD and ViceTools with their own start files, brings in a small outfit, cuts a top and a skirt (which takes every library that
+is in the package), and closes both. .github/workflows/downloads.yml runs it on real Windows, Linux and Macs. Python's own library is enough.
+"""
+import http.client
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def start(folder: str, name: str, env: dict) -> None:
+    if os.name == "nt":
+        subprocess.Popen([os.path.join(folder, name + ".exe")], cwd=folder, env=env)
+    elif sys.platform == "darwin":  # the program inside the app: "open" would not hand over the data folder of this test
+        subprocess.run([os.path.join(folder, name + ".app", "Contents", "MacOS", name)], env=env, check=True, timeout=120)
+    else:
+        subprocess.Popen([os.path.join(folder, name)], cwd=folder, env=env, start_new_session=True)
+
+
+class Page:
+    def __init__(self, at: str, wait: int = 180):
+        end = time.time() + wait
+        while time.time() < end:
+            try:
+                with open(os.path.join(at, "running.json"), encoding="utf-8") as f:
+                    self.r = json.load(f)
+                return
+            except (OSError, ValueError):
+                time.sleep(0.5)
+        log = os.path.join(at, "log.txt")
+        sys.exit("it didn't open" + (":\n" + open(log, encoding="utf-8", errors="replace").read()[-3000:] if os.path.exists(log) else ", and wrote no log"))
+
+    def ask(self, path: str, body=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.r["port"], timeout=600)
+        c.request("GET" if body is None else "POST", path, None if body is None else json.dumps(body), {"Cookie": f"v2g{self.r['port']}={self.r['token']}", "X-JUNKYARD": "1"})
+        a = c.getresponse()
+        got = a.read()
+        if a.status != 200:
+            sys.exit(f"{path}: {a.status} {got[:500]!r}")
+        return json.loads(got) if got[:1] in b"{[n" else got
+
+
+def main(folder: str) -> None:
+    folder, t = os.path.abspath(folder), time.time()
+    data = tempfile.mkdtemp(prefix="junkyard-check-")
+    env = {**os.environ, "JUNKYARD_DATA": data}
+    start(folder, "JUNKYARD", env)
+    j = Page(data)
+    st = j.ask("/api/state")
+    print(f"JUNKYARD {st['version']} for {st['system']} is open after {time.time() - t:.0f} s")
+    got = j.ask("/api/import", {"path": os.path.join(HERE, "..", "tests", "data", "vrc", "Outfit.fbx")})
+    print("brought in:", [o["name"] for o in got["state"]["outfits"]])
+    print(j.ask("/api/report")["text"].splitlines()[0])
+    start(folder, "ViceTools", env)
+    v = Page(os.path.join(data, "ViceTools"))
+    for kind in ("top", "skirt"):
+        t = time.time()
+        p = v.ask("/api/new", {"what": "pattern", "kind": kind, "who": "lucia"})["project"]
+        n = v.ask(f"/api/save?what=glb&id={p['id']}") if False else p
+        print(f"ViceTools cut a {kind} in {time.time() - t:.0f} s:", {k: n["parts"][0].get(k) for k in ("points", "triangles")} if n.get("parts") else sorted(n))
+    v.ask("/api/quit", {})
+    j.ask("/api/quit", {})
+    print("both work, and closed")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

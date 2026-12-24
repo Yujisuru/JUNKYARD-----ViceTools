@@ -1,0 +1,10 @@
+.shape { display: block; inline-size: 100%; block-size: 100%; overflow: visible; }
+.shape .fill { fill: var(--c, #8c899c); stroke: rgb(255 255 255 / .34); stroke-width: 1.1; stroke-linejoin: round; paint-order: stroke; }
+.shape .rod { stroke: var(--c, #8c899c); stroke-linecap: round; stroke-linejoin: round; }
+.shape .rim { stroke: rgb(255 255 255 / .34); stroke-linecap: round; stroke-linejoin: round; }
+.shape .line { stroke: var(--line, rgb(0 0 0 / .42)); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.shape .ink { fill: rgb(12 10 20 / .72); }
+.shape .pale { fill: rgb(255 252 247 / .9); }
+.shape .lens { fill: rgb(255 255 255 / .14); }
+.shape .shine { fill: rgb(255 255 255 / .35); }
+.dark .shape, .shape.dark { --line: rgb(255 255 255 / .3); }

@@ -1,0 +1,44 @@
+#!/bin/sh
+# =================================================================================================
+#  JUNKYARD - updater
+#
+#  Run this file in a terminal, or press Update in the app's Setup.
+#
+#  What it does, and nothing else:
+#   - looks for the newest JUNKYARD package in this folder, the folder above it, Downloads and Desktop;
+#   - shows which version you have and which it found, and asks before changing anything;
+#   - closes JUNKYARD and ViceTools, moves its old files to the JUNKYARD-backup folder here, puts the new ones in
+#     their place and starts it again. If something goes wrong, the old files go back.
+#  Your mods, collections, settings and pictures stay: they are in ~/.local/share/junkyard, not here.
+#
+#  It asks GitHub for the newest release first (github.com/Yujisuru/JUNKYARD-----ViceTools) and downloads it for you, with
+#  curl. To use only packages you downloaded yourself, write the word off in a file called update-from.txt here.
+#
+#  Options: /check  only say what would happen    /y  don't ask    /nostart  don't open it at the end
+# =================================================================================================
+back() {  # an update that was cut off: the old files go back
+  old=$(head -n 1 JUNKYARD-backup/unfinished.txt)
+  if [ -z "$old" ] || [ ! -d "JUNKYARD-backup/$old" ]; then return 1; fi
+  echo "  The update was cut off. Putting $old back ..."
+  for d in docs app/licenses app/icons app/python app/junkyard app/vicetools; do
+    if [ -d "JUNKYARD-backup/$old/$d" ]; then rm -rf "./$d"; fi
+  done
+  if cp -a "JUNKYARD-backup/$old/." .; then
+    rm -f JUNKYARD-backup/unfinished.txt
+    echo "  $old is back."
+  else
+    echo "  Not everything could be put back. Copy the files in JUNKYARD-backup/$old into this folder yourself."
+    return 1
+  fi
+}
+
+main() {  # read whole before it starts: this file is replaced too while it runs
+  cd "$(dirname "$(readlink -f "$0")")" || return 1
+  if [ -f JUNKYARD-backup/unfinished.txt ]; then back || return 1; fi
+  if [ ! -x app/python/bin/python3.12 ]; then
+    echo "Unpack the whole JUNKYARD package first, then run this from inside it." >&2
+    return 1
+  fi
+  app/python/bin/python3.12 -I -u -X utf8 app/update.py "$@"
+}
+main "$@"; exit $?

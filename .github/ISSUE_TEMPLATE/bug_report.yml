@@ -1,0 +1,39 @@
+name: Something doesn't work
+description: A piece doesn't show, sits wrong, or the program stops
+labels: [bug]
+body:
+  - type: dropdown
+    id: program
+    attributes:
+      label: Which program?
+      options: [JUNKYARD, ViceTools, In the game]
+    validations: {required: true}
+  - type: dropdown
+    id: system
+    attributes:
+      label: On which system?
+      options: [Windows, Linux, Steam Deck, Mac]
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: A picture helps a lot. For clothes that sit wrong, show one in the app and one in the game.
+    validations: {required: true}
+  - type: input
+    id: launcher
+    attributes:
+      label: Which launcher do you play with?
+      placeholder: larp-more-better, VIctory, darner ...
+  - type: input
+    id: outfit
+    attributes:
+      label: Which outfit?
+      description: Its name and where it is from. Please don't attach its files.
+  - type: textarea
+    id: report
+    attributes:
+      label: Help report
+      description: In JUNKYARD, Setup, "Copy a help report", then paste it here. Read it first, and take out what you don't want to share.
+      render: text
+    validations: {required: true}

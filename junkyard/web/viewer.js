@@ -1,0 +1,244 @@
+// JUNKYARD - GPL-3.0-or-later. The 3D view: the lead and the fitted pieces, and the pieces' small pictures.
+import * as THREE from './vendor/three/build/three.module.min.js';
+import {OrbitControls} from './vendor/three/examples/jsm/controls/OrbitControls.js';
+import {GLTFLoader} from './vendor/three/examples/jsm/loaders/GLTFLoader.js';
+import {RoomEnvironment} from './vendor/three/examples/jsm/environments/RoomEnvironment.js';
+
+const TUBE = {lucia: 0xc797fd, jason: 0x46ded6};
+
+function lights(scene, renderer) {
+  const gen = new THREE.PMREMGenerator(renderer);
+  scene.environment = gen.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.75;
+  gen.dispose();
+  const key = new THREE.DirectionalLight(0xfff4ea, 1.9);
+  key.position.set(1.4, 2.6, 3);
+  const back = new THREE.DirectionalLight(0xbfb4ff, 0.9);
+  back.position.set(-2, 2, -3);
+  scene.add(key, back);
+}
+
+// Skin and clothes lie millimetres apart, and the game cuts away the skin that clothes cover. Here it is drawn as if it were
+// a centimetre further away along the line of sight: it looks the same, and what is worn over it wins.
+function behind(shader) {
+  shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  mvPosition.xyz *= 1.0 + 0.01 / length(mvPosition.xyz); gl_Position = projectionMatrix * mvPosition;');
+}
+
+export function createViewer(canvas) {
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true});
+  } catch { return null; }
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  const scene = new THREE.Scene();
+  lights(scene, renderer);
+  const cam = new THREE.PerspectiveCamera(28, 1, 0.05, 30);
+  const orbit = new OrbitControls(cam, canvas);
+  orbit.enableDamping = true;
+  orbit.minDistance = 0.45;
+  orbit.maxDistance = 7;
+  orbit.maxPolarAngle = Math.PI * 0.62;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.452, 96), new THREE.MeshBasicMaterial({color: TUBE.lucia, transparent: true, opacity: 0.85}));
+  ring.rotation.x = -Math.PI / 2;
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.44, 96), new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.28}));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.001;
+  const people = new THREE.Group(), clothes = new THREE.Group();
+  scene.add(ring, floor, people, clothes);
+  const loader = new GLTFLoader();
+  let dirty = true, foot = 0, size = 1.7, tween = null, padX = 0, padY = 0;
+  orbit.addEventListener('change', () => { dirty = true; });
+
+  function free(o) {
+    o.traverse(m => {
+      if (!m.isMesh) return;
+      if (m.userData.own) m.material = m.userData.own;
+      m.geometry.dispose();
+      for (const x of [].concat(m.material)) { x.map?.dispose(); x.normalMap?.dispose(); x.roughnessMap?.dispose(); x.dispose(); }
+    });
+    o.removeFromParent();
+  }
+  const parse = data => new Promise((ok, no) => loader.parse(data, '', g => ok(g.scene), no));
+
+  function resize() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    renderer.setSize(r.width, r.height, false);
+    // the free part of the stage, beside the fit panel, is the picture's middle
+    const w = Math.max(r.width - padX, r.width * 0.4), h = Math.max(r.height - padY, r.height * 0.4);
+    cam.aspect = w / h;
+    cam.setViewOffset(w, h, 0, 0, r.width, r.height);
+    dirty = true;
+  }
+  new ResizeObserver(resize).observe(canvas.parentElement);
+
+  function look(back = false, box = null, now = false) {
+    const c = new THREE.Vector3(0, foot + size * 0.5, 0);
+    let h = size * 1.14, w = size * 0.5;
+    if (box && !box.isEmpty()) {
+      box.getCenter(c);
+      const s = box.getSize(new THREE.Vector3());
+      h = Math.max(s.y * 1.45, 0.34);
+      w = Math.max(s.x, s.z) * 1.35;
+    }
+    const half = THREE.MathUtils.degToRad(cam.fov / 2);
+    const d = Math.max(h / 2 / Math.tan(half), w / 2 / Math.tan(half) / Math.max(cam.aspect, 0.2)) + 0.1;
+    const to = c.clone().add(new THREE.Vector3(back ? -0.16 : 0.16, 0.05, back ? -1 : 1).normalize().multiplyScalar(d));
+    if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) { cam.position.copy(to); orbit.target.copy(c); orbit.update(); dirty = true; tween = null; return; }
+    tween = {t: 0, p0: cam.position.clone(), p1: to, c0: orbit.target.clone(), c1: c, r0: cam.position.distanceTo(orbit.target)};
+  }
+
+  let last = performance.now(), stopped = false;
+  function frame(t) {
+    if (stopped) return;
+    requestAnimationFrame(frame);
+    const dt = Math.min((t - last) / 1000, 0.1);
+    last = t;
+    if (tween) {
+      tween.t = Math.min(1, tween.t + dt / 0.55);
+      const k = 1 - (1 - tween.t) ** 3;
+      orbit.target.lerpVectors(tween.c0, tween.c1, k);
+      // round the body, not through it
+      const a = tween.p0.clone().sub(tween.c0), b = tween.p1.clone().sub(tween.c1);
+      const sa = new THREE.Spherical().setFromVector3(a), sb = new THREE.Spherical().setFromVector3(b);
+      let turn = sb.theta - sa.theta;
+      if (turn > Math.PI) turn -= 2 * Math.PI;
+      if (turn < -Math.PI) turn += 2 * Math.PI;
+      const s = new THREE.Spherical(sa.radius + (sb.radius - sa.radius) * k, sa.phi + (sb.phi - sa.phi) * k, sa.theta + turn * k);
+      cam.position.setFromSpherical(s).add(orbit.target);
+      dirty = true;
+      if (tween.t >= 1) tween = null;
+    }
+    orbit.update();
+    if (dirty && !document.hidden) { renderer.render(scene, cam); dirty = false; }
+  }
+  requestAnimationFrame(frame);
+
+  // the pieces' pictures: a small renderer of its own
+  let shot = null;
+  async function photograph(data, front = false) {                             // a garment of the game, for its tile. front: as a shop shows it, larger
+    const g = await parse(data), still = new THREE.Group(), v = new THREE.Vector3();
+    g.updateMatrixWorld(true);
+    g.traverse(m => {                                                          // as it stands, without its bones
+      if (!m.isMesh) return;
+      const geo = m.geometry.clone(), p = geo.attributes.position, n = geo.attributes.normal;
+      if (m.isSkinnedMesh) for (let i = 0; i < p.count; i++) { m.getVertexPosition(i, v); p.setXYZ(i, v.x, v.y, v.z); }
+      geo.applyMatrix4(m.matrixWorld);
+      if (!n) geo.computeVertexNormals();
+      geo.computeBoundingBox();
+      still.add(new THREE.Mesh(geo, m.material));
+    });
+    const url = still.children.length ? picture(still, front ? 384 : 256, front) : '';
+    const pics = new Set();
+    for (const m of still.children) { m.geometry.dispose(); for (const x of [].concat(m.material)) for (const t of Object.values(x)) if (t?.isTexture) pics.add(t); }
+    free(g);
+    for (const t of pics) { t.dispose(); t.source?.data?.close?.(); }           // at once: thousands are taken in a row
+    return url;
+  }
+  function picture(group, side = 256, front = false) {
+    if (!shot) {
+      const r = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
+      r.toneMapping = THREE.NeutralToneMapping;
+      const s = new THREE.Scene();
+      lights(s, r);
+      shot = {r, s, c: new THREE.PerspectiveCamera(24, 1, 0.01, 20)};
+    }
+    const copy = group.clone(), box = new THREE.Box3().setFromObject(copy);
+    if (box.isEmpty()) return '';
+    const c = box.getCenter(new THREE.Vector3()), e = box.getSize(new THREE.Vector3());
+    if (shot.side !== side) { shot.side = side; shot.r.setSize(side, side); }
+    const flat = e.y < Math.max(e.x, e.z) * 0.45 && e.z > 0.12;               // shoes, hats, chains: from a little above
+    const dir = new THREE.Vector3(flat ? 0.55 : front ? 0.14 : 0.3, flat ? 0.5 : front ? 0.06 : 0.12, 1).normalize();
+    copy.visible = true;
+    shot.s.add(copy);
+    shot.c.position.copy(c).add(dir.multiplyScalar(e.length() / 2 / Math.sin(THREE.MathUtils.degToRad(12)) * 0.96));
+    shot.c.lookAt(c);
+    shot.r.render(shot.s, shot.c);
+    shot.s.remove(copy);
+    return shot.r.domElement.toDataURL('image/webp', 0.9);
+  }
+
+  resize();
+  const on = new Map();                                                      // key -> group
+  const grey = new THREE.MeshStandardMaterial({color: 0x8d8898, roughness: 0.86, side: THREE.DoubleSide});
+  grey.onBeforeCompile = behind;
+  return {
+    photograph,
+    async body(data, who) {
+      const g = await parse(data);
+      while (people.children.length) free(people.children[0]);
+      g.traverse(m => {
+        if (!m.isMesh) return;
+        m.material = new THREE.MeshStandardMaterial({color: 0x8d8898, roughness: 0.86, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4});
+      });
+      people.add(g);
+      const box = new THREE.Box3().setFromObject(g);
+      foot = box.min.y;
+      size = box.max.y - box.min.y;
+      ring.position.y = foot;
+      floor.position.y = foot - 0.001;
+      ring.material.color.setHex(TUBE[who]);
+      dirty = true;
+    },
+    lead(visible) { if (people.visible !== visible) { people.visible = visible; dirty = true; } },
+    async put(key, data, skin = '') {                                          // skin: a character's own part, by its name; drawn a little behind what is worn over it
+      const g = await parse(data);
+      if (skin) g.traverse(m => { m.userData.part = skin; });
+      if (skin) g.traverse(m => { if (m.isMesh) { m.material.roughness = 0.7; m.material.onBeforeCompile = behind; } });
+      const old = on.get(key);
+      g.traverse(m => { if (m.isMesh && m.material.transparent) { m.material.depthWrite = false; m.renderOrder = 2; } if (m.isMesh && m.material.map) m.material.map.anisotropy = 4; });
+      if (old) { g.visible = old.visible; free(old); }
+      clothes.add(g);
+      on.set(key, g);
+      dirty = true;
+      return skin ? '' : picture(g);
+    },
+    // a whole person in one file, whose meshes say which part they are (extras.part): real(key, file, skin), then parts(key, shows)
+    async real(key, data, skin) {
+      const g = await parse(data), old = on.get(key);
+      g.traverse(o => { o.userData.part ??= o.parent?.userData.part; });
+      g.traverse(m => {
+        if (!m.isMesh) return;
+        m.frustumCulled = false;
+        for (const t of [m.material.map, m.material.normalMap]) if (t) t.anisotropy = 4;
+        if (skin(m.userData.part)) m.material.onBeforeCompile = behind;
+        if (m.material.transparent) { m.material.depthWrite = false; m.renderOrder = 2; }
+      });
+      if (old) free(old);
+      clothes.add(g);
+      on.set(key, g);
+      dirty = true;
+    },
+    parts(key, shows) { on.get(key)?.traverse(m => { if (m.isMesh) m.visible = shows(m.userData.part); }); dirty = true; },
+    portrait(key, part) {                                                     // one part's picture, for its tile: as it stands, without its bones
+      const g = new THREE.Group(), v = new THREE.Vector3();
+      on.get(key)?.updateMatrixWorld(true);
+      on.get(key)?.traverse(m => {
+        if (!m.isMesh || m.userData.part !== part) return;
+        const geo = m.geometry.clone(), p = geo.attributes.position;
+        for (let i = 0; i < p.count; i++) { m.getVertexPosition(i, v); p.setXYZ(i, v.x, v.y, v.z); }
+        geo.computeBoundingBox();
+        g.add(new THREE.Mesh(geo, m.material));
+      });
+      const url = g.children.length ? picture(g) : '';
+      for (const m of g.children) m.geometry.dispose();
+      return url;
+    },
+    // halves of the body with nothing on them stand as the mannequin does: bare(half) for 'T' (torso and arms) and 'B' (legs)
+    mannequin(bare) {
+      for (const g of on.values()) g.traverse(m => {
+        const h = m.isMesh && /(^|_)(hand|feet)_/.exec(m.userData.part || '');
+        if (!h) return;
+        m.userData.own ??= m.material;
+        const want = bare(h[2] === 'hand' ? 'T' : 'B') ? grey : m.userData.own;
+        if (m.material !== want) { m.material = want; dirty = true; }
+      });
+    },
+    has: key => on.has(key),
+    pad(x, y) { if (x !== padX || y !== padY) { padX = x; padY = y; resize(); } },
+    keep(keys) { for (const [k, g] of on) if (!keys.has(k)) { free(g); on.delete(k); } dirty = true; },
+    show(visible) { for (const [k, g] of on) g.visible = visible(k); dirty = true; },
+    look, focus(key, back) { const g = on.get(key); look(back, g ? new THREE.Box3().setFromObject(g) : null); },
+  };
+}

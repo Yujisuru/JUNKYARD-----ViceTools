@@ -1,0 +1,64 @@
+# What changed
+
+## 0.21.1
+
+- Update looks for new versions on GitHub by itself, on Windows and Linux. A Mac gets a button to the download page.
+- "Report a problem" in Setup opens the form on GitHub.
+- Smaller downloads: parts of the libraries that nothing here uses are left out. Linux's is a `.tar.xz` now.
+
+## 0.21.0
+
+- **JUNKYARD and ViceTools for Linux and Mac**, each as one download with everything in it.
+- **Linux:** finds the launchers inside the Wine and Proton prefixes of Steam, Lutris, Heroic, Bottles and umu, and sees which one runs the game. Has the
+  desktop's own file window, an updater, and a button that puts both programs in the app menu.
+- **Mac:** two apps for Apple Silicon and Intel. Looks in CrossOver's bottles and beside WinMac. Not tried on a Mac yet.
+- Setup asks for the tools of your system, and says so when a tool is the one for Windows.
+- A much longer README, with guides and how both programs work.
+
+## 0.20.0
+
+- **VRC2GTAVI is called JUNKYARD now.** The program, its window, the page in Kerosene's menu, the updater and the files in the mods folder have the
+  new name. The old updater does the step, and your mods, settings, projects and installed swaps stay.
+- The files an older version put into the mods folder get their new names the next time JUNKYARD is open while the game is closed.
+- The Python package is `junkyard`, and so is the command. `VRC2GTAVI_DATA` still works beside `JUNKYARD_DATA`.
+- The updater closes an open ViceTools too, which 0.19 forgot.
+- Mod packs keep their ending, `.v2gmod`, so old and new ones open in both.
+
+## 0.19.0
+
+- **ViceTools:** a program of its own to make and change clothes: eleven kinds cut to the body, shaping, cutting and painting tools, 17 fabrics, Blender
+  and back, options, packs, and "Send to JUNKYARD".
+- Option groups in mods, as in Penumbra.
+- The real Lucia, Jason and other characters on the stage of both programs, from the player's own game.
+
+## 0.18.0
+
+- Every import is fitted from the body it was made for to the lead's body, with the body's own bone weights, the skin under it left out, and layers kept
+  apart. New poses: walking and leaning.
+
+## 0.17.0
+
+- An avatar's hair goes in the Hair slot, in place of a full-head mask.
+
+## 0.16
+
+- Sleeves and legs follow the lead's real joints. Poses on the stage.
+- Pieces on garments with a hood or loose cloth can be moved to a calmer one with one button.
+
+## 0.15
+
+- Swaps show under larp-more-better, which starts its mods after the game.
+
+## 0.14.0
+
+- A page in Kerosene's menu puts the clothes on in the game.
+- The real colours and prints of the wardrobe's clothes, through SixNG.
+
+## Earlier
+
+- 0.11: the updater, and the search for the launcher that is really used.
+- 0.9: the game's characters and ready-made outfits.
+- 0.8: pictures of the clothes from the player's own game.
+- 0.7: Sims 4 clothes.
+- 0.6: mods, collections, priorities, conflicts and packs.
+- 0.5: the first window: import, fit, place, install.

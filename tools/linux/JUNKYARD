@@ -1,0 +1,10 @@
+#!/bin/sh
+# JUNKYARD: puts VRChat and Sims 4 clothes into GTA VI. Double-click it ("Run as a program"), or start it in a terminal.
+# With words behind it, it runs a command instead of the window: ./JUNKYARD --help
+here=$(dirname "$(readlink -f "$0")")
+py="$here/app/python/bin/python3.12"
+if [ ! -x "$py" ]; then
+  echo "Unpack the whole JUNKYARD package first, then open this from inside it." >&2
+  exit 1
+fi
+exec "$py" -I -X utf8 "$here/app/start.pyw" "$@"

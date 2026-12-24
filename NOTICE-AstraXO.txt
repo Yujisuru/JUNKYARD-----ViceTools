@@ -1,0 +1,29 @@
+Astra XO by JazzBuzz (https://github.com/jazzbuzz/astraxo-gta6-save-editor) - Discord: https://discord.gg/vmpcVMerAN
+
+JUNKYARD's junkyard/web/characters.json has tables of Astra XO in a changed form: the numbered looks, the ready-made
+outfits and 26 characters (CREDITS.md says which file each is from). JUNKYARD is not an official Astra XO, and JazzBuzz
+doesn't make, check or support it. Astra XO is Copyright (C) 2026 JazzBuzz, under the GNU General Public License,
+version 3, with these additional terms, copied from its NOTICE.md:
+
+ADDITIONAL TERMS (GPL-3.0 section 7)
+
+These terms apply to the parts of this editor written by Astra XO (JazzBuzz). You may copy, change and share them under
+the GPL-3.0. Whoever passes them on, changed or unchanged, the whole editor or a part of it, also keeps these terms.
+Terms 1 and 2 are worded like this from version 1.2.7 on (2026-12-16); before that term 1 asked for the name and the
+GitHub link only.
+
+1. **Our name and our Discord stay (section 7(b)).** Keep this exact line, unchanged and easy to see:
+
+   `Astra XO by JazzBuzz (https://github.com/jazzbuzz/astraxo-gta6-save-editor) - Discord: https://discord.gg/vmpcVMerAN`
+
+   - in the source files that have it, and in every file you put a part of them into;
+   - in the README or the other notices of your work;
+   - when your work has a screen: on its About or credits page.
+2. **Say what is changed (section 7(c)).** A changed version says clearly, in its README and in the app, that it is a
+   changed version and not the official one. Nobody may present our parts as their own work.
+3. **Name and logo (section 7(e)).** The line above is the credit you must give. No other right is granted to use the
+   Astra XO name, logo or branding: a changed version must not be called Astra XO or be presented as the official app.
+
+They cover our own parts only. The parts made by others stay under the name and the terms of their makers (the table
+below, `NOTICE-SaveGarage`, `engine/neon/NOTICE.md`, and the first lines of each file): whoever copies those keeps their
+credit too. Nothing here takes away a right that the GPL-3.0 gives you.
