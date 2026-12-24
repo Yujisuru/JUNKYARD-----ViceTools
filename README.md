@@ -1,2 +1,368 @@
-# JUNKYARD-----ViceTools
-Put VRChat outfits, Sims 4 clothes into GTA VI. JUNKYARD fits, manages and installs them; ViceTools is the 3D workshop framework for both mod creation and use/installation. for Windows (Linux and Mac soon). Experimental.
+<p align="center"><img src="junkyard/web/logo.svg" width="72" alt=""> <img src="vicetools/web/logo.svg" width="72" alt=""></p>
+<h1 align="center">JUNKYARD + ViceTools</h1>
+<p align="center"><b>Put VRChat outfits, Sims 4 clothes and clothes you make yourself into GTA VI, in place of clothes the game already has.</b></p>
+
+- **JUNKYARD** is the mod manager. It takes in an outfit, fits it to Lucia or Jason, puts each piece on a garment of the game and installs it.
+- **ViceTools** is the workshop. It makes new clothes and changes existing ones in 3D, then sends them to JUNKYARD.
+
+If you know Final Fantasy XIV modding: JUNKYARD does the job of Penumbra, ViceTools the job of TexTools. Both come in one folder, run on your own
+computer and are free software (GPL-3.0).
+
+> **Experimental.** Swaps have been seen in the game. The newer fitting (since 0.18) and what ViceTools makes are tested up to the installed
+> files, not in the game yet. Start with one piece. **PC only:** a PS5 or Xbox can't load mods.
+
+![JUNKYARD: Lucia on the stage, her wardrobe beside her](docs/images/junkyard.png)
+
+## Contents
+
+1. [What you need](#what-you-need)
+2. [Install and set up](#install-and-set-up)
+3. [Guide: your first outfit in the game](#guide-your-first-outfit-in-the-game)
+4. [Guide: getting a good fit](#guide-getting-a-good-fit)
+5. [Guide: make your own clothes in ViceTools](#guide-make-your-own-clothes-in-vicetools)
+6. [Guide: change one of the game's own garments](#guide-change-one-of-the-games-own-garments)
+7. [Guide: Sims 4 clothes](#guide-sims-4-clothes)
+8. [Guide: dress other characters](#guide-dress-other-characters)
+9. [Guide: mods, collections and packs](#guide-mods-collections-and-packs)
+10. [Guide: wearing them in the game](#guide-wearing-them-in-the-game)
+11. [Guide: update, undo, remove](#guide-update-undo-remove)
+12. [How JUNKYARD works](#how-junkyard-works)
+13. [How ViceTools works](#how-vicetools-works)
+14. [It doesn't show: what to check](#it-doesnt-show-what-to-check)
+15. [Limits](#limits) and [questions](#questions)
+16. [For developers](#for-developers)
+17. [Credits and licence](#credits-and-licence)
+
+## What you need
+
+| | |
+|---|---|
+| **Windows 10 or 11** | The download is for Windows. Linux and Mac versions are being made. |
+| **GTA VI on PC**, with a launcher that loads mods | VIctory, larp, larp-more-better, darner or VODKA. |
+| **[vicerpf](https://github.com/0x000NULL/vicerpf/releases)** | Free. Reads your game and installs the swaps. |
+| **About 7 GB free** | For the rebuilt game archive in the mods folder. |
+| [Kerosene](https://github.com/ACDevkit/Kerosene) 0.14.5 or newer | Optional: the menu in the game that puts the clothes on. |
+| [SixNG](https://github.com/holdmysocks/SixNG/releases) | Optional: real colours and prints, and characters with their real face, skin and hair. |
+| [Blender](https://www.blender.org) 3.6 or newer | Optional: for work beyond ViceTools' own tools. |
+
+You can import, fit and make clothes without the game. You need it to install, and to see its real clothes and bodies.
+
+## Install and set up
+
+1. Download `JUNKYARD-...-Windows.zip` from [Releases](../../releases) and unzip the **whole folder**.
+2. Open `JUNKYARD.exe`. It isn't signed, so Windows may ask: "More info", then "Run anyway".
+3. Open **Setup** and go down the list. A tick shows what is done.
+
+| Step in Setup | What to do |
+|---|---|
+| **Your GTA VI folder** | Choose the folder with `packs.rpf` in it. It is only read, never changed. |
+| **vicerpf** | Press "Get vicerpf", unzip it, then choose `vicerpf.exe`. |
+| **The names in your game** | Press "Read the game's names". Once, a few minutes. |
+| **The mod loader** | Press "Get the mod loader". vicerpf downloads it into your mods folder. |
+| **SixNG** (optional) | Choose `sixng.exe`, then "Read the game for SixNG". Once, several minutes, up to 3 GB. |
+| **What runs your game** | Leave it on "Find it for me". If nothing is found, choose your launcher's own folder. |
+| **JUNKYARD in the game** | Leave it on if you use Kerosene. |
+
+`ViceTools.exe` uses the same settings, so there is nothing more to set up for it.
+
+## Guide: your first outfit in the game
+
+1. **Drop the outfit on the window.** A VRChat `.unitypackage`, `.fbx`, `.glb`, `.vrm` or `.obj`, a Sims 4 `.package`, or the `.zip` it came in.
+2. **Choose the version**, if it has several: which avatar it was made for, and which colour.
+3. **Press "Place all for me".** Each piece goes to a fitting slot (top, trousers, shoes, hat ...) and onto a garment there. To choose yourself: click a
+   piece, then click a garment in the wardrobe.
+4. **Look at it.** Turn Lucia or Jason with the mouse, and use **Pose** above the stage to bend the arms, walk, lean and sit.
+5. **Press "Install in GTA VI"** and wait for it to finish. Close the game first if it is open.
+6. **Start the game and wear the garment you replaced**, or use [Kerosene's menu](#guide-wearing-them-in-the-game).
+
+**Which garment should I replace?**
+
+- One you own, or copy its item code (under its name) and wear it with [Save Garage](https://github.com/NotHGM/save-garage).
+- One of the same kind and about the same size: a jacket on a jacket.
+- Not a hoodie, robe or other loose garment: the game may go on moving its old hood or cloth. "Place all for me" skips those.
+- One that few people in the city wear, because they get the new shape too.
+
+## Guide: getting a good fit
+
+Every piece is fitted by itself when you import it. When something still looks off:
+
+| You see | Try |
+|---|---|
+| Too tight, or skin comes through | Move **Looser / tighter** a little towards looser. Check that "Hide the skin under it" is on. |
+| Too big or floating | **Looser / tighter** the other way, or a smaller **Size**. |
+| Sits too high, low or to one side | The position sliders. |
+| The wrong slot, such as a belt fitted as trousers | Give the piece another slot. |
+| Chest or hips have the wrong shape | The outfit's own shape sliders, under Mods, Settings. |
+| A hole in the body | Untick "Hide the skin under it". |
+| One bad spot | "Edit in ViceTools", then pull, push or smooth it there. |
+
+Check it in all the poses before you install. A stiff hem can still sink into the lap when sitting, and a very different body shape can leave a crease.
+
+## Guide: make your own clothes in ViceTools
+
+![ViceTools: a set of clothes made in it](docs/images/vicetools.png)
+
+1. **Create:** choose Lucia or Jason, then a kind: top, open jacket, dress, trousers, leggings, skirt, swimsuit or bodysuit, briefs, bandeau or crop
+   top, socks or stockings, gloves. It is cut to the body.
+2. **Model:** drag the sliders for length, neckline, sleeves, looseness and flare.
+3. **Shape it by hand** with the tools below. "Both sides" does the same on the other half of the body.
+4. **Picture:** choose one of 17 fabrics, its two colours and the pattern's size. Then paint, or put a print on it.
+5. **Wear:** choose the slot and the garment it takes the place of.
+6. **Press "Send to JUNKYARD"**, and "Install in GTA VI" there.
+
+Change it later and send it again: the same mod is updated, with the choices you made for it in JUNKYARD.
+
+| Key | Tool | Key | Tool |
+|---|---|---|---|
+| `1` | Look around | `6` | Straight cut |
+| `2` | Pull | `7` | Paint |
+| `3` | Push out (`Shift`: in) | `8` | Put a picture on it |
+| `4` | Smooth | `9` | Fill the whole part |
+| `5` | Cut away | `0` | Pick a colour |
+
+`[` and `]` change the brush size. `Ctrl+Z` and `Ctrl+Y` undo and redo, 60 steps back, also after closing.
+
+**More it can do**
+
+- **Whole part at once:** smooth, looser, tighter, finer or lighter mesh, mirror, turned-in edges, an inside, split loose parts.
+- **Material:** dye, brightness, relief from the picture or a normal map.
+- **Options:** make the piece look one way, press "Add how it looks now", make it look another way, add that too. Whoever uses the mod then picks one in JUNKYARD.
+- **Who wears it:** a plain body, the real Lucia or Jason, any other character of your game, or nobody.
+- **Blender:** "Open in Blender" shows the piece on the body. Change it, press `N`, open the ViceTools tab, press "Send to ViceTools".
+- **Save:** a mod pack, a `.glb` with or without the body, an `.obj`, or the picture to edit in another program.
+
+Every button is explained in [docs/VICETOOLS.md](docs/VICETOOLS.md).
+
+## Guide: change one of the game's own garments
+
+1. In ViceTools, open **Game clothes** (your game must be connected in JUNKYARD's Setup).
+2. Search by name, colour or item code, and open a garment in the colour you want.
+3. Recolour it, print on it, shorten it, or change its shape.
+4. In **Wear**, let it replace itself or another garment, then send it to JUNKYARD.
+
+Such a piece holds Rockstar's model. Keep it for your own game; don't share it.
+
+## Guide: Sims 4 clothes
+
+- Drop in one `.package`, or a whole set at once. Each item keeps its own colours to choose from.
+- **Recolours need the original mesh.** Put the mesh's `.package` in the same folder. For recolours of EA's own clothes, the mesh is taken from
+  The Sims 4 if it is installed.
+- A Sims top's mesh holds the bare arms and torso too. JUNKYARD cuts that skin away and keeps the cloth.
+- Left out, with a note: clothes for children, toddlers and pets, hair, make-up, tattoos, and tights that are only painted on the skin.
+
+There is also a command that fits Sims 4 clothes to a **VRChat avatar**: see [docs/COMMANDS.md](docs/COMMANDS.md).
+
+## Guide: dress other characters
+
+The **Characters** tab has 1,448 of the game's people and 434 ready-made outfits for Lucia and Jason.
+
+1. Find someone by name, by the game's name (`cs_vicki`) or by the number of a look.
+2. They stand on the stage in what they wear in your game.
+3. Click something they wear and put your piece on it, or put your whole outfit on them.
+4. Install.
+
+With SixNG they have their real face, skin and hair. Without it: the right clothes on a plain face.
+
+## Guide: mods, collections and packs
+
+![Options in JUNKYARD: one outfit in three colours](docs/images/junkyard-mods.png)
+
+- **Mods:** every imported outfit is one. Switch it on or off, choose its options and colours, dye it, or use "Copy this mod" to wear it twice.
+- **Priority:** when two mods want the same garment, the higher number wins. **Conflicts** lists them.
+- **Collections:** whole looks you can switch between at the top of the window. Install puts the current one into the game.
+- **Effective changes:** everything the game will get, in one list.
+- **Packs** (`.v2gmod`): one file with a mod's garments, fit, dyes and options. Whoever has JUNKYARD drops it into the window. The outfit's own files
+  are left out unless you tick the box, and then the other person needs the same outfit.
+
+## Guide: wearing them in the game
+
+With Kerosene 0.14.5 or newer, open its menu, then **Addons**, **JUNKYARD**:
+
+| | |
+|---|---|
+| **Modded Clothes** | Says whether the game has your swaps, and if not, why. |
+| **Wear ...** | Puts a whole outfit on Lucia or Jason. You don't have to own the garments. |
+| One switch for each piece | On or off by itself. |
+| **My Own Clothes Back** | What you wore before. |
+| **Keep Them On** | Puts them on again after a respawn and at the next start. |
+
+Your save and wardrobe aren't changed. The game reads its clothes once, when it starts, so after a new install you have to restart it.
+
+## Guide: update, undo, remove
+
+- **Update:** download the new zip, then double-click `Update JUNKYARD.bat`. It asks first, and keeps the old version in `JUNKYARD-backup`. Your
+  mods, settings and pictures stay.
+- **Updates from GitHub by themselves:** put this repository's name (`owner/name`) in a text file `update-from.txt` beside the .bat.
+- **Undo:** "Undo in game" takes everything of JUNKYARD out of the mods folder. The game has its own clothes again.
+- **Remove:** press "Undo in game", then delete the folder. To delete your mods and settings too, delete `%LOCALAPPDATA%\JUNKYARD`.
+
+*JUNKYARD was called VRC2GTAVI up to 0.19. The old `Update VRC2GTAVI.bat` does the step to the new name, and your data stays where it is.*
+
+## How JUNKYARD works
+
+The game's own files are never changed. JUNKYARD builds new garment files, vicerpf makes a rebuilt copy of the game's archive with them in the mods
+folder, and a small mod loader lets the game open that copy instead of its own.
+
+```mermaid
+flowchart LR
+    A[Outfit file] --> B[Read]
+    B --> C[Fit to the body]
+    C --> D[Hide covered skin]
+    D --> E[Write garment files]
+    E --> F[vicerpf rebuilds the archive]
+    F --> G[Mods folder]
+    G --> H[GTA VI]
+    I[(Your own game)] -. bodies, garments, names .-> C
+    I -. read only .-> F
+```
+
+**1. Reading.** A `.unitypackage` is unpacked and its models, materials, colours and avatar versions are matched up. FBX, glTF/VRM, OBJ and Sims 4
+packages are read by JUNKYARD's own readers, so neither Unity nor Blender is needed.
+
+**2. Choosing the slot.** By the piece's name first (English, Japanese and the words Booth creators use), then by where it sits on the avatar. There
+are 30 slots, from hats to shoes.
+
+**3. Fitting.** An anime avatar has a big head, small feet and long legs, so scaling alone never works. Instead:
+
+- **From body to body.** JUNKYARD works out the avatar's body from the outfit: its tight pieces, its bones, and the avatar mesh if there is one. Each
+  point of the cloth is then carried from that body to Lucia's or Jason's. Tight stays tight, loose stays loose.
+- **Hard things keep their shape.** Hats, glasses, masks and shoes are sized by the head or the foot, not stretched.
+- **Layers.** A jacket goes over the top, a top over the bra.
+- **Movement.** Each point follows the same bones as the skin under it. Buttons and buckles stay stiff, and a lining moves with its outside.
+- **Pushed out of the skin** in several poses, not only standing still.
+
+**4. Hiding skin.** The game leaves out skin that clothes cover, by a list in each garment. JUNKYARD looks at each patch of skin from every side in seven
+poses, and hides only what can never be seen. Skin that isn't drawn can't poke through.
+
+**5. Writing the garment.** The piece goes into the game's garment format, in three levels of detail for near and far, with at most 32,766 points and
+65,025 triangles. The pictures of all pieces are packed into one of 2048 × 2048, because the game has one spare pair to show them with. GTA VI normally
+mixes a garment's colours itself, so the garment's entry is changed to show this picture instead.
+
+**6. Installing.** vicerpf rebuilds the archive in the mods folder. Two small helpers go in beside it:
+
+| File | What it does |
+|---|---|
+| `JUNKYARD-files.dll` | For launchers that start mods too late for vicerpf's loader, such as larp-more-better: it hands the game the rebuilt archives. Elsewhere it does nothing. |
+| `JUNKYARD.asi` | The page in Kerosene's menu, and the message that says whether your swaps are on. |
+
+**7. Checking.** JUNKYARD reads the logs of the launcher and the loader, and says in the bar at the bottom whether your game really read the swaps.
+
+**The window** is a page in Edge or Chrome, served by the program on your own computer only. Nothing about you or your outfits is sent anywhere.
+
+**Where your things are** (`%LOCALAPPDATA%\JUNKYARD`, or `VRC2GTAVI` there if you had it under its first name):
+
+| | |
+|---|---|
+| `project.json` | Your mods, collections and settings |
+| `imports` | Outfits that you uploaded through the window |
+| `garment pictures` | Your own pictures for the wardrobe |
+| `game`, `sixng` | What was read from your game, kept so that it loads fast |
+| `build` | The last build and its report |
+| `ViceTools` | Your ViceTools projects |
+
+## How ViceTools works
+
+```mermaid
+flowchart LR
+    A[Create: cut from the body] --> D[Project]
+    B[A garment of your game] --> D
+    C[A file: VRChat, Sims, glb, fbx, obj] --> D
+    D <--> E[Blender]
+    D --> F[Mod pack]
+    F --> G[JUNKYARD]
+```
+
+- **New clothes are cut from the body.** ViceTools takes the surface of the lead's body, cuts it along smooth lines for the neckline, sleeves and hem,
+  moves it off the skin by the looseness you chose, and lets it hang from where it rests. Skirts are rings of cloth hung on the hips.
+- **Then they are laid flat**, panel by panel, as a tailor would, all at the same scale. So a check or stripe has the same size everywhere and isn't
+  stretched. The lines on the picture are the edges of those panels.
+- **Fabrics are drawn**, not photographed, at their real size, with stitches along the seams if you want.
+- **They move straight away.** The cloth takes its bone weights from the skin under it.
+- **Nothing is lost.** Every step of a project is kept as a new file, so undo is putting the earlier one back.
+- **Sending** writes a mod pack into JUNKYARD's inbox. JUNKYARD picks it up, or opens and does it then.
+
+## It doesn't show: what to check
+
+Look at the bar at the bottom of JUNKYARD first.
+
+| It says, or you see | Do this |
+|---|---|
+| "... ran without it" | Press **Fix it**. The swaps were in another launcher's mods folder. |
+| "Your game read it", but you see the old clothes | You wear another garment than the one you replaced. "Don't see it?" lists the right ones, with their codes. |
+| Nothing after you changed something | Install again, then restart the game. |
+| larp-more-better shows no mods | "Clean Session" must be off. |
+| larp and its forks after a crash | They start once without mods (Safe Mode). Close the game normally and start it again. |
+| JUNKYARD isn't in Kerosene's menu | Update Kerosene to 0.14.5 or newer, in the same mods folder, and install again. |
+| "Your drive is full" | Free about 7 GB on the drive of the mods folder. |
+| "The game's files are in use" | Close GTA VI and other modding tools. |
+
+**Still stuck?** In Setup press **"Copy a help report"** and paste it in an [issue](../../issues/new/choose) with a picture. It holds versions, settings
+and the last steps, no outfit files.
+
+## Limits
+
+- A swap changes a garment's **model**, so all its colours change, and people in the city who wear it get the new shape too.
+- Lace, nets and see-through cloth come out solid.
+- The shine is that of the garment you replace.
+- Chains, ribbons, skirts and hair move with the body, but don't swing yet. VRChat's PhysBones, shaders and animations don't carry over.
+- All pieces share one picture, so fewer pieces look sharper.
+- The game's own hair is strands, which can't be replaced. An avatar's hair goes in place of a full-head mask instead.
+- Nothing changes while the game runs: install, then start it.
+
+## Questions
+
+**Does it work on PS5 or Xbox?** No. A console can't load mods, and JUNKYARD can't change that.
+
+**Can I be banned?** It is made for story mode on your own computer. Don't take modded files online.
+
+**Does it change my save?** No. It doesn't open saves.
+
+**May I share an outfit I put into the game?** Only if its creator allows it. Most Booth terms and many Sims creators let you change an outfit for
+yourself, not pass it on.
+
+**Are game files included?** No. No files, pictures or models of the game are in this repository or the download. They are read from your own copy.
+
+**Does it use the internet?** Only when you ask: vicerpf downloads its mod loader and a public list of names, and the updater looks at GitHub if you
+set `update-from.txt`.
+
+## For developers
+
+Python 3.10 or newer:
+
+```
+pip install .
+junkyard        # the app
+vicetools       # the workshop
+```
+
+| | |
+|---|---|
+| `junkyard/` | Reading outfits, fitting, writing garments, and the service behind the window |
+| `junkyard/web/` | JUNKYARD's window: plain JavaScript and three.js, no build step |
+| `vicetools/` | Patterns, mesh tools, fabrics, projects, and its window |
+| `tools/windows/` | The launcher, the updater, and the C source of the two helpers in the mods folder |
+| `tests/` | The tests, with a small pretend game, so you don't need the real one |
+
+Tests: `pip install .[test]`, then `python -m pytest`. `tools/make_windows.py` puts the Windows folder together; what it needs is written at its top.
+
+More to read: [the long guide](docs/GUIDE.md), [ViceTools](docs/VICETOOLS.md), [commands](docs/COMMANDS.md), [helping out](CONTRIBUTING.md),
+[what changed](CHANGELOG.md).
+
+## Credits and licence
+
+[Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)](https://github.com/NotHGM/save-garage)
+
+JUNKYARD is a **modified version, not the official Save Garage**. NotHGM doesn't make, check or support it. The wardrobe's garments, names,
+colours, slots and item codes, and the look of the window, are Save Garage's work, under GPL-3.0 with the terms in
+[NOTICE-SaveGarage.txt](NOTICE-SaveGarage.txt). You can [support the original](https://savegarage.dev/support).
+
+The numbered looks and ready-made outfits come from Astra XO:
+
+Astra XO by JazzBuzz (https://github.com/jazzbuzz/astraxo-gta6-save-editor) - Discord: https://discord.gg/vmpcVMerAN
+
+Those tables are changed here, and JUNKYARD is not an official Astra XO. See [NOTICE-AstraXO.txt](NOTICE-AstraXO.txt).
+
+It stands on the work of vicerpf (0x000NULL), VicePeds (FrosttysBots), SixNG (holdmysocks), Kerosene and ViceHook, s4pi and TS4SimRipper, and on the
+ideas of Penumbra and TexTools. Everyone is in [CREDITS.md](CREDITS.md).
+
+**GPL-3.0-or-later**, no warranty. Not made or approved by Rockstar Games, Take-Two Interactive, VRChat, Electronic Arts or Maxis.
