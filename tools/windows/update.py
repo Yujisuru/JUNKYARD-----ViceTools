@@ -370,7 +370,9 @@ def begin(args):
     if os.path.dirname(best[1]) == WORK:  # what this downloaded isn't needed any more
         os.remove(best[1])
     if LINUX:  # a program's files can be replaced there while it runs, so one go does it
-        return subprocess.call([os.path.join(new, *PYTHON.split("/")), "-I", "-X", "utf8", os.path.join(new, "app", "update.py"), "--finish", HERE, *(["/nostart"] if "/nostart" in args else [])])
+        done = subprocess.call([os.path.join(new, *PYTHON.split("/")), "-I", "-X", "utf8", os.path.join(new, "app", "update.py"), "--finish", HERE, *(["/nostart"] if "/nostart" in args else [])])
+        shutil.rmtree(new, ignore_errors=True)
+        return done
     return GO_ON
 
 

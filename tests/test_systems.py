@@ -269,7 +269,7 @@ def test_updating_the_linux_package(linux):
     assert r.returncode == 0, r.stdout + r.stderr
     assert (old / "README.md").read_text() == "0.22.0" and (old / "my notes.txt").exists() and (old / "app" / "mine.txt").exists()
     assert not (old / "app" / "python" / "only_0.21.0.txt").exists() and os.access(old / "app/python/bin/python3.12", os.X_OK) and os.access(old / "Update JUNKYARD", os.X_OK)
-    assert (old / "JUNKYARD-backup" / "0.21.0" / "README.md").read_text() == "0.21.0"
+    assert (old / "JUNKYARD-backup" / "0.21.0" / "README.md").read_text() == "0.21.0" and not (tmp / "share" / "junkyard" / "update" / "new").exists()
     for _ in range(50):
         if (old / "started.txt").exists():
             break
