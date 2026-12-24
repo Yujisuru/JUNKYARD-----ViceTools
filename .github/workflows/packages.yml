@@ -1,70 +1,57 @@
-# Puts the Linux and Mac downloads together the way a release has them, and opens them on real computers.
-# The Windows folder is made with tools/make_windows.py; downloads.yml opens that one when it is released.
+# Puts the three downloads together, just as a release has them, and opens them on real computers of each kind.
+# Runs when the programs change, and as the first half of publish.yml.
 name: Packages
 
 on:
   push:
     paths: ["junkyard/**", "vicetools/**", "tools/**", ".github/workflows/packages.yml"]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      publishing:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: packages-${{ github.ref }}
+  group: packages-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build
+    name: Build the downloads
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      PBS: "20261215"
-      PYTHON: "3.12.16"
-      RCS: "0.29.0"
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Get the parts
+      - name: Get the parts, each checked against its SHA-256
         run: |
-          mkdir -p parts/dl parts/helpers && cd parts/dl
-          python -m pip install -q pillow ziglang==0.13.0
-          base="https://github.com/astral-sh/python-build-standalone/releases/download/$PBS"
-          curl -fsSLO "$base/SHA256SUMS"
-          for t in x86_64-unknown-linux-gnu aarch64-apple-darwin x86_64-apple-darwin; do
-            f="cpython-$PYTHON+$PBS-$t-install_only_stripped.tar.gz"
-            curl -fsSL -o "$f" "$base/${f/+/%2B}"
-            grep " $f\$" SHA256SUMS | sha256sum -c -
-          done
-          get() { d=$1; shift; python -m pip download -q numpy==2.5.5 scipy==1.18.1 pillow==13.0.0 mmh3==5.3.2 --no-deps --only-binary=:all: --python-version 3.12 --implementation cp "$@" -d "$d"; }
-          get w-linux --platform manylinux2014_x86_64 --platform manylinux_2_27_x86_64 --platform manylinux_2_28_x86_64
-          get w-mac-arm --platform macosx_12_0_arm64 --platform macosx_11_0_arm64
-          get w-mac-intel --platform macosx_10_15_x86_64 --platform macosx_10_13_x86_64
-          rcs="apple-codesign-$RCS-x86_64-unknown-linux-musl"
-          curl -fsSL -o rcs.tar.gz "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F$RCS/$rcs.tar.gz"
-          echo "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  rcs.tar.gz" | sha256sum -c -
-          tar xzf rcs.tar.gz --strip-components=1
-          git clone -q --depth 1 https://github.com/astral-sh/python-build-standalone licences
-      - name: Build the two helpers that go into the game's mods folder
+          python -m pip install -q pillow zstandard ziglang==0.13.0
+          python tools/get_parts.py parts windows linux mac
+          sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 advancecomp > /dev/null
+      - name: Windows
+        run: python tools/make_windows.py parts/windows/conda parts/windows/wheels made/JUNKYARD out
+      - name: Linux
+        run: python tools/make_unix.py linux parts/linux/python-x86_64.tar.gz parts/linux/wheels made/JUNKYARD/app/junkyard/native parts/licences made/linux
+      - name: Mac
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 > /dev/null
-          v=$(python -c "import re; print(re.search(r'__version__ = \"(.+?)\"', open('junkyard/__init__.py').read())[1])")
-          x86_64-w64-mingw32-gcc -shared -O2 -s -static "-DVERSION=\"$v\"" tools/windows/alert/alert.c -o parts/helpers/JUNKYARD.asi
-          x86_64-w64-mingw32-gcc -shared -O2 -s -static "-DVERSION=\"$v\"" tools/windows/files/files.c -o parts/helpers/JUNKYARD-files.dll
-      - name: Put the downloads together
+          export ZIG="python3 -m ziglang" RCODESIGN="$PWD/parts/mac/rcodesign"
+          python tools/make_unix.py mac parts/mac/python-aarch64.tar.gz parts/mac/python-x86_64.tar.gz parts/mac/wheels-arm64 parts/mac/wheels-x86_64 \
+            made/JUNKYARD/app/junkyard/native parts/licences made/mac 2>&1 | grep -v "Mach-O file"
+      - name: Pack them tighter
         run: |
-          d=parts/dl; export ZIG="python3 -m ziglang" RCODESIGN="$PWD/$d/rcodesign"
-          python tools/make_unix.py linux $d/cpython*linux*.tar.gz $d/w-linux parts/helpers $d/licences out/linux
-          python tools/make_unix.py mac $d/cpython*aarch64-apple*.tar.gz $d/cpython*x86_64-apple*.tar.gz $d/w-mac-arm $d/w-mac-intel parts/helpers $d/licences out/mac 2>&1 | grep -v "Mach-O file"
+          mv made/linux/*.tar.xz made/mac/*.zip out/
+          advzip -z -3 out/*.zip
+          ls -l out && sha256sum out/*
       - uses: actions/upload-artifact@v7
         with:
           name: downloads
-          path: |
-            out/linux/*.tar.xz
-            out/mac/*.zip
+          path: out/*
           compression-level: 0
           retention-days: 7
 
@@ -75,11 +62,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {name: Windows, os: windows-latest}
           - {name: Linux, os: ubuntu-latest}
-          - {name: a Mac with Apple Silicon, os: macos-latest}
           - {name: a Mac with Intel, os: macos-15-intel}
+          - {name: a Mac with Apple Silicon, os: macos-latest, scarce: true}
     runs-on: ${{ matrix.os }}
+    # GitHub often has no Apple Silicon Mac free, and gives up after a while: a release doesn't wait for that one
+    continue-on-error: ${{ inputs.publishing == true && matrix.scarce == true }}
     timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -92,17 +85,14 @@ jobs:
       - name: Unpack it
         run: |
           mkdir unpacked
-          if [ "$RUNNER_OS" = macOS ]; then ditto -xk download/mac/*.zip unpacked; else tar xJf download/linux/*.tar.xz -C unpacked; fi
+          case "$RUNNER_OS" in
+            macOS) ditto -xk download/*-macOS.zip unpacked ;;
+            Linux) tar xJf download/*.tar.xz -C unpacked ;;
+            Windows) 7z x -ounpacked download/*-Windows.zip > /dev/null ;;
+          esac
           ls unpacked/JUNKYARD
       - name: Are the apps whole?
         if: runner.os == 'macOS'
         run: codesign --verify --deep --verbose=2 unpacked/JUNKYARD/JUNKYARD.app unpacked/JUNKYARD/ViceTools.app
       - name: Open JUNKYARD and ViceTools
         run: python -X utf8 tools/check_download.py unpacked/JUNKYARD
-      - uses: actions/upload-artifact@v7
-        if: runner.os == 'macOS'
-        with:
-          name: seen on ${{ matrix.name }}
-          path: "*.png"
-          if-no-files-found: ignore
-          retention-days: 7

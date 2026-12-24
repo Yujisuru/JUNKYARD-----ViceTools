@@ -6,6 +6,7 @@
 python: cpython-3.12.*-install_only_stripped.tar.gz of https://github.com/astral-sh/python-build-standalone; wheels: a folder with numpy,
 scipy, pillow and mmh3 for it; helpers: the folder with JUNKYARD.asi and JUNKYARD-files.dll that make_windows.py made (app/junkyard/native):
 they run in the game, which is a Windows program everywhere; licences: a copy of that repository, for its LICENSE.*.txt.
+tools/get_parts.py gets all of these but the helpers.
 Writes <out>/JUNKYARD and packs it beside that. For a Mac it needs zig (ZIG="python3 -m ziglang") and, for an ad-hoc signature,
 rcodesign (RCODESIGN, https://github.com/indygreg/apple-platform-rs). The Mac apps run on Apple Silicon and Intel: each program
 file holds both.

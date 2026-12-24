@@ -1,0 +1,78 @@
+# The Publish button. Actions, Publish, "Run workflow": GitHub builds the three downloads, opens them on real computers, makes the release
+# with them, and then lets an older copy update itself from it. It never runs by itself, and if one step fails, nothing is published.
+#
+# The version is the one in junkyard/__init__.py, and the text comes from CHANGELOG.md. A version can be published once.
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      only_try:
+        description: Only try it. Build and open the downloads, but publish nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+
+jobs:
+  version:
+    name: Which version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(python3 -c "import re; print(re.search(r'__version__ = \"(\d+(?:\.\d+)+)\"', open('junkyard/__init__.py').read())[1])")
+          if gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' | grep -qxF "v$v"; then
+            echo "::error::$v is published already. Give the program a new version first (junkyard/__init__.py and CHANGELOG.md)."
+            exit 1
+          fi
+          python3 tools/release_notes.py > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  packages:
+    name: Downloads
+    needs: version
+    uses: ./.github/workflows/packages.yml
+    with:
+      publishing: true
+
+  release:
+    name: Make the release
+    needs: [version, packages]
+    if: ${{ !inputs.only_try }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # for the release, and only in this step
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: downloads
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          for f in Windows.zip Linux-x86_64.tar.xz macOS.zip; do test -s "out/JUNKYARD-$V-$f"; done
+          python3 tools/release_notes.py > notes.md
+          gh release create "v$V" "out/JUNKYARD-$V-Windows.zip" "out/JUNKYARD-$V-Linux-x86_64.tar.xz" "out/JUNKYARD-$V-macOS.zip" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "JUNKYARD $V" --notes-file notes.md --latest
+          echo "Published: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$V" >> "$GITHUB_STEP_SUMMARY"
+
+  afterwards:
+    name: As a player gets it
+    needs: [version, release]
+    uses: ./.github/workflows/downloads.yml
+    with:
+      tag: v${{ needs.version.outputs.version }}

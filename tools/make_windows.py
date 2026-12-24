@@ -1,9 +1,10 @@
 """Put the Windows folder together: the app, its own Python, the launcher.
 
-    python tools/make_windows.py <parts> <wheels> <out folder>
+    python tools/make_windows.py <parts> <wheels> <out folder> [<folder for the zip>]
 
 parts: unpacked conda-forge packages (python 3.12, libffi, libzlib, libexpat, liblzma, bzip2, vc14_runtime), one folder
 each; wheels: numpy, scipy, pillow, mmh3 for cp312-win_amd64. Needs mingw-w64 (gcc, windres) and Pillow.
+tools/get_parts.py gets the parts and the wheels.
 """
 import glob
 import os
@@ -111,3 +112,12 @@ with tempfile.TemporaryDirectory() as t:
                     "-o", os.path.join(app, "junkyard", "native", "JUNKYARD-files.dll")], cwd=t, check=True)
 size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(out) for f in fs)
 print(out, f"{size / 1e6:.0f} MB in {sum(len(fs) for _, _, fs in os.walk(out))} files")
+if len(sys.argv) > 4:
+    pack = os.path.join(sys.argv[4], f"JUNKYARD-{v}-Windows.zip")
+    os.makedirs(sys.argv[4], exist_ok=True)
+    with zipfile.ZipFile(pack, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for r, ds, fs in os.walk(out):
+            ds.sort()
+            for f in sorted(fs):
+                z.write(os.path.join(r, f), "JUNKYARD/" + os.path.relpath(os.path.join(r, f), out).replace(os.sep, "/"))
+    print(f"{pack}: {os.path.getsize(pack) / 1e6:.0f} MB")

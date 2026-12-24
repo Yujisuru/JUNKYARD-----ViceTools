@@ -9,6 +9,11 @@ on:
       tag:
         description: Which release, for example v0.21.1
         required: true
+  workflow_call:  # publish.yml, when it has made the release
+    inputs:
+      tag:
+        type: string
+        required: true
 
 permissions:
   contents: read

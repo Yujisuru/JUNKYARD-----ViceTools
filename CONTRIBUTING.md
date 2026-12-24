@@ -22,6 +22,15 @@ where it is from, but don't attach its files: they belong to its creator.
 | `tools/linux/`, `tools/mac/` | What starts it there; `tools/make_unix.py` puts those downloads together |
 | `tests/` | The tests and the pretend game |
 
+**Publishing a new version** (for whoever keeps this repository)
+
+1. Give it a new number in `junkyard/__init__.py` and `pyproject.toml`, and say what is new at the top of `CHANGELOG.md`.
+2. On GitHub: **Actions**, **Publish**, **Run workflow**. GitHub builds the three downloads, opens them on Windows, Linux and Mac, makes the release with them, and lets an older
+   copy update itself from it. If a step fails, nothing is published. "Only try it" does everything but publish.
+
+It never runs by itself, and a version can be published once. `publish.yml` and `packages.yml` in `.github/workflows` say each step; `tools/parts.json` lists every part from elsewhere
+with its address and SHA-256.
+
 **What can't go in**
 
 - Files, pictures or models of GTA VI, The Sims 4, or an outfit that isn't yours to share.
