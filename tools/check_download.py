@@ -67,6 +67,13 @@ def main(folder: str) -> None:
     v.ask("/api/quit", {})
     j.ask("/api/quit", {})
     print("both work, and closed")
+    if sys.platform == "darwin":  # and by a double-click, which goes through the Finder's way of opening apps
+        time.sleep(3)
+        for name, at in (("ViceTools", "ViceTools"), ("JUNKYARD", "")):
+            subprocess.run(["/usr/bin/open", os.path.join(folder, name + ".app")], check=True, timeout=120)
+            p = Page(os.path.join(os.path.expanduser("~/Library/Application Support/JUNKYARD"), at))
+            print(f"{name}.app opened by a double-click: {p.ask('/api/state')['version']}")
+            p.ask("/api/quit", {})
 
 
 if __name__ == "__main__":
