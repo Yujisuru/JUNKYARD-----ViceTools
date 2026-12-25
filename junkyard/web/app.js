@@ -405,11 +405,11 @@ async function dress() {
   drawPictures();
   drawEffective();
 }
-// A Sims package can hold ten tops. One is worn at a time: the chosen piece, else the first. A dress takes the place of both halves.
+// A Sims package or a Cyberpunk mod can hold ten tops. One is worn at a time: the chosen piece, else the first. A dress takes the place of both halves.
 const HALVES = {'Full body': 'TB', Swimsuit: 'TB', 'Trousers, shorts or skirt': 'B', Leggings: 'B', Underwear: 'B', Top: 'T', Shirt: 'T', Jacket: 'T', 'Sweater or hoodie': 'T', Gilet: 'T', 'Bra or bikini top': 'T'};
 function aside() {
   const out = new Set(), taken = new Set(), o = outfitInfo();
-  if (!o?.sims) return out;
+  if (!o?.closet) return out;
   const rows = pieceList();
   for (const p of [...rows.filter(p => p.key === S.piece), ...rows.filter(p => p.key !== S.piece && !S.hidden.has(spot(p)))]) {
     const at = HALVES[p.slot] ? [...HALVES[p.slot]] : [p.slot || p.key];
@@ -955,11 +955,13 @@ function modBody(o) {
     return `<div class="chips">${pieces.map(x => `<button type="button" class="chip" data-edit-piece="${esc(x.mesh)}" aria-pressed="${x === p}">${esc(x.name)}</button>`).join('')}</div>`
       + p.materials.map(t => {
         const e = m.materials[t.name] || {}, q = {outfit: o.id, mesh: p.mesh, material: t.name};
-        return `<div class="mat ${e.hide ? 'offed' : ''}" data-mat="${esc(t.name)}"><img alt="" loading="lazy" src="/api/material.png?${save({mesh: p.mesh, material: t.name, side: 160, edited: 1, v: JSON.stringify([p.variant, e])})}"><div class="mat-b"><header><b>${esc(t.name)}</b><span class="mute">${t.plain ? 'plain colour' : t.side + ' px'}${t.clear ? ', see-through' : ''}</span></header>
+        return `<div class="mat ${e.hide ? 'offed' : ''}" data-mat="${esc(t.name)}"><img alt="" loading="lazy" src="/api/material.png?${save({mesh: p.mesh, material: t.name, side: 160, edited: 1, v: JSON.stringify([p.variant, e])})}"><div class="mat-b"><header><b>${esc(t.name)}</b><span class="mute">${t.paints?.length > 1 ? `${t.paints.length} paints` : t.plain ? 'plain colour' : t.side ? t.side + ' px' : 'picture'}${t.clear ? ', see-through' : ''}</span></header>
           <div class="dye"><label class="check"><input type="checkbox" data-dye ${e.dye ? 'checked' : ''}><span>Dye</span></label><input type="color" data-dye-c value="${e.dye || t.colour}" ${e.dye ? '' : 'disabled'} aria-label="Dye colour"><input type="range" data-dye-a min="0" max="1" step="0.05" value="${e.amount ?? 1}" ${e.dye ? '' : 'disabled'} aria-label="Dye strength"></div>
           <div class="dye"><span>Brightness</span><input type="range" data-light min="-1" max="1" step="0.05" value="${e.light ?? 0}" aria-label="Brightness"></div>
+          ${t.paints?.length ? `<div class="paints">${t.paints.map(x => `<label><input type="color" data-paint="${esc(x.id)}" value="${esc(e.paints?.[x.id] || x.colour)}" aria-label="Colour of the ${esc(x.name)}"><span>${esc(x.name[0].toUpperCase() + x.name.slice(1))} <small>${x.share < 0.01 ? 'under 1' : Math.round(x.share * 100)}%</small></span></label>`).join('')}</div>` : ''}
           <div class="btns"><label class="check"><input type="checkbox" data-hide ${e.hide ? 'checked' : ''}><span>Hide</span></label><button type="button" class="soft" data-pic="${esc(t.name)}">${icon('image')}${e.picture ? 'Another picture' : 'Replace picture'}</button><a class="soft" download href="/api/material.png?${save({mesh: p.mesh, material: t.name, save: 1})}">${icon('file-down')}Save picture</a>${Object.keys(e).length ? `<button type="button" class="soft" data-mat-reset="${esc(t.name)}">${icon('rotate-ccw')}Original</button>` : ''}</div></div></div>`;
       }).join('')
+      + (p.says || []).map(x => `<p class="hint">${esc(x)}</p>`).join('')
       + `<h4>In ViceTools</h4><p class="hint">Shape it, cut it, paint on it, add options. What you change there comes back here by itself.</p><button type="button" class="soft" data-do="vt-piece" data-key="${esc(p.key)}">${icon('pencil-ruler')}Edit ${esc(p.name)} in ViceTools</button>
       <h4>In Blender</h4><p class="hint">Saves the original model with its bones, sliders and pictures. Change it in Blender, export it as .glb and import it here as a mod of its own.</p>
       <div class="btns"><a class="soft" download href="/api/model.glb?${save({mesh: p.mesh})}">${icon('file-down')}Save ${esc(p.name)}</a><a class="soft" download href="/api/model.glb?${save({})}">${icon('file-down')}Save every piece</a></div>
@@ -972,9 +974,9 @@ function modBody(o) {
   return `<div class="opt"><label class="check"><input type="checkbox" data-mod-on="${o.id}" ${m.on ? 'checked' : ''}><span>Use this mod in "${esc(collName())}"</span></label><span class="grow"></span><label class="prio">Priority <input type="number" data-prio="${o.id}" value="${m.priority}" min="-999" max="999" step="1"></label></div>
     ${packs.groupTiles(o)}
     ${i.variants.length > 1 ? `<h4>Colour <small>one of ${i.variants.length}</small></h4>${radio('variant', i.variants, i.variant)}` : ''}
-    ${i.models.length > 1 ? `<h4>Made for <small>${i.sims ? '' : 'pick the avatar nearest to '}${i.sims ? 'the Sims who wear it' : Who(S.who)}</small></h4>${radio('model', i.models, i.model)}` : ''}
+    ${i.models.length > 1 ? `<h4>Made for <small>${i.closet === 'sims' ? 'the Sims who wear it' : i.closet ? 'V, as a woman or a man' : `pick the avatar nearest to ${Who(S.who)}`}</small></h4>${radio('model', i.models, i.model)}` : ''}
     ${pieces.filter(p => p.variants?.length > 1).map(p => `<h4>${pieces.length > 1 ? esc(p.name) : 'Colour'} <small>${pieces.length > 1 ? 'colour, ' : ''}one of ${p.variants.length}</small></h4><div class="chips" role="radiogroup" aria-label="Colour of ${esc(p.name)}">${p.variants.map(v => `<button type="button" class="chip" role="radio" data-tint="${esc(v.id)}" data-mesh="${esc(p.mesh)}" aria-checked="${v.id === p.variant}" aria-pressed="${v.id === p.variant}">${v.colour ? `<i class="dot-c" style="background:${esc(v.colour)}"></i>` : ''}${esc(v.name)}</button>`).join('')}</div>`).join('')}
-    <h4>Pieces <small>on ${Who(S.who)}</small></h4>${pieces.map(p => { const s = swapFor(p); return `<div class="opt"><label class="check"><input type="checkbox" ${s ? `data-on="${s.id}" ${s.on ? 'checked' : ''}` : 'disabled'} aria-label="Use ${esc(p.name)}"></label><div style="flex:1;min-inline-size:0"><b>${esc(p.name)}</b><p>${p.problem ? `<em class="lost">${esc(p.problem)}</em>` : s ? `${esc(s.slot)}: in place of ${esc(s.gta)}${eff(s.id).by ? ' <em class="lost">(another mod wins)</em>' : ''}` : p.slot ? `Goes to ${esc(p.slot)}, not placed yet` : 'Choose a garment for it'}</p></div><button type="button" class="soft" data-place="${esc(p.key)}">${s ? 'Move' : 'Place'}</button></div>`; }).join('')}${i.left_out ? `<p class="hint">${esc(i.left_out)}</p>` : ''}
+    <h4>Pieces <small>on ${Who(S.who)}</small></h4>${pieces.map(p => { const s = swapFor(p); return `<div class="opt"><label class="check"><input type="checkbox" ${s ? `data-on="${s.id}" ${s.on ? 'checked' : ''}` : 'disabled'} aria-label="Use ${esc(p.name)}"></label><div style="flex:1;min-inline-size:0"><b>${esc(p.name)}</b><p>${p.problem ? `<em class="lost">${esc(p.problem)}</em>` : s ? `${esc(s.slot)}: in place of ${esc(s.gta)}${eff(s.id).by ? ' <em class="lost">(another mod wins)</em>' : ''}` : p.slot ? `Goes to ${esc(p.slot)}, not placed yet` : 'Choose a garment for it'}</p></div><button type="button" class="soft" data-place="${esc(p.key)}">${s ? 'Move' : 'Place'}</button></div>`; }).join('')}${i.left_out ? `<p class="hint">${esc(i.left_out)}</p>` : ''}${i.closet === 'cyber' ? '<p class="hint">From a Cyberpunk 2077 mod. Its maker\'s permissions on Nexus Mods still count, and CD Projekt Red asks to be asked before anything goes into another game. Check both before you share what you make from it.</p>' : ''}
     ${shapes.size ? `<h4>Shape <small>sliders the outfit's maker built in</small></h4>${[...shapes].map(([n, x]) => { const v = m.shapes[n] ?? x.start; return `<label class="row"><span>${esc(n.replace(/[_.]+/g, ' '))} <small>${esc(x.on.join(', '))}</small></span><output>${Math.round(v * 100)}%</output><input type="range" data-shape="${esc(n)}" min="0" max="1" step="0.01" value="${v}"></label>`; }).join('')}` : ''}`;
 }
 function itemRows(rows, mods) {
@@ -1028,12 +1030,13 @@ function modChange(t) {
   else if (mat && 'dye' in d) editMat(mat, {dye: t.checked ? $('[data-dye-c]', t.closest('.mat')).value : undefined, amount: t.checked ? 1 : undefined});
   else if (mat && 'hide' in d) editMat(mat, {hide: t.checked || undefined});
   else if (t.id === 'pic-file') { const f = t.files[0]; t.value = ''; if (f && S.picFor) sendPicture(f); }
-  else return ['dyeC', 'dyeA', 'light', 'shape'].some(k => k in d);                    // `input` had those already
+  else return ['dyeC', 'dyeA', 'light', 'shape', 'paint'].some(k => k in d);                    // `input` had those already
   return true;
 }
 function modInput(t) {
   const d = t.dataset, mat = t.closest('.mat')?.dataset.mat;
-  if (mat && 'dyeC' in d) editMat(mat, {dye: t.value}, true);
+  if (mat && d.paint) editMat(mat, {paints: {...(setOf(S.outfit).materials[mat]?.paints || {}), [d.paint]: t.value}}, true);
+  else if (mat && 'dyeC' in d) editMat(mat, {dye: t.value}, true);
   else if (mat && 'dyeA' in d) editMat(mat, {amount: +t.value}, true);
   else if (mat && 'light' in d) editMat(mat, {light: Math.abs(+t.value) < 0.04 ? undefined : +t.value}, true);
   else if (d.shape) { t.previousElementSibling.textContent = Math.round(t.value * 100) + '%'; setMod(S.outfit, {shapes: {[d.shape]: +t.value}}, true); }
@@ -1416,9 +1419,10 @@ const CREDITS = `<div class="dlg"><header><h2 id="credits-t">Credits</h2><button
   <li>"Update JUNKYARD.bat" works the way the update.bat of <a href="https://github.com/ACDevkit/Kerosene">Kerosene</a> does (MIT). Which mods folder each launcher uses comes from the guides of Kerosene and <a href="https://github.com/0x000NULL/vicehook">ViceHook</a>. JUNKYARD in the game runs on ViceHook, and its page is in Kerosene's menu, through Kerosene's addon header. How the game keeps a wardrobe and names its clothes was found by the Kerosene contributors.</li>
   <li>The characters and what they wear are Save Garage's tables. The numbered looks and the ready-made outfits come from <a href="https://github.com/jazzbuzz/astraxo-gta6-save-editor">Astra XO by JazzBuzz (https://github.com/jazzbuzz/astraxo-gta6-save-editor) - Discord: https://discord.gg/vmpcVMerAN</a>. JUNKYARD uses a changed version of these tables and is not an official Astra XO. The look numbers are those of XENO Custom Build by Xeno, used with his permission. 26 characters are from <a href="https://github.com/Loomirr/VIceStudio">VIce Studio</a> by Loomirr (GPL-3.0).</li>
   <li>Sims 4 packages are read the way <a href="https://github.com/CmarNYC-Tools/TS4SimRipper">TS4SimRipper</a> by CmarNYC and <a href="https://github.com/s4ptacle/Sims4Tools">s4pi</a> read them (both GPL-3.0). The adult Sim's joint places were measured from TS4SimRipper's rig.</li>
+  <li>Cyberpunk 2077 mods are read after the source of <a href="https://github.com/WolvenKit/WolvenKit">WolvenKit</a> (GPL-3.0) and the community's <a href="https://wiki.redmodding.org">modding wiki</a>, and unpacked with <a href="https://github.com/lvlvllvlvllvlvl/oozextract">oozextract</a> (MIT), a port of ooz by Powzix. Nothing from Cyberpunk 2077 is included.</li>
   <li>three.js (MIT) draws the 3D view, meshoptimizer (MIT) makes the meshes lighter, Archivo and Onest are the fonts (SIL OFL 1.1), Lucide the icons (ISC).</li>
   <li>The clothes on the tiles are pictures the app takes from your own game, or drawings made for it until your game is connected. The characters in 3D come from your own game too. No picture or model from the game is included.</li></ul>
-  <p>JUNKYARD is free software under the GPL, version 3 or later, with no warranty. It isn't made or approved by Rockstar Games, Take-Two, VRChat, Electronic Arts or Maxis. An outfit stays its creator's: check its terms before you share a mod made from it.</p></div>`;
+  <p>JUNKYARD is free software under the GPL, version 3 or later, with no warranty. It isn't made or approved by Rockstar Games, Take-Two, VRChat, Electronic Arts, Maxis or CD PROJEKT RED. An outfit stays its creator's: check its terms before you share a mod made from it.</p></div>`;
 
 (async () => {
   // before anything slow: the app closes when its page says goodbye

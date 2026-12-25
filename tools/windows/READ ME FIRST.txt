@@ -1,4 +1,4 @@
-JUNKYARD - VRChat and Sims 4 clothes in place of GTA VI clothes
+JUNKYARD - VRChat, Sims 4 and Cyberpunk 2077 clothes in place of GTA VI clothes
 (called VRC2GTAVI up to version 0.19)
 
 START
@@ -7,7 +7,8 @@ START
    choose "More info", then "Run anyway". If it doesn't open, use "Start JUNKYARD.cmd".
 
 USE
-1. Drop your outfit in: a VRChat .unitypackage, .fbx or .glb, a Sims 4 .package, or the .zip they came in.
+1. Drop your outfit in: a VRChat .unitypackage, .fbx or .glb, a Sims 4 .package,
+   a Cyberpunk 2077 mod from Nexus Mods, or the .zip, .7z or .rar they came in.
 2. Press "Place all for me", or pick a piece and then the GTA garment it takes the place of.
 3. Drag the sliders if a piece sits wrong. "Pose" above the stage shows how it moves: arms down,
    bent or up, walking, leaning, sitting.
@@ -53,7 +54,7 @@ VICETOOLS: MAKE YOUR OWN CLOTHES
 Open ViceTools in this folder, or press "ViceTools" at the top of JUNKYARD. It is to JUNKYARD what TexTools is to
 Penumbra.
 1. Create: pick a kind of clothing. It is cut to Lucia's or Jason's body; the sliders on the right change the cut.
-   Or open one of the game's own clothes, or drop a model in (.glb, .fbx, .obj, VRChat, Sims 4).
+   Or open one of the game's own clothes, or drop a model in (.glb, .fbx, .obj, VRChat, Sims 4, Cyberpunk 2077).
 2. Change it with the tools beside the stage: pull, push, smooth, cut, paint, put a picture on it.
 3. "Wear": pick the garment of the game that it takes the place of.
 4. "Send to JUNKYARD", then press Install there. Send again after a change: the same mod is updated.
@@ -76,6 +77,11 @@ SIMS 4 CLOTHES
 - A recolour needs the original mesh's .package in the same folder. For the game's own clothes, it is taken
   from The Sims 4 if that is installed.
 - Clothes for children and pets, hair, make-up, tattoos and painted-on tights are left out.
+
+CYBERPUNK 2077 MODS
+- Drop the download from Nexus Mods in as it is. You don't need Cyberpunk 2077.
+- Most of these clothes are painted in layers. Where each paint goes is exact, its colour is a guess: change it under Mods, Edit.
+- Check the mod's permissions, and CD PROJEKT RED's rules, before you share anything made from it.
 
 GOOD TO KNOW
 - See-through cloth and lace come out solid in the game, and the shine is that of the garment you replace.

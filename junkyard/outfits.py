@@ -17,10 +17,12 @@ from collections import OrderedDict
 import numpy as np
 from PIL import Image
 
-from . import casp, closet, dbpf, fbx, gltf, part, skeleton, slots, source, unitypkg
+from . import casp, closet, dbpf, fbx, gltf, locker, part, red, sevenzip, skeleton, slots, source, unitypkg
 
-OUTFIT_EXT = (".unitypackage", ".fbx", ".glb", ".vrm", ".obj", ".package")
-SET = 60  # .package files that come together and make one mod
+OUTFIT_EXT = (".unitypackage", ".fbx", ".glb", ".vrm", ".obj", ".package", ".archive")
+PACKED = (".zip", ".7z", ".rar")  # what downloads come in
+SET_EXT = (".package", ".archive")  # files of which several can make one mod: Sims 4's and Cyberpunk 2077's
+SET = 60  # that many of them that come together make one mod
 BESIDE_EXT = (".png", ".jpg", ".jpeg", ".tga", ".psd", ".bmp", ".tif", ".tiff", ".mtl", ".bin")
 MAX_UNZIPPED = 6 << 30
 
@@ -35,11 +37,11 @@ def _stem(path: str) -> str:
 
 class OpenOutfit:
     def __init__(self, path: str):
-        if not os.path.isfile(path) and not (os.path.isdir(path) and sims_files(path)):
+        if not os.path.isfile(path) and not (os.path.isdir(path) and set_files(path)):
             raise OutfitError(f"{os.path.basename(path)} is no longer at {os.path.dirname(path)}. Import it again.")
         self.path, self.kind = path, source.kind(path)
         self.lock = threading.RLock()
-        self.pkg = None
+        self.pkg = self.closet = None  # closet: the wardrobe of a Sims 4 or Cyberpunk 2077 mod, whose pieces each have their own colours
         self.scenes: dict = {}
         self._loaded: OrderedDict = OrderedDict()
         self._images: OrderedDict = OrderedDict()
@@ -55,12 +57,19 @@ class OpenOutfit:
                 raise OutfitError(f"it isn't a Sims 4 package that can be read ({e}).") from e
             if not self.closet.items:
                 raise OutfitError(self.closet.why_empty())
+        elif self.kind == "cyber":
+            try:
+                self.closet = locker.Locker(path)
+            except red.RedError as e:
+                raise OutfitError(f"{e}." if str(e)[-1:] != "." else str(e)) from e
+            if not self.closet.items:
+                raise OutfitError(self.closet.why_empty())
 
     # --- choices -----------------------------------------------------------------------------------------------------
 
     def models(self) -> list[dict]:
-        """The model files: one per avatar in many packages. Sims clothes: for women or for men, where a file has both."""
-        if self.kind == "sims":
+        """The model files: one per avatar in many packages. Sims' and V's clothes: for women or for men, where a file has both."""
+        if self.closet is not None:
             sexes = {i.sexes for i in self.closet.items}
             if len(sexes - {"fm"}) == 2:
                 return [{"id": "f", "name": "Women"}, {"id": "m", "name": "Men"}]
@@ -112,6 +121,12 @@ class OpenOutfit:
                 out.append({"mesh": it.id, "name": it.name, "slot": p.slot, "how": p.how, "triangles": f["triangles"], "types": p.types[:4], "body": False,
                             "variants": [{"id": s.id, "name": s.name, "colour": s.colour} for s in it.swatches]})
             return out
+        if self.kind == "cyber":
+            for it in self.closet.items:
+                if not model or model in it.sexes:
+                    out.append({"mesh": it.id, "name": it.name, "slot": it.placed.slot, "how": it.placed.how, "triangles": it.triangles, "types": it.placed.types[:4], "body": False,
+                                "variants": [{"id": s.id, "name": s.name, "colour": s.colour} for s in it.swatches]})
+            return out
         if self.kind in ("unity", "fbx"):
             _, sc = self._scene(model)
             lm = skeleton.landmarks([skeleton.Bone(b.name, b.head, b.parent) for b in sc.bones]) if sc.bones else None
@@ -159,14 +174,14 @@ class OpenOutfit:
                 asset, sc = self._scene(model)
                 o = source.load(self.path, f"{asset.path}:{rx or '.*'}", variant=variant, keep_hardware=True,
                                 opened=(self.pkg, {asset.guid: sc}))
-            elif self.kind == "sims":
+            elif self.closet is not None:
                 o = self.closet.load(mesh, variant)
             elif self.kind == "fbx":
                 o = source.load(self.path, rx or ".*", keep_hardware=True)
             else:
                 o = source.load(self.path, rx or ".*", keep_hardware=True)
             self._loaded[key] = o
-            while len(self._loaded) > (10 if self.kind == "sims" else 24):  # each swatch is a picture of its own
+            while len(self._loaded) > (10 if self.closet is not None else 24):  # each swatch is a picture of its own
                 self._loaded.popitem(last=False)
             return o
 
@@ -194,6 +209,9 @@ class OpenOutfit:
             if not f["picture"]:
                 raise OutfitError("The picture of this colour isn't in the package.")
             return {"shapes": [], "materials": [{"name": n, "picture": "", "side": f["side"], "colour": f["colour"], "plain": False, "clear": n.startswith("Glass")} for n in f["names"]]}
+        if self.kind == "cyber":
+            f = self.closet.facts(mesh, variant)
+            return {"shapes": [], "materials": [{"picture": "", "side": 0, **m} for m in f["materials"]], "says": f["notes"]}
         o = self.load(mesh, model, variant)
         mats = []
         for i, n in enumerate(o.materials):
@@ -217,6 +235,9 @@ class OpenOutfit:
             if key in self._loaded:
                 self._loaded.move_to_end(key)
                 return self._loaded[key]
+        painted = {k: e["paints"] for k, e in materials.items() if e.get("paints") and o.paints.get(k)}
+        if painted:
+            o = self.closet.load(mesh, variant, painted)
         out = dataclasses.replace(o, textures=list(o.textures), texture_names=list(o.texture_names), look=list(o.look) or [None] * len(o.textures))
         if shapes:
             p = o.positions.astype(np.float32).copy()
@@ -249,8 +270,10 @@ class OpenOutfit:
             self._loaded[key] = out
         return out
 
-    def material_picture(self, mesh: str, material: str, model: str = "", variant: str | None = None) -> np.ndarray:
+    def material_picture(self, mesh: str, material: str, model: str = "", variant: str | None = None, paints: dict | None = None) -> np.ndarray:
         o = self.load(mesh, model, variant)
+        if paints and o.paints.get(material):
+            o = self.edited(mesh, model, variant, {}, {material: {"paints": paints}}, "")
         if material not in o.materials:
             raise OutfitError("that material isn't in this piece")
         t = o.face_tex[o.face_material == o.materials.index(material)]
@@ -423,18 +446,24 @@ def keep_picture(path: str, folder: str) -> str:
     return name
 
 
-def sims_files(folder: str) -> list[str]:
-    return sorted(os.path.join(r, f) for r, _, fs in os.walk(folder) for f in fs if f.lower().endswith(".package"))
+def plain_name(name: str) -> str:
+    """A download's name for people. Nexus Mods puts numbers after it: "Neon Bomber-21110-1-2-1755000000" -> "Neon Bomber"."""
+    return re.sub(r"(?<=.)-\d{2,7}(-[0-9a-z]+)*-\d{9,11}(\s*\(\d+\))?$", "", name, flags=re.I).strip(" -_") or name
+
+
+def set_files(folder: str) -> list[str]:
+    """The files that make a folder one mod."""
+    return sorted(os.path.join(r, f) for r, _, fs in os.walk(folder) for f in fs if f.lower().endswith(SET_EXT))
 
 
 def size(path: str) -> int:
-    return sum(os.path.getsize(f) for f in sims_files(path)) if os.path.isdir(path) else os.path.getsize(path)
+    return sum(os.path.getsize(f) for f in set_files(path)) if os.path.isdir(path) else os.path.getsize(path)
 
 
 def fingerprint(path: str) -> str:
     h = hashlib.sha256()
     if os.path.isdir(path):  # a set: whatever its files are called
-        for one in sorted(fingerprint(f) for f in sims_files(path)):
+        for one in sorted(fingerprint(f) for f in set_files(path)):
             h.update(one.encode())
         return h.hexdigest()
     with open(path, "rb") as f:
@@ -444,33 +473,47 @@ def fingerprint(path: str) -> str:
 
 
 def unpack(path: str, folder: str) -> list[str]:
-    """The outfits in a .zip, unpacked into `folder` with the pictures beside them."""
+    """The outfits in a .zip, .7z or .rar, unpacked into `folder` with the pictures beside them."""
     found, total = [], 0
-    with zipfile.ZipFile(path) as z:
-        for i in z.infolist():
-            name = i.filename
-            if not i.flag_bits & 0x800:  # Japanese zips name files in Shift-JIS
-                try:
-                    name = name.encode("cp437").decode("cp932")
-                except UnicodeError:
-                    pass
-            ext = os.path.splitext(name)[1].lower()
-            if i.is_dir() or ext not in OUTFIT_EXT + BESIDE_EXT or "__MACOSX" in name:
-                continue
-            parts = [re.sub(r'[<>:"|?*\x00-\x1f]', "_", p).rstrip(". ") for p in name.replace("\\", "/").split("/")]
-            parts = [p for p in parts if p and set(p) != {"."}]
-            if not parts:
-                continue
-            total += i.file_size
-            if total > MAX_UNZIPPED:
-                raise OutfitError("this zip unpacks to more than 6 GB: unpack it yourself and import the outfit's file")
-            to = os.path.join(folder, *parts)
-            os.makedirs(os.path.dirname(to), exist_ok=True)
-            with z.open(i) as src, open(to, "wb") as dst:
-                while chunk := src.read(1 << 20):
-                    dst.write(chunk)
-            if ext in OUTFIT_EXT:
-                found.append(to)
+
+    def place(name: str, size: int) -> str | None:
+        """Where a file goes: inside `folder`, whatever its name says. None: not needed."""
+        nonlocal total
+        ext = os.path.splitext(name)[1].lower()
+        if ext not in OUTFIT_EXT + BESIDE_EXT or "__MACOSX" in name:
+            return None
+        parts = [re.sub(r'[<>:"|?*\x00-\x1f]', "_", p).rstrip(". ") for p in name.replace("\\", "/").split("/")]
+        parts = [p for p in parts if p and set(p) != {"."}]
+        if not parts:
+            return None
+        total += size
+        if total > MAX_UNZIPPED:
+            raise OutfitError("this download unpacks to more than 6 GB: unpack it yourself and import the outfit's file")
+        to = os.path.join(folder, *parts)
+        if ext in OUTFIT_EXT:
+            found.append(to)
+        return to
+
+    if not path.lower().endswith(".zip"):
+        try:
+            sevenzip.unpack(path, place)
+        except sevenzip.ArchiveError as e:
+            raise OutfitError(f"{os.path.basename(path)}: {e}.") from e
+    else:
+        with zipfile.ZipFile(path) as z:
+            for i in z.infolist():
+                name = i.filename
+                if not i.flag_bits & 0x800:  # Japanese zips name files in Shift-JIS
+                    try:
+                        name = name.encode("cp437").decode("cp932")
+                    except UnicodeError:
+                        pass
+                to = None if i.is_dir() else place(name, i.file_size)
+                if to:
+                    os.makedirs(os.path.dirname(to), exist_ok=True)
+                    with z.open(i) as src, open(to, "wb") as dst:
+                        while chunk := src.read(1 << 20):
+                            dst.write(chunk)
     packs = [f for f in found if f.lower().endswith(".unitypackage")]
     return packs or found
 
@@ -478,10 +521,10 @@ def unpack(path: str, folder: str) -> list[str]:
 def beside(path: str) -> list[str]:
     """An outfit's file and the pictures it needs, as `source` finds them: in its folder or a few below it."""
     if os.path.isdir(path):
-        return sims_files(path)
+        return set_files(path)
     if path.lower().endswith(".package"):
         return closet.Closet(path).files()
-    if path.lower().endswith((".unitypackage", ".glb", ".vrm")):
+    if path.lower().endswith((".unitypackage", ".glb", ".vrm", ".archive")):
         return [path]
     top, out = os.path.dirname(path), [path]
     for r, ds, fs in os.walk(top):

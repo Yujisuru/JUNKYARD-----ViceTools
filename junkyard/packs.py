@@ -63,8 +63,8 @@ def bundle(to, about: dict, mods: list[dict], pictures: dict, shots: dict, files
 
 def needs(o: dict) -> str:
     """What stands against sending a mod's own files along: "" for the player's own work from ViceTools, "game" for a model that began as Rockstar's,
-    "terms" for everything that somebody else may have made."""
-    return "game" if o.get("from_game") else "" if o.get("vt") else "terms"
+    "terms" for everything that somebody else may have made, "cyber" for a Cyberpunk 2077 mod, which CD Projekt Red has a say in too."""
+    return "game" if o.get("from_game") else "" if o.get("vt") else "cyber" if o.get("game") == "cyber" or str(o.get("path", "")).lower().endswith(".archive") else "terms"
 
 
 def write(p: project.Project, mods: list[dict], pictures: str, to, about: dict | None = None, shots: dict | None = None) -> dict:
@@ -107,7 +107,7 @@ def write(p: project.Project, mods: list[dict], pictures: str, to, about: dict |
         swaps = [{**{k: s[k] for k in KEEP if k in s}, "order": i, **({"shot": q} if (q := see((shots or {}).get(s["id"]), 384)) else {})} for i, s in enumerate(p.swaps) if s["outfit"] == o["id"]]
         name = os.path.basename(o["path"])
         out.append({"name": o["name"], "author": o.get("author", ""), "note": o.get("note", ""), "modversion": o.get("modversion", ""), "settings": {k: m[k] for k in SETTINGS}, "swaps": swaps,
-                    **({"groups": groups} if groups else {}), **({"hidden": o["hidden"]} if o.get("hidden") else {}), **({"vicetools": o["vt"]} if o.get("vt") else {}), **({"from_game": True} if o.get("from_game") else {}),
+                    **({"groups": groups} if groups else {}), **({"hidden": o["hidden"]} if o.get("hidden") else {}), **({"vicetools": o["vt"]} if o.get("vt") else {}), **({"from_game": True} if o.get("from_game") else {}), **({"game": "cyber"} if needs(o) == "cyber" else {}),
                     "outfit": {"file": name, "size": outfits.size(o["path"]), "sha256": o["sha256"], "included": home.get(o["sha256"], "")}})
         if o["sha256"] not in home and name not in left:
             left.append(name)
@@ -308,6 +308,8 @@ def _one(p, z, m: dict, want: dict, mine: dict | None, at: str, pictures: str, n
     o["hidden"] = [str(x)[:200] for x in m["hidden"][:200]] if isinstance(m.get("hidden"), list) else []
     if m.get("from_game") is True:
         o["from_game"] = True
+    if m.get("game") == "cyber":
+        o["game"] = "cyber"
     if vt:
         o["vt"], o["made"] = vt, int(o.get("made") or 0) + 1
     p.set_mod(o["id"], {k: m.get(k) for k in ("name", "note", "author", "modversion") if isinstance(m.get(k), str)})

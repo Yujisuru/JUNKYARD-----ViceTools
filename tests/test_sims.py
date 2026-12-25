@@ -198,7 +198,7 @@ def test_a_colour_for_each_piece_and_a_set(app, shelf, tmp_path):
     o, = r["outfits"]
     assert o["name"] == "Beach Set" and os.path.isdir(o["path"])
     i = app.outfit_info(o["id"])
-    assert i["sims"] and {p["name"] for p in i["pieces"]} == {"Crop Tee", "Pleated Skirt"} and "children" in i["left_out"]
+    assert i["closet"] and {p["name"] for p in i["pieces"]} == {"Crop Tee", "Pleated Skirt"} and "children" in i["left_out"]
     tee = next(p for p in i["pieces"] if p["name"] == "Crop Tee")
     assert [v["name"] for v in tee["variants"]] == ["Sky Blue", "Black", "Red"] and tee["variant"] == tee["variants"][0]["id"] and tee["materials"][0]["name"] == "Cloth"
     s = {"outfit": o["id"], "mesh": "Crop Tee", "who": "lucia", "fit": "Top"}

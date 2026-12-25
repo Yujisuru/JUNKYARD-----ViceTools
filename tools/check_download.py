@@ -70,6 +70,13 @@ def main(folder: str) -> None:
     print(f"JUNKYARD {st['version']} for {st['system']} is open after {time.time() - t:.0f} s")
     got = j.ask("/api/import", {"path": os.path.join(HERE, "..", "tests", "data", "vrc", "Outfit.fbx")})
     print("brought in:", [o["name"] for o in got["state"]["outfits"]])
+    if tuple(int(x) for x in st["version"].split(".")[:2]) >= (0, 24):  # older releases can be checked with this too
+        cyber = os.path.join(HERE, "..", "tests", "data", "cyber")  # made up for the tests: it needs the library that unpacks, and on Windows and a Mac their own tar
+        got = j.ask("/api/import", {"path": os.path.join(cyber, "neon_set.archive" if sys.platform == "linux" else "Neon Bomber-21110-1-2-1755000000.rar")})
+        pieces = j.ask("/api/outfit?id=" + got["outfits"][0]["id"])["pieces"]
+        print("and a Cyberpunk 2077 mod:", got["outfits"][0]["name"], [(p["name"], p["slot"], len(p["materials"][0]["paints"])) for p in pieces])
+        if [p["name"] for p in pieces] != ["Neon jacket"]:
+            sys.exit("that isn't what is in it")
     print(j.ask("/api/report")["text"].splitlines()[0])
     start(folder, "ViceTools", env)
     v = Page(os.path.join(data, "ViceTools"))

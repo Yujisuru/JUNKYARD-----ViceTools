@@ -69,8 +69,8 @@ def python(archive: str, wheels: str, to: str, tk: bool) -> None:
 
 
 def program(app: str, helpers: str, licences: str, tk: bool, native: str) -> None:
-    """The app itself. native: the mesh simplifier for this system."""
-    others = [n for n in os.listdir(os.path.join(root, "junkyard", "native")) if "meshopt" in n and n.endswith((".dll", ".so", ".dylib")) and n != native]
+    """The app itself. native: the mesh simplifier for this system; the unpacker is called like it."""
+    others = [n for n in os.listdir(os.path.join(root, "junkyard", "native")) if n.endswith((".dll", ".so", ".dylib")) and n not in (native, native.replace("meshopt", "unpack"))]
     for p in ("junkyard", "vicetools"):
         shutil.copytree(os.path.join(root, p), os.path.join(app, p), ignore=shutil.ignore_patterns("__pycache__", *others))
     for f in ("JUNKYARD.asi", "JUNKYARD-files.dll"):

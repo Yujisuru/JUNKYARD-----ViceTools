@@ -22,6 +22,8 @@ def test_the_text_of_this_version():
     assert said.startswith("## New\n\n- ") and f"JUNKYARD-{__version__}-Windows.zip" in said and "Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)" in said
     with open(os.path.join(ROOT, "pyproject.toml"), encoding="utf-8") as f:
         assert f'version = "{__version__}"' in f.read()
+    more = load("tools", "release_notes.py").notes(("v0.22.0", "v0.21.3"))  # 0.23.0 was never a release of its own
+    assert more.count("### Also new, from ") >= 1 and "from 0.23.0" in more and "from 0.22.0" not in more and "Also new" not in said
 
 
 def test_the_updater_knows_the_names(tmp_path):

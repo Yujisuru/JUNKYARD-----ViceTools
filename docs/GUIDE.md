@@ -24,8 +24,8 @@ To keep it off the internet, write `off` in a text file `update-from.txt` beside
 
 ## Use
 
-1. **Import** a VRChat `.unitypackage`, `.fbx` or `.glb`, a Sims 4 `.package`, or the `.zip` they came in (drop it on the
-   window). If it has a model for several avatars, or several colours, pick them above the pieces.
+1. **Import** a VRChat `.unitypackage`, `.fbx` or `.glb`, a Sims 4 `.package`, a Cyberpunk 2077 `.archive`, or the `.zip`, `.7z` or
+   `.rar` they came in (drop it on the window). If it has a model for several avatars, or several colours, pick them above the pieces.
 2. **Place** the pieces: "Place all for me", or click a piece and then the GTA garment it takes the place of. Search takes
    names, colours and Save Garage's item codes. Each garment's code (its hash) is under its name: click it to copy it.
 3. **Fit**: every piece is made to fit Lucia or Jason by itself (see below). By hand: size, width, length, position, looser or tighter.
@@ -142,7 +142,7 @@ Press an option's picture to show it. The buttons under it: make it how the mod 
 Give it a name, a description and a cover, and tick the mods that go in. Where each piece goes, the fit, colours, sliders, dyes, options and priorities
 go along, with a small picture of every piece.
 
-**"With its files"** puts the outfit itself in. It is off for everything you imported, because most Booth terms and many Sims creators don't allow
+**"With its files"** puts the outfit itself in. It is off for everything you imported, because most Booth terms, many Sims creators and many mod makers don't allow
 passing an outfit on, changed or not. Without the files the pack still works for everyone who has the same outfit. What you made yourself in ViceTools
 goes along whole.
 
@@ -171,6 +171,25 @@ Packs from 0.22 and older (`.v2gmod`) still open.
 - See-through cloth and glass become solid: GTA VI's garments have no such parts here.
 - Tested with the game's real adult body mesh and packages built for the tests, not with every creator's files. If one
   looks wrong, send its name and a help report.
+
+## Cyberpunk 2077 mods
+
+- **What to drop in:** the download from Nexus Mods as it is, or the `.archive` in its `archive\pc\mod` folder. Several archives in one download become one
+  mod. You don't need Cyberpunk 2077.
+- **What comes out:** one piece for each garment, named and sorted by the mod's own file names (`t1` a top, `t2` a jacket, `l1` trousers, `s1` shoes), with
+  its appearances as colours. Prints, zips and the like in files of their own go along with their garment. Hair works too.
+- **V as a woman or a man:** a mod with both has a choice above the pieces. Take the one nearer to who you dress.
+- **Colours.** A garment with pictures of its own keeps them. Most are painted in layers instead: a mask says where, a list says with which paint, and the
+  paint is a file of Cyberpunk 2077 itself, which JUNKYARD doesn't open. So **the places are exact and the colours guessed** from names such as
+  `black_red`. Under Mods, Edit every paint has its colour and how much of the garment it covers. Paints that the mod brings along are exact.
+- **Plain parts.** A picture that is only in the game shows as a plain colour. A print of that kind is left out.
+- **Left out, with a note:** clothes for children, bodies, skin, cyberware and tattoos.
+- **Recolours of the game's own clothes** hold no shapes, so there is nothing to bring in.
+- **What stays behind:** glow, holograms, shine and swinging cloth. See-through parts come out solid.
+- **Sharing.** A mod stays its maker's, and its page on Nexus Mods says what may be done with it. CD PROJEKT RED's
+  [guidelines](https://www.cdprojektred.com/en/fan-content) ask for their permission before their content goes into another game. A pack leaves the mod's
+  files out unless you tick them.
+- Checked with real mods and with files made up for the tests, not with every maker's. If one looks wrong, send its name and a help report.
 
 ## Physics
 

@@ -322,8 +322,8 @@ class App:
 
     @staticmethod
     def colour_of(o: outfits.OpenOutfit, m: dict, mesh: str) -> str | None:
-        """Unity outfits change colour as a whole (a prefab each), Sims pieces one by one."""
-        return (m["colours"].get(mesh) if o.kind == "sims" else m["variant"]) or None
+        """Unity outfits change colour as a whole (a prefab each), Sims' and V's pieces one by one."""
+        return (m["colours"].get(mesh) if o.closet is not None else m["variant"]) or None
 
     def _under(self, s: dict, worn: list[dict] | None) -> list[dict]:
         """The pieces that are worn under this one: those of its lead that go nearer to the skin. worn: what is worn, else what the game will show."""
@@ -418,8 +418,8 @@ class App:
                 p.update(o.details(p["mesh"], model, p.get("variant") or variant or None))
             except PLAIN as e:
                 p.update(shapes=[], materials=[], problem=_words(e))
-        return {"id": oid, "models": models, "model": model, "variants": variants, "variant": variant, "pieces": pieces, "sims": o.kind == "sims",
-                "left_out": o.closet.note() if o.kind == "sims" else ""}
+        return {"id": oid, "models": models, "model": model, "variants": variants, "variant": variant, "pieces": pieces, "closet": o.kind if o.closet is not None else "",
+                "left_out": o.closet.note() if o.closet is not None else ""}
 
     def set_mod(self, d: dict) -> None:
         before = self.project.mod(d["id"])["model"]
@@ -494,22 +494,26 @@ class App:
             return {"outfits": out, "skipped": bad, "pack": True}
         named: dict[str, str] = {}  # sets of Sims packages: a folder each -> what it is called
         for p in list(paths):
-            if p.lower().endswith(".zip"):
+            if p.lower().endswith(outfits.PACKED):
                 to = os.path.join(self.folder, "imports", secrets.token_hex(6))
                 got = outfits.unpack(p, to)
                 if not got:
-                    raise outfits.OutfitError(f"{os.path.basename(p)} has no .unitypackage, .fbx, .glb or .package in it.")
-                named[to] = os.path.splitext(os.path.basename(p))[0]
-                paths += [to] if sum(g.lower().endswith(".package") for g in got) > 1 else got
-        loose = [p for p in paths if p.lower().endswith(".package") and os.path.isfile(p)]
-        if 1 < len(loose) <= outfits.SET and (d.get("batch") or os.path.isdir(str(d.get("path") or ""))):  # chosen together: one set
+                    raise outfits.OutfitError(f"{os.path.basename(p)} has no .unitypackage, .fbx, .glb, .package or .archive in it.")
+                name = outfits.plain_name(os.path.splitext(os.path.basename(p))[0])
+                named[to] = name
+                many = sum(g.lower().endswith(outfits.SET_EXT) for g in got) > 1
+                if not many and got[0].lower().endswith(".archive"):  # what the download is called says more than the file in it
+                    named[got[0]] = name
+                paths += [to] if many else got
+        loose = [p for p in paths if p.lower().endswith(outfits.SET_EXT) and os.path.isfile(p) and p not in named]
+        if 1 < len(loose) <= outfits.SET and len({os.path.splitext(p)[1].lower() for p in loose}) == 1 and (d.get("batch") or os.path.isdir(str(d.get("path") or ""))):  # chosen together: one set
             top = root if d.get("batch") else str(d["path"])
             named[top] = f"{os.path.splitext(os.path.basename(loose[0]))[0]} and {len(loose) - 1} more" if d.get("batch") else os.path.basename(os.path.normpath(top))
             paths = [p for p in paths if p not in loose] + [top]
-        main = [p for p in paths if p in named and os.path.isdir(p)] + outfits.main_files([p for p in paths if p not in named and not p.lower().endswith(".zip")])
+        main = [p for p in paths if p in named and os.path.isdir(p)] + outfits.main_files([p for p in paths if not os.path.isdir(p) and not p.lower().endswith(outfits.PACKED)])
         if not main:
             kinds = sorted({os.path.splitext(p)[1].lower() for p in paths if os.path.splitext(p)[1]})
-            raise outfits.OutfitError("No outfit found there. Import a VRChat .unitypackage, .fbx or .glb, a Sims 4 .package, or the .zip they came in" + (f" (this was {', '.join(kinds[:4])})." if kinds else "."))
+            raise outfits.OutfitError("No outfit found there. Import a VRChat .unitypackage, .fbx or .glb, a Sims 4 .package, a Cyberpunk 2077 .archive, or the .zip, .7z or .rar they came in" + (f" (this was {', '.join(kinds[:4])})." if kinds else "."))
         if len(main) > 12:
             bad.append(f"only 12 of the {len(main)} outfits there were imported: import the others a few at a time")
         for p in main[:12]:
@@ -524,7 +528,7 @@ class App:
                 self.log(f"{p}\n{traceback.format_exc()}")
                 bad.append(f"{os.path.basename(p)} couldn't be read. It may be damaged or of a kind not known here ({type(e).__name__}).")
                 continue
-            o = self.project.add_outfit(p, **({"name": named[p]} if p in named else {}))
+            o = self.project.add_outfit(p, **({"name": named[p]} if p in named else {}), **({"game": "cyber"} if op.kind == "cyber" else {}))
             with self.lock:
                 self.opened[os.path.normcase(o["path"])] = op
             out.append(o)
@@ -559,12 +563,12 @@ class App:
             root = str(d.get("path") or "").strip().strip('"')
             paths = [root] if os.path.isfile(root) else [os.path.join(r, f) for r, _, fs in os.walk(root) for f in fs][:20000]
         folders = [root] if os.path.isdir(root) else []
-        for p in [p for p in paths if p.lower().endswith(".zip")]:
+        for p in [p for p in paths if p.lower().endswith(outfits.PACKED)]:
             to = self.new_folder()
             paths += outfits.unpack(p, to)
             folders.append(to)
         have = outfits.main_files(paths)
-        sets = [f for f in folders if outfits.sims_files(f)]
+        sets = [f for f in folders if outfits.set_files(f)]
         same = next((p for p in sets + have if packs.same_file(self.project, {"path": p, "sha256": ""}, str(src.get("sha256", "")), src.get("size"))), None)
         for p in [] if same else (sets + have)[:12]:
             try:
@@ -896,11 +900,11 @@ class App:
                 rows.append(f"{who}: {len(free)} bones without skin: " + ", ".join(f"{x.name}<{x.parent or '-'}" for x in free))
         rows += list(self.body_notes.values())
         for o in list(self.opened.values()):
-            if o.kind == "sims":
+            if o.closet is not None:
                 try:
                     rows += o.closet.about()
                 except Exception as e:  # noqa: BLE001  (a report must always come out)
-                    rows.append(f"Sims files: not described ({e})")
+                    rows.append(f"{o.kind} files: not described ({e})")
         try:
             with open(os.path.join(self.folder, "build", game.MOD_NAME + "-report.json"), encoding="utf-8") as f:
                 rep = json.load(f)
@@ -1069,8 +1073,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/material.png":
             m = a.project.mod(q["outfit"])
             o = a.open(q["outfit"])
-            img = o.material_picture(q["mesh"], q["material"], m["model"], a.colour_of(o, m, q["mesh"]))
             e = m["materials"].get(q["material"], {}) if "edited" in q else {}
+            img = o.material_picture(q["mesh"], q["material"], m["model"], a.colour_of(o, m, q["mesh"]), e.get("paints"))
             if e.get("picture"):
                 img = outfits.read_picture(os.path.join(a.pictures, e["picture"]))
             if e:

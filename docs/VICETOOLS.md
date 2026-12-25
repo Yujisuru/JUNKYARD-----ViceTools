@@ -24,7 +24,7 @@ Change something and send it again: the same mod is updated, and the choices you
   cloth is laid flat panel by panel, as a tailor would, so patterns lie on it undistorted; skirts are cut in gores.
 - **Game clothes.** The wardrobe with search. Open a garment in any of its colours, look up any clothing model by its file name, or save the game's own
   file. This needs your game, connected in JUNKYARD's Setup. With SixNG the colours and prints are the real ones.
-- **A file.** Drop in `.glb`, `.fbx`, `.obj`, `.vrm`, a VRChat `.unitypackage`, a Sims 4 `.package`, or a `.zip` with one. What was made for another
+- **A file.** Drop in `.glb`, `.fbx`, `.obj`, `.vrm`, a VRChat `.unitypackage`, a Sims 4 `.package`, a Cyberpunk 2077 `.archive`, or a `.zip`, `.7z` or `.rar` with one. What was made for another
   body is fitted to the lead's.
 
 ## The tools

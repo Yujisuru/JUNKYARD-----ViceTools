@@ -40,6 +40,7 @@ jobs:
         run: python tools/make_unix.py linux parts/linux/python-x86_64.tar.gz parts/linux/wheels made/JUNKYARD/app/junkyard/native parts/licences made/linux
       - name: Mac
         run: |
+          set -o pipefail
           export ZIG="python3 -m ziglang" RCODESIGN="$PWD/parts/mac/rcodesign"
           python tools/make_unix.py mac parts/mac/python-aarch64.tar.gz parts/mac/python-x86_64.tar.gz parts/mac/wheels-arm64 parts/mac/wheels-x86_64 \
             made/JUNKYARD/app/junkyard/native parts/licences made/mac 2>&1 | grep -v "Mach-O file"

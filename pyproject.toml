@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "junkyard"
-version = "0.23.0"
-description = "VRChat and Sims 4 clothes in place of GTA VI garments (experimental)"
+version = "0.24.0"
+description = "VRChat, Sims 4 and Cyberpunk 2077 clothes in place of GTA VI garments (experimental)"
 readme = "README.md"
 license = {text = "GPL-3.0-or-later"}
 requires-python = ">=3.10"

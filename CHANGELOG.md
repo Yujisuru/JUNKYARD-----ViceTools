@@ -1,5 +1,14 @@
 # What changed
 
+## 0.24.0
+
+- **Clothes from Cyberpunk 2077 mods.** Drop the download from Nexus Mods on the window, or its `.archive`. Each garment goes to its slot, with its own appearances as colours, and is fitted from V's body to Lucia's or Jason's.
+- **Paint by paint.** Most clothes there are painted in layers. JUNKYARD puts every paint where the mod's maker did. Its colour is a guess from the names, because the paints themselves are part of
+  Cyberpunk 2077 and JUNKYARD only reads the mod: change each one under Mods, Edit.
+- Hair from such mods works too, as hair from avatars does.
+- **`.7z` and `.rar` downloads** open as `.zip` does, for every kind of outfit. (A `.rar` needs `tar`, which Windows and macOS have; on Linux, bsdtar, 7-Zip or unrar.)
+- ViceTools brings in Cyberpunk 2077 clothes as well.
+
 ## 0.23.0
 
 - **Several mods in one pack.** "Save a pack" puts any mods of a collection, or the whole look, into one `.junkpack` file, with a cover, a description and a picture of every piece.

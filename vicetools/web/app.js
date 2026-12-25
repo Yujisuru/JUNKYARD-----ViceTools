@@ -244,7 +244,7 @@ function drawLeft() {
   el.dataset.tab = S.ltab;
   if (S.ltab === 'make') {
     el.innerHTML = `${whoPick()}<div class="kinds">${Object.entries(S.st.kinds).map(([k, x]) => `<button type="button" class="kind" data-kind="${k}">${shape(DRAW[k])}<span>${esc(x.n)}</span></button>`).join('')}
-      <button type="button" class="kind wide" data-do="bring">${icon('file-up')}<span>Bring in a model<small>.glb, .fbx, .obj, VRChat or Sims 4 files. Clothes for another body are fitted to ${Who(S.who)}.</small></span></button></div>
+      <button type="button" class="kind wide" data-do="bring">${icon('file-up')}<span>Bring in a model<small>.glb, .fbx, .obj, VRChat, Sims 4 or Cyberpunk 2077 files. Clothes for another body are fitted to ${Who(S.who)}.</small></span></button></div>
       <p class="hint" style="margin-block-start:.875rem">Each piece is cut to ${Who(S.who)}'s body with sliders for its length, neckline, sleeves and fit. ${S.st.game.ready ? '' : 'Your game isn\'t connected, so the body is a stand-in. Connect it in JUNKYARD\'s Setup first for the best fit.'}</p>`;
   } else if (S.ltab === 'game') {
     const ready = S.st.game.ready;

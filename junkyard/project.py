@@ -169,14 +169,14 @@ class Project:
                 if x is None:
                     continue
                 for k, v in x["materials"].items():
-                    e = {**out["materials"].get(k, {}), **v}
+                    e = over(out["materials"].get(k), v)
                     if e.pop("show", None):  # a part that is only there with this option
                         e.pop("hide", None)
                     out["materials"][k] = e
                 out["shapes"].update(x["shapes"])
                 out["off"] |= set(x["off"])
         for k, v in m["materials"].items():
-            out["materials"][k] = {**out["materials"].get(k, {}), **v}
+            out["materials"][k] = over(out["materials"].get(k), v)
         out["shapes"].update(m["shapes"])
         return out
 
@@ -201,7 +201,7 @@ class Project:
             have, n = {o["name"] for o in self.outfits}, 2
             while f"{old['name']} ({n})" in have:
                 n += 1
-            o = self.add_outfit(old["path"], again=True, **json.loads(json.dumps({k: v for k, v in old.items() if k in ("folder", "note", "sha256", "author", "modversion", "groups", "hidden", "from_game")})))
+            o = self.add_outfit(old["path"], again=True, **json.loads(json.dumps({k: v for k, v in old.items() if k in ("folder", "note", "sha256", "author", "modversion", "groups", "hidden", "from_game", "game")})))
             o["name"] = f"{old['name']} ({n})"
             for c in self.collections:
                 if oid in c["mods"]:
@@ -326,7 +326,7 @@ class Project:
                     out = json.loads(json.dumps({k: x.get(k) or v for k, v in out.items()}))
         if not plain:
             for k, v in m["materials"].items():
-                out["materials"][k] = {**out["materials"].get(k, {}), **v}
+                out["materials"][k] = over(out["materials"].get(k), v)
             out["shapes"].update(m["shapes"])
             for s in self.swaps:
                 if s["outfit"] == oid and not s.get("on"):
@@ -451,8 +451,20 @@ def clean_settings(d) -> dict:
             m["light"] = round(num(v.get("light"), -1, 1, 0), 2)
         if isinstance(v.get("picture"), str) and re.fullmatch(r"[0-9a-f]{16}\.png", v["picture"]):
             m["picture"] = v["picture"]
+        if isinstance(v.get("paints"), dict):
+            p = {a: c.lower() for a, c in v["paints"].items() if isinstance(a, str) and re.fullmatch(r".{0,120}/\d{1,2}", a) and isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c)}
+            if p:
+                m["paints"] = dict(list(p.items())[:400])
         if m:
             out["materials"][k] = m
+    return out
+
+
+def over(old: dict | None, new: dict) -> dict:
+    """One edit of a material over another. Its paints count one by one."""
+    out = {**(old or {}), **new}
+    if (old or {}).get("paints") and new.get("paints"):
+        out["paints"] = {**old["paints"], **new["paints"]}
     return out
 
 

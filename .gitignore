@@ -14,6 +14,10 @@ JUNKYARD-files.dll
 *.v2gmod
 *.junkpack
 !tests/data/packs/*.v2gmod
+*.archive
+!tests/data/cyber/*.archive
 *.zdd
 *.rpf
 *.zft
+# what cargo makes (tools/unpack/build.py)
+tools/unpack/target/

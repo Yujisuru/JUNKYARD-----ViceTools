@@ -36,16 +36,17 @@ or Mac**, run on your own computer and are free software (GPL-3.0).
 5. [Guide: make your own clothes in ViceTools](#guide-make-your-own-clothes-in-vicetools)
 6. [Guide: change one of the game's own garments](#guide-change-one-of-the-games-own-garments)
 7. [Guide: Sims 4 clothes](#guide-sims-4-clothes)
-8. [Guide: dress other characters](#guide-dress-other-characters)
-9. [Guide: mods, collections and packs](#guide-mods-collections-and-packs)
-10. [Guide: wearing them in the game](#guide-wearing-them-in-the-game)
-11. [Guide: update, undo, remove](#guide-update-undo-remove)
-12. [How JUNKYARD works](#how-junkyard-works)
-13. [How ViceTools works](#how-vicetools-works)
-14. [It doesn't show: what to check](#it-doesnt-show-what-to-check)
-15. [Limits](#limits) and [questions](#questions)
-16. [For developers](#for-developers)
-17. [Credits and licence](#credits-and-licence)
+8. [Guide: Cyberpunk 2077 mods](#guide-cyberpunk-2077-mods)
+9. [Guide: dress other characters](#guide-dress-other-characters)
+10. [Guide: mods, collections and packs](#guide-mods-collections-and-packs)
+11. [Guide: wearing them in the game](#guide-wearing-them-in-the-game)
+12. [Guide: update, undo, remove](#guide-update-undo-remove)
+13. [How JUNKYARD works](#how-junkyard-works)
+14. [How ViceTools works](#how-vicetools-works)
+15. [It doesn't show: what to check](#it-doesnt-show-what-to-check)
+16. [Limits](#limits) and [questions](#questions)
+17. [For developers](#for-developers)
+18. [Credits and licence](#credits-and-licence)
 
 ## What you need
 
@@ -105,7 +106,8 @@ whole bottle. GTA VI on a Mac is itself at an early stage. Making and fitting cl
 
 ## Guide: your first outfit in the game
 
-1. **Drop the outfit on the window.** A VRChat `.unitypackage`, `.fbx`, `.glb`, `.vrm` or `.obj`, a Sims 4 `.package`, or the `.zip` it came in.
+1. **Drop the outfit on the window.** A VRChat `.unitypackage`, `.fbx`, `.glb`, `.vrm` or `.obj`, a Sims 4 `.package`, a Cyberpunk 2077 mod, or the
+   `.zip`, `.7z` or `.rar` it came in.
 2. **Choose the version**, if it has several: which avatar it was made for, and which colour.
 3. **Press "Place all for me".** Each piece goes to a fitting slot (top, trousers, shoes, hat ...) and onto a garment there. To choose yourself: click a
    piece, then click a garment in the wardrobe.
@@ -190,6 +192,18 @@ Such a piece holds Rockstar's model. Keep it for your own game; don't share it.
 
 There is also a command that fits Sims 4 clothes to a **VRChat avatar**: see [docs/COMMANDS.md](docs/COMMANDS.md).
 
+## Guide: Cyberpunk 2077 mods
+
+1. **Get a clothing mod** from Nexus Mods. It has to bring its own clothes: one that only recolours the game's own has no shapes in it.
+2. **Drop the download on the window**, as it is. Nothing has to be installed in Cyberpunk 2077, and you don't need that game.
+3. **Choose** the version for V as a woman or a man, and a colour for each garment. Then place and install it like any other outfit.
+4. **Set the paints** under Mods, Edit. Most clothes there are painted in layers: JUNKYARD knows where each paint goes, and guesses its colour from
+   the names in the mod. A picture that isn't in the mod shows as a plain colour.
+
+JUNKYARD reads the mod and nothing else: no file of Cyberpunk 2077 itself is opened or included. A mod stays its maker's. Look at its permissions on Nexus
+Mods, and at [CD Projekt Red's fan content guidelines](https://www.cdprojektred.com/en/fan-content), which ask for their permission before their content
+goes into another game, before you share anything you make from it. [More about these mods](docs/GUIDE.md#cyberpunk-2077-mods)
+
 ## Guide: dress other characters
 
 The **Characters** tab has 1,448 of the game's people and 434 ready-made outfits for Lucia and Jason.
@@ -216,8 +230,8 @@ With SixNG they have their real face, skin and hair. Without it: the right cloth
 ![A pack of four mods, opened: the cover, the pieces and the options to choose from](docs/images/junkyard-pack.png)
 
 Drop a pack on the window to see what is in it. **Nothing is added until you say so**: untick what you don't want, choose the options, and put it into
-your look or into a new collection. Outfits from VRChat and The Sims are left out of a pack unless you tick "With its files", because most creators
-don't allow passing them on. Whoever opens it then needs their own copy. [More about packs and options](docs/GUIDE.md#options-for-a-mod)
+your look or into a new collection. Outfits from VRChat, The Sims and Cyberpunk 2077 are left out of a pack unless you tick "With its files", because
+most creators don't allow passing them on. Whoever opens it then needs their own copy. [More about packs and options](docs/GUIDE.md#options-for-a-mod)
 
 ## Guide: wearing them in the game
 
@@ -264,8 +278,8 @@ flowchart LR
     I -. read only .-> F
 ```
 
-**1. Reading.** A `.unitypackage` is unpacked and its models, materials, colours and avatar versions are matched up. FBX, glTF/VRM, OBJ and Sims 4
-packages are read by JUNKYARD's own readers, so neither Unity nor Blender is needed.
+**1. Reading.** A `.unitypackage` is unpacked and its models, materials, colours and avatar versions are matched up. FBX, glTF/VRM, OBJ, Sims 4
+packages and Cyberpunk 2077 archives are read by JUNKYARD's own readers, so neither Unity nor Blender is needed.
 
 **2. Choosing the slot.** By the piece's name first (English, Japanese and the words Booth creators use), then by where it sits on the avatar. There
 are 30 slots, from hats to shoes.
@@ -318,7 +332,7 @@ stay Windows files, because the game is a Windows program everywhere.
 flowchart LR
     A[Create: cut from the body] --> D[Project]
     B[A garment of your game] --> D
-    C[A file: VRChat, Sims, glb, fbx, obj] --> D
+    C[A file: VRChat, Sims, Cyberpunk, glb, fbx, obj] --> D
     D <--> E[Blender]
     D --> F[Mod pack]
     F --> G[JUNKYARD]
@@ -422,4 +436,4 @@ Those tables are changed here, and JUNKYARD is not an official Astra XO. See [NO
 It stands on the work of vicerpf (0x000NULL), VicePeds (FrosttysBots), SixNG (holdmysocks), Kerosene and ViceHook, s4pi and TS4SimRipper, and on the
 ideas of Penumbra and TexTools. Everyone is in [CREDITS.md](CREDITS.md).
 
-Copyright (C) 2026 3Style, and the authors named in CREDITS.md for their parts. **GPL-3.0-or-later**, no warranty. Not made or approved by Rockstar Games, Take-Two Interactive, VRChat, Electronic Arts or Maxis.
+Copyright (C) 2026 3Style, and the authors named in CREDITS.md for their parts. **GPL-3.0-or-later**, no warranty. Not made or approved by Rockstar Games, Take-Two Interactive, VRChat, Electronic Arts, Maxis or CD PROJEKT RED.

@@ -40,12 +40,13 @@ class Outfit:
     notes: list[str] = field(default_factory=list)
     bones: list = field(default_factory=list)  # skeleton.Bone list (VRChat outfits carry their avatar's)
     skin: dict = field(default_factory=dict)  # bone name -> (n,) weight of each vertex
-    made_for: str = ""  # "sims4" for Sims outfits (their body's landmarks are known)
+    made_for: str = ""  # "sims4" for Sims outfits (their body's landmarks are known), "cp77" for Cyberpunk 2077's
     look: list = field(default_factory=list)  # per texture: MaterialLook, or None where nothing is known
     materials: list[str] = field(default_factory=list)  # the file's materials, and which one each face has
     face_material: np.ndarray | None = None
     shapes: dict = field(default_factory=dict)  # shape key -> (vertices, (k, 3) how far each moves at 100 %)
     shape_start: dict = field(default_factory=dict)  # shape key -> 0..1, as the outfit sets it
+    paints: dict = field(default_factory=dict)  # material -> its paints, where it is painted in layers (locker.Paint)
 
     def landmarks(self):
         if self.made_for == "sims4" and not self.bones:
@@ -76,12 +77,14 @@ def from_sims(part: simspart.LoadedPart) -> Outfit:
 
 def kind(path: str) -> str:
     low = path.lower()
+    if low.endswith(".archive") or os.path.isdir(path) and any(f.lower().endswith(".archive") for _r, _d, fs in os.walk(path) for f in fs):
+        return "cyber"
     if os.path.isdir(path) or low.endswith(".package"):
         return "sims"
     for ext, k in ((".unitypackage", "unity"), (".fbx", "fbx"), (".glb", "gltf"), (".vrm", "gltf"), (".gltf", "gltf"), (".obj", "obj")):
         if low.endswith(ext):
             return k
-    raise SourceError(f"{path}: give a .package, .unitypackage, .fbx, .glb, .gltf or .obj file")
+    raise SourceError(f"{path}: give a .package, .archive, .unitypackage, .fbx, .glb, .gltf or .obj file")
 
 
 def _pick_meshes(names: list[str], pattern: str | None, what: str) -> list[int]:

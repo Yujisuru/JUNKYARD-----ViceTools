@@ -81,8 +81,8 @@ export function createPacks({$, S, api, esc, icon, plural, Who, toast, guard, as
   });
 
   // ---- making a pack
-  const NEEDS = {terms: 'most Booth terms and many Sims creators don\'t allow passing an outfit on, changed or not. Only share the pack if you made the outfit or its terms allow it.', game: 'it began as a garment of the game, so its file holds Rockstar\'s model. Keep such a pack for yourself.'};
-  const needs = o => o.from_game ? 'game' : o.vt ? '' : 'terms';
+  const NEEDS = {terms: 'most Booth terms and many Sims creators don\'t allow passing an outfit on, changed or not. Only share the pack if you made the outfit or its terms allow it.', cyber: 'Cyberpunk 2077 mods have permissions of their own on Nexus Mods, and CD Projekt Red asks to be asked before anything goes into another game. Only share these files if you made the mod and have that permission.', game: 'it began as a garment of the game, so its file holds Rockstar\'s model. Keep such a pack for yourself.'};
+  const needs = o => o.from_game ? 'game' : o.vt ? '' : o.game === 'cyber' || /\.archive$/i.test(o.path) ? 'cyber' : 'terms';
   function make(of, id = '') {
     const had = (of === 'mod' ? modOf(id)?.pack : S.st.pack) || {}, o = modOf(id), before = new Map((had.mods || []).map(m => [m.id, m]));
     const rows = of === 'mod' ? [o] : [...S.st.outfits].filter(x => !x.missing).sort((a, b) => (modSwaps(b.id).length > 0) - (modSwaps(a.id).length > 0) || a.name.localeCompare(b.name));

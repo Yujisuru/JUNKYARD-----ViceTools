@@ -8,6 +8,13 @@ JUNKYARD (called VRC2GTAVI up to 0.19) reads and writes formats others worked ou
 - **TS4SimRipper**: CmarNYC. GPL-3.0. https://github.com/CmarNYC-Tools/TS4SimRipper. Used for the CAS part
   layout up to version 52, the end of a mesh (bones, pictures), where a partial normal map goes, and the adult skeleton: the joint
   places in junkyard/data/sims_adult_rig.json were measured from its rig (tools/make_sims_rig.py). None of its meshes are included.
+- **WolvenKit** and its contributors: GPL-3.0. https://github.com/WolvenKit/WolvenKit. Its source is where Cyberpunk 2077's archives, file format, meshes,
+  textures and layered masks are described; junkyard/red.py is written anew in numpy after it. The **Cyberpunk Blender add-on** (GPL-3.0,
+  https://github.com/WolvenKit/Cyberpunk-Blender-add-on) helped with materials, and the **Cyberpunk 2077 modding wiki** (https://wiki.redmodding.org) with
+  names, appearances and ArchiveXL's dynamic materials. Files attached to that wiki and the archives of **Appearance Menu Mod** (MaximiliumM) checked the
+  reader. None of these files, and nothing from Cyberpunk 2077, is included.
+- **oozextract**: MIT. https://github.com/lvlvllvlvllvlvl/oozextract, a Rust port of **ooz** by Powzix (GPL-3.0-or-later, https://github.com/powzix/ooz).
+  Unpacks those archives, in a small library of ours (tools/unpack, junkyard/native/unpack-LICENSE.md).
 - **Sims 4 Toolkit (S4TK) models**: MIT. https://github.com/sims4toolkit/models. Its test packages and
   images check the reader.
 - **SixNG**: GPL-3.0. https://github.com/holdmysocks/SixNG. Used for the GTA VI clothing shader and material
@@ -80,6 +87,6 @@ JUNKYARD (called VRC2GTAVI up to 0.19) reads and writes formats others worked ou
   FBX node transforms and axis settings are composed (the reader is written anew, and checked against
   Blender's own exports).
 
-The Sims 4 is a trademark of Electronic Arts. Grand Theft Auto VI is a trademark of Take-Two Interactive.
+The Sims 4 is a trademark of Electronic Arts. Cyberpunk 2077 is a trademark of CD PROJEKT S.A. Grand Theft Auto VI is a trademark of Take-Two Interactive.
 VRChat is a trademark of VRChat Inc. Unity is a trademark of Unity Technologies. This project is not
 affiliated with or endorsed by any of them.

@@ -538,14 +538,14 @@ class App(shared.App):
             paths = [p]
         out = []
         for p in paths:
-            if p.lower().endswith(".zip"):
+            if p.lower().endswith(outfits.PACKED):
                 to = os.path.join(self.home, "imports", secrets.token_hex(6))
                 out += outfits.unpack(p, to)
             else:
                 out.append(p)
         out = outfits.main_files(out)
         if not out:
-            raise exchange.ExchangeError("ViceTools can bring in a .glb, .fbx, .obj, a VRChat .unitypackage, a Sims 4 .package, or a .zip with one of them.")
+            raise exchange.ExchangeError("ViceTools can bring in a .glb, .fbx, .obj, a VRChat .unitypackage, a Sims 4 .package, a Cyberpunk 2077 .archive, or a .zip, .7z or .rar with one of them.")
         return out
 
     def look_into(self, d: dict) -> dict:

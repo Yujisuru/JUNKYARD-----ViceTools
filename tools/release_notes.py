@@ -1,6 +1,9 @@
-"""The text of a release: what CHANGELOG.md says about this version, and which file is for whom. python tools/release_notes.py > notes.md"""
+"""The text of a release: what CHANGELOG.md says about this version, and which file is for whom. python tools/release_notes.py [tags] > notes.md
+tags: the releases that are published already (v0.22.0 ...). Versions between the newest of them and this one were never downloads of their own,
+so what they brought is told as well."""
 import os
 import re
+import sys
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
@@ -10,12 +13,15 @@ def read(*at: str) -> str:
         return f.read()
 
 
-def notes() -> str:
+def notes(published: tuple = ()) -> str:
     v = re.search(r'__version__ = "(.+?)"', read("junkyard", "__init__.py"))[1]
-    m = re.search(rf"^## {re.escape(v)}\n+(.+?)(?=^## |\Z)", read("CHANGELOG.md"), re.M | re.S)
-    if not m:
+    rows = re.findall(r"^## (\d[\d.]*)\n+(.+?)(?=^## |\Z)", read("CHANGELOG.md"), re.M | re.S)
+    if not rows or rows[0][0] != v:
         raise SystemExit(f"CHANGELOG.md says nothing about {v} yet")
-    new = re.sub(r"\n  (?=\S)", " ", m[1].strip())  # one line for each point: GitHub shows a line's end in a release
+    out = {t.lstrip("v") for t in published}
+    last = next((i for i, (n, _) in enumerate(rows) if n in out), 1)
+    new = "\n\n".join((f"### Also new, from {n}\n\n" if i else "") + text.strip() for i, (n, text) in enumerate(rows[:max(last, 1)]))
+    new = re.sub(r"\n  (?=\S)", " ", new)  # one line for each point: GitHub shows a line's end in a release
     return f"""## New
 
 {new}
@@ -38,4 +44,4 @@ Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage). A modifi
 
 
 if __name__ == "__main__":
-    print(notes())
+    print(notes(tuple(sys.argv[1:])))

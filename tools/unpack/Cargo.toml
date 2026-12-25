@@ -1,0 +1,20 @@
+[package]
+name = "junkyard-unpack"
+version = "1.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Unpacks Kraken data for JUNKYARD: a C interface around oozextract, which is safe Rust"
+publish = false
+
+[lib]
+name = "junkyard_unpack"
+crate-type = ["cdylib"]
+
+[dependencies]
+oozextract = { version = "=0.5.8", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
