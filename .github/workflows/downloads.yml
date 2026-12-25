@@ -51,7 +51,7 @@ jobs:
           case "$RUNNER_OS" in
             macOS) ditto -xk download/*.zip unpacked ;;
             Linux) tar xJf download/*.tar.xz -C unpacked ;;
-            Windows) 7z x -ounpacked download/*.zip > /dev/null ;;
+            Windows) powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/like_explorer.ps1 "$(ls download/*.zip)" unpacked ;;
           esac
           ls unpacked/JUNKYARD
       - name: Are the apps whole?
@@ -72,3 +72,14 @@ jobs:
           grep "matches the release's SHA-256" said.txt
           grep "0.0.1 is now" said.txt
           grep "__version__ = \"${TAG#v}\"" app/junkyard/__init__.py
+      - name: A copy with missing files repairs itself
+        if: runner.os == 'Windows'
+        env:
+          MSYS_NO_PATHCONV: "1"
+        run: |
+          cp -r unpacked/JUNKYARD broken && cd broken && rm app/python/python312.dll ViceTools.exe app/junkyard/server.py
+          cmd /d /c "Update JUNKYARD.bat" /y /nopause < /dev/null | tr '\r' '\n' | grep '[^ ]'
+          ls app/python/python312.dll ViceTools.exe app/junkyard/server.py
+          echo "and with the updater whole:" && rm app/junkyard/server.py
+          cmd /d /c "Update JUNKYARD.bat" /y /nopause < /dev/null | tr '\r' '\n' | grep '[^ ]'
+          ls app/junkyard/server.py

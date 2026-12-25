@@ -237,7 +237,7 @@ Your save and wardrobe aren't changed. The game reads its clothes once, when it 
 - **Remove:** press "Undo in game", then delete the folder (or the two apps). To delete your mods and settings too, delete
   [their folder](#how-junkyard-works).
 
-*JUNKYARD was called VRC2GTAVI up to 0.19. The old `Update VRC2GTAVI.bat` does the step to the new name, and your data stays where it is.*
+*JUNKYARD was called VRC2GTAVI up to 0.19. Coming from there, unzip JUNKYARD to a new folder and delete the old one: your mods and settings are kept apart from it and stay.*
 
 ## How JUNKYARD works
 
@@ -340,6 +340,7 @@ Look at the bar at the bottom of JUNKYARD first.
 | Linux: your launcher isn't found | Start the game once, press "Check again", or choose the launcher's folder or its whole prefix. |
 | Mac: the game shows no mods | Start WinMac with `WINMAC_MODS=1`. |
 | Mac: "macOS stopped vicerpf" | Allow it in System Settings, Privacy & Security, "Open Anyway". |
+| "python312.dll was not found", or files are missing | Start `Update JUNKYARD.bat`: it gets the missing files again. If that file can't do it (0.21.2 and older), unzip a fresh download to a new folder. |
 | JUNKYARD isn't in Kerosene's menu | Update Kerosene to 0.14.5 or newer, in the same mods folder, and install again. |
 | "Your drive is full" | Free about 7 GB on the drive of the mods folder. |
 | "The game's files are in use" | Close GTA VI and other modding tools. |

@@ -14,8 +14,9 @@ Everything the app does, page by page. For a first look see the [README](../READ
 - only when GitHub doesn't answer does it look for a zip in the app's folder, the one above it, Downloads and Desktop. You can also drag one onto the .bat;
 - it closes the app, moves the old files to `JUNKYARD-backup`, puts the new ones in place and starts the app again. If a file
   can't be replaced, the old version goes back;
-- coming from VRC2GTAVI (0.19 or older)? Its own `Update VRC2GTAVI.bat` does the step: drag the JUNKYARD zip
-  onto that .bat. Your data stays in `%LOCALAPPDATA%\VRC2GTAVI`, where the mods know their files; a new install uses `JUNKYARD` there;
+- if files of the app are missing in the folder (an antivirus or an unzip program can do that), it gets them again;
+- coming from VRC2GTAVI (0.19 or older)? Its updater doesn't know the new name. Unzip JUNKYARD to a new folder and open it: your mods and settings are
+  there. Then delete the old folder.
 - your mods, collections, settings and pictures stay, and so does anything else you keep in the folder. It never puts an older
   version over a newer one.
 

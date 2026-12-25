@@ -27,8 +27,8 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LINUX = os.path.isfile(os.path.join(HERE, "JUNKYARD")) and not os.path.isfile(os.path.join(HERE, "JUNKYARD.exe"))
 START, PYTHON, DOWNLOAD = ("JUNKYARD", "app/python/bin/python3.12", "JUNKYARD-...-Linux-x86_64.tar.xz") if LINUX else ("JUNKYARD.exe", "app/python/python.exe", "JUNKYARD-...-Windows.zip")
 # what belongs to JUNKYARD in its folder; anything else there is the player's and stays
-OURS = (*(("JUNKYARD", "ViceTools", "Update JUNKYARD", "app/icons") if LINUX else ("JUNKYARD.exe", "ViceTools.exe", "Start JUNKYARD.cmd", "Update JUNKYARD.bat")), "READ ME FIRST.txt", "README.md", "CREDITS.md", "CHANGELOG.md", "LICENSE", "NOTICE-SaveGarage.txt", "NOTICE-AstraXO.txt",
-        "docs", "app/licenses", "app/python", "app/junkyard", "app/vicetools", "app/start.pyw", "app/vicetools.pyw", "app/update.py")
+OURS = (*(("JUNKYARD", "ViceTools", "Update JUNKYARD", "app/icons") if LINUX else ("JUNKYARD.exe", "ViceTools.exe", "Start JUNKYARD.cmd", "Start ViceTools.cmd", "Update JUNKYARD.bat")), "READ ME FIRST.txt", "README.md", "CREDITS.md", "CHANGELOG.md", "LICENSE", "NOTICE-SaveGarage.txt", "NOTICE-AstraXO.txt",
+        "docs", "app/licenses", "app/python", "app/junkyard", "app/vicetools", "app/start.pyw", "app/vicetools.pyw", "app/update.py", "app/files.txt")
 INIT = "app/junkyard/__init__.py"
 BACKUP, MARK, BAT = "JUNKYARD-backup", "unfinished.txt", "Update JUNKYARD" if LINUX else "Update JUNKYARD.bat"
 # up to 0.19
@@ -308,6 +308,19 @@ def from_github(name, now, args):
         print(f"    There is no {'Linux' if LINUX else 'Windows'} download on that page yet.")
         return None
     print(f"    Newest release: {rel[0]}\n")
+    gone = lost(HERE)
+    if key(rel[0]) == key(now) and gone:
+        print(f"  You have the newest one, but {len(gone)} of its files {'is' if len(gone) == 1 else 'are'} missing or damaged here: {', '.join(gone[:4])}{' ...' if len(gone) > 4 else ''}")
+        if "/check" in args:
+            print("  Run this again without /check to get them again.")
+            return 0
+        if "/y" not in args and not yes("  Get them again? Your mods, settings and pictures stay."):
+            return 2
+        at = download(rel)
+        got = look_in(at)
+        if not got or got[0] != rel[0]:
+            raise Stop("The download isn't the version its page says, so it wasn't used.")
+        return got[0], at, got[1]
     if key(rel[0]) <= key(now):
         print("  You have the newest one already. Nothing was changed.")
         mine = newest_zip()
@@ -354,7 +367,7 @@ def begin(args):
                            + ("name it behind this command." if LINUX else "drag it onto this file."))
     if best[1] != os.path.join(WORK, os.path.basename(best[1])):
         print(f"  Found {best[0]}: {best[1]}\n")
-    if key(best[0]) == key(now) and not given:
+    if key(best[0]) == key(now) and not given and not lost(HERE):
         print("  That is the version you have. Nothing was changed.")
         return 0
     if key(best[0]) < key(now):
@@ -385,6 +398,29 @@ def yes(question):
 
 # --- second half: from the new copy ------------------------------------------------------------------------------------
 
+def lost(folder):
+    """The files of app/files.txt that aren't in a folder, or not whole. [] without such a list."""
+    out = []
+    try:
+        with open(os.path.join(folder, "app", "files.txt"), encoding="utf-8") as f:
+            rows = [x.split(" ", 2) for x in f.read().splitlines()]
+    except OSError:
+        return []
+    for size, _, n in rows:
+        try:
+            if os.path.getsize(os.path.join(folder, *n.split("/"))) != int(size):
+                out.append(n)
+        except OSError:
+            out.append(n)
+    return out
+
+
+def say_lost(names):
+    few = ", ".join(names[:4]) + (f" and {len(names) - 4} more" if len(names) > 4 else "")
+    return (f"These files were taken away as soon as they were written: {few}. An antivirus program does that. Look in its history"
+            + (" (Windows Security, Virus & threat protection, Protection history)" if not LINUX else "") + ", allow them there if you trust JUNKYARD, and run this again")
+
+
 def finish(dest, start=True):
     """Put this (unpacked, new) copy in place of the one in dest. All of it, or nothing.
 
@@ -407,8 +443,12 @@ def finish(dest, start=True):
         for p in (keep, fresh):
             shutil.rmtree(p, ignore_errors=True)
         copy(HERE, fresh)
-        if version_of(fresh) != new:
-            raise OSError("the new files aren't all there")
+        gone = lost(fresh)
+        for n in gone:  # once more, one by one
+            if os.path.isfile(at(HERE, n)):
+                copy_file(at(HERE, n), at(fresh, n))
+        if version_of(fresh) != new or lost(fresh):
+            raise OSError(say_lost(lost(fresh)) if lost(fresh) else "the new files aren't all there")
         os.makedirs(keep, exist_ok=True)
         for n in (BAT, FORMER_BAT):
             if os.path.isfile(at(dest, n)):
@@ -426,8 +466,8 @@ def finish(dest, start=True):
                 os.makedirs(os.path.dirname(at(dest, n)), exist_ok=True)
                 move(at(fresh, n), at(dest, n))
                 put.append(n)
-        if version_of(dest) != new:
-            raise OSError("the new files aren't all there")
+        if version_of(dest) != new or [n for n in lost(dest) if n != BAT]:
+            raise OSError(say_lost([n for n in lost(dest) if n != BAT]) if version_of(dest) == new else "the new files aren't all there")
         os.remove(mark)
     except BaseException as e:
         for n in reversed(put):
@@ -452,8 +492,15 @@ def finish(dest, start=True):
     for n in os.listdir(backup):  # one older version is enough to keep
         if n != old:
             shutil.rmtree(os.path.join(backup, n), ignore_errors=True)
-    if not former:  # the backup of the step to the new name has been outlived
+    if not former:  # what the name VRC2GTAVI left here goes
         shutil.rmtree(os.path.join(dest, FORMER_BACKUP), ignore_errors=True)
+        try:
+            with open(os.path.join(dest, FORMER_BAT), encoding="utf-8", errors="replace") as f:
+                ours = "VRC2GTAVI - updater" in f.read(4000)
+            if ours:
+                os.remove(os.path.join(dest, FORMER_BAT))
+        except OSError:
+            pass
     print(f"\n  Done: {old} is now {new}. The old files are in {os.path.basename(backup)}." + (" VRC2GTAVI is called JUNKYARD now: open JUNKYARD.exe." if former else ""))
     exe = os.path.join(dest, START)
     if start and (LINUX or os.name == "nt"):

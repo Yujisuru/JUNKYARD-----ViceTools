@@ -28,7 +28,7 @@ def notes() -> str:
 | **Linux**, Steam Deck | `JUNKYARD-{v}-Linux-x86_64.tar.xz` | Unpack the whole folder, open `JUNKYARD`. |
 | **Mac**, macOS 12.3 or later | `JUNKYARD-{v}-macOS.zip` | Move both apps to Applications, then allow them as "READ ME FIRST" says. |
 
-**Have it already?** On Windows and Linux, start `Update JUNKYARD` in its folder: it gets this by itself (from 0.21.1 on; with an older one, drag the Windows zip onto the .bat once). Your mods, settings and pictures stay.
+**Have it already?** On Windows and Linux, start `Update JUNKYARD` in its folder: it gets this by itself (from 0.21.1 on). Older, or still called VRC2GTAVI? Unpack this to a new folder and open it, then delete the old folder. Your mods, settings and pictures stay either way.
 
 To install clothes you also need GTA VI with a launcher that loads mods, [vicerpf](https://github.com/0x000NULL/vicerpf/releases) for your system, and about 7 GB of room. The [README](https://github.com/Yujisuru/JUNKYARD-----ViceTools#readme) has step-by-step guides.
 

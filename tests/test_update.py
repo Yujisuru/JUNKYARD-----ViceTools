@@ -344,3 +344,56 @@ def test_the_bat_itself(place):
     old = here / "JUNKYARD"
     assert (old / "README.md").read_text() == "0.22.0" and (old / "my notes.txt").read_text() == "keep" and (old / "JUNKYARD-backup" / "0.21.0" / "README.md").read_text() == "0.21.0"
     assert "newest one already" in go("/y").stdout
+
+
+def listed(folder):
+    """As the downloads are made: with the list of their files."""
+    spec = importlib.util.spec_from_file_location("parts_list", os.path.join(HERE, "..", "tools", "parts_list.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m.write(str(folder))
+    return folder
+
+
+def test_missing_files_come_back(github, capsys):
+    tmp, down, old, u = github
+    listed(copy_of(tmp / "n", "0.11.0"))
+    release(tmp / "feed", "0.11.0", zipped(tmp / "n", tmp / "n.zip").read_bytes())
+    assert u.main(["/y"]) == 0 and "newest one already" in capsys.readouterr().out  # no list in this copy: nothing to compare
+    listed(old)
+    assert u.lost(str(old)) == []
+    os.remove(old / "app" / "start.pyw")
+    (old / "README.md").write_text("cut o")
+    assert u.main(["/check"]) == 0
+    said = capsys.readouterr().out
+    assert "2 of its files are missing or damaged here" in said and "app/start.pyw" in said
+    assert u.main(["/y"]) == u.GO_ON
+    new = load(__import__("pathlib").Path(u.WORK) / "new")
+    assert new.finish(str(old), start=False) == 0 and u.lost(str(old)) == [] and (old / "app" / "start.pyw").exists()
+
+
+def test_an_antivirus_that_takes_a_file(place, monkeypatch, capsys):
+    tmp, down, old = place
+    n = load(listed(copy_of(tmp / "n", "0.12.0")))
+    real, bad = n.copy_file, "python.exe"
+
+    def copy_file(a, b):
+        real(a, b)
+        if b.endswith(bad):
+            os.remove(b)
+    monkeypatch.setattr(n, "copy_file", copy_file)
+    assert n.main(["--finish", str(old), "/nostart"]) == 1
+    said = capsys.readouterr().out
+    assert bad in said and "antivirus" in said and "old version is still in its place" in said and n.version_of(str(old)) == "0.11.0"
+
+
+def test_the_old_name_goes(place):
+    tmp, down, old = place
+    (old / "VRC2GTAVI.exe").write_text("x")
+    (old / "app" / "vrc2gtavi").mkdir()
+    (old / "Update VRC2GTAVI.bat").write_text("rem  VRC2GTAVI - updater")
+    (old / "VRC2GTAVI-backup").mkdir()
+    n = load(listed(copy_of(tmp / "n", "0.12.0")))
+    assert n.main(["--finish", str(old), "/nostart"]) == 0
+    left = [os.path.join(r, x) for r, ds, fs in os.walk(old) for x in ds + fs if "vrc2gtavi" in x.lower() and "JUNKYARD-backup" not in r]
+    assert left == []

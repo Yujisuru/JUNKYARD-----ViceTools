@@ -1,5 +1,14 @@
 # What changed
 
+## 0.21.3
+
+- **Fixed: "python312.dll was not found".** Windows' own "Extract all" left four files out of the zips of 0.21.1 and 0.21.2, because they were packed in a way it can't read. The zip is packed
+  the plain way again, and GitHub unpacks every version as Windows does and compares each file before it is published.
+- **A folder with missing files repairs itself.** JUNKYARD.exe says which file is missing, and `Update JUNKYARD.bat` gets it again. It works even when Python itself is missing.
+- After an update, every file is checked. If an antivirus takes one away, the updater says which one and puts the old version back.
+- **VRC2GTAVI is gone:** no VRC2GTAVI.exe and no other file of that name in the download any more, and an update removes what is left of it.
+- `Start ViceTools.cmd` opens ViceTools without its .exe.
+
 ## 0.21.2
 
 - **Update goes straight to the releases on GitHub**, as Kerosene's does: it shows the newest version, asks once, downloads and checks it, and puts both programs in place. It looks

@@ -29,6 +29,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import parts  # noqa: E402
+import parts_list  # noqa: E402
 
 root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 with open(os.path.join(root, "junkyard", "__init__.py"), encoding="utf-8") as f:
@@ -223,6 +224,7 @@ def main() -> None:
             shutil.copy(os.path.join(root, "tools", "linux", n), folder)
             os.chmod(os.path.join(folder, n), 0o755)
         papers(folder, "linux")
+        parts_list.write(folder)
         pack = os.path.join(out, f"JUNKYARD-{VERSION}-Linux-x86_64.tar.xz")
         with tarfile.open(pack, "w:xz", preset=9 | lzma.PRESET_EXTREME) as t:
             for p, n, mode in files(folder):

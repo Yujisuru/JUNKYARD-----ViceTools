@@ -36,7 +36,8 @@ sixng.exe in Setup and press "Read the game for SixNG" once.
 UPDATE
 Double-click "Update JUNKYARD.bat" in this folder, or press "Update" in Setup. It gets the newest JUNKYARD and ViceTools
 straight from GitHub, asks first, and keeps your mods, settings and pictures. The old files go to JUNKYARD-backup.
-Coming from VRC2GTAVI: use "Update VRC2GTAVI.bat" there once more. After that, open JUNKYARD.exe.
+Coming from VRC2GTAVI: open JUNKYARD.exe here and delete the old folder. Your mods and settings stay.
+A file is missing, such as python312.dll? "Update JUNKYARD.bat" gets it again.
 
 IN THE GAME
 Open Kerosene's menu, then Addons, JUNKYARD. "Wear ..." puts a whole outfit on, each piece has a switch, and

@@ -11,7 +11,7 @@ try:
     from junkyard.app import main
     os._exit(main())  # at once: a library's leftover thread must not keep a closed app running
 except ImportError as e:
-    text = f"A part of JUNKYARD is missing ({e}). Unpack the download again, the whole folder."
+    text = f"A file of JUNKYARD is missing here ({e}).\n\nRun \"Update JUNKYARD" + (".bat" if os.name == "nt" else "") + "\" in the same folder: it gets the missing files again. Your mods and settings stay."
     if os.name == "nt":
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, text, "JUNKYARD", 0x10)

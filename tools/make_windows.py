@@ -15,6 +15,7 @@ import tempfile
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import parts_list  # noqa: E402
 from parts import wanted  # noqa: E402
 
 parts, wheels, out = map(os.path.abspath, sys.argv[1:4])
@@ -58,7 +59,7 @@ for p in ("junkyard", "vicetools"):
     shutil.copytree(os.path.join(root, p), os.path.join(app, p), ignore=ignore)
 for f in ("start.pyw", "vicetools.pyw", "update.py"):
     shutil.copy(os.path.join(here, f), app)
-for f in ("Start JUNKYARD.cmd", "Update JUNKYARD.bat", "READ ME FIRST.txt"):
+for f in ("Start JUNKYARD.cmd", "Start ViceTools.cmd", "Update JUNKYARD.bat", "READ ME FIRST.txt"):
     shutil.copy(os.path.join(here, f), out)
 for f in ("LICENSE", "NOTICE-SaveGarage.txt", "NOTICE-AstraXO.txt", "CREDITS.md", "README.md", "CHANGELOG.md"):
     shutil.copy(os.path.join(root, f), out)
@@ -84,11 +85,6 @@ with tempfile.TemporaryDirectory() as t:
                 'END\nEND\nBLOCK "VarFileInfo"\nBEGIN\nVALUE "Translation", 0x409, 1200\nEND\nEND\n')
     subprocess.run(["x86_64-w64-mingw32-windres", "icon.rc", "icon.o"], cwd=t, check=True)
     subprocess.run(["x86_64-w64-mingw32-gcc", "-municode", "-mwindows", "-O2", "-s", "launcher.c", "icon.o", "-o", os.path.join(out, "JUNKYARD.exe")], cwd=t, check=True)
-    # Up to 0.19 the app was called VRC2GTAVI, and its updater knows a zip by these two. They go when JUNKYARD has started once (junkyard/app.py).
-    shutil.copy(os.path.join(out, "JUNKYARD.exe"), os.path.join(out, "VRC2GTAVI.exe"))
-    os.makedirs(os.path.join(app, "vrc2gtavi"))
-    with open(os.path.join(app, "vrc2gtavi", "__init__.py"), "w", encoding="utf-8") as f:
-        f.write(f'"""renamed to JUNKYARD: this file only tells the updater of VRC2GTAVI (0.19 and older) which version this is."""\n__version__ = "{v}"\n')
     shutil.copy(os.path.join(here, "vicetools.ico"), t)
     with open(os.path.join(t, "icon.rc")) as f:
         rc = f.read().replace("icon.ico", "vicetools.ico").replace('"FileDescription", "JUNKYARD"', '"FileDescription", "ViceTools"').replace('"ProductName", "JUNKYARD"', '"ProductName", "ViceTools"')
@@ -110,11 +106,13 @@ with tempfile.TemporaryDirectory() as t:
     subprocess.run(["x86_64-w64-mingw32-windres", "files.rc", "files.o"], cwd=t, check=True)
     subprocess.run(["x86_64-w64-mingw32-gcc", "-shared", "-O2", "-s", "-static", "-Wall", "-Wextra", "-Werror", "-Wno-cast-function-type", f'-DVERSION="{v}"', os.path.join(here, "files", "files.c"), "files.o",
                     "-o", os.path.join(app, "junkyard", "native", "JUNKYARD-files.dll")], cwd=t, check=True)
+parts_list.write(out)
 size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(out) for f in fs)
 print(out, f"{size / 1e6:.0f} MB in {sum(len(fs) for _, _, fs in os.walk(out))} files")
 if len(sys.argv) > 4:
     pack = os.path.join(sys.argv[4], f"JUNKYARD-{v}-Windows.zip")
     os.makedirs(sys.argv[4], exist_ok=True)
+    # plain zlib, and no tool that packs tighter: what 7-Zip's or zopfli's encoder makes is a valid zip, but Windows' own "Extract all" leaves such big files out
     with zipfile.ZipFile(pack, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for r, ds, fs in os.walk(out):
             ds.sort()

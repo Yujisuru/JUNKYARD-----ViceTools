@@ -7,6 +7,7 @@
 #define _UNICODE
 #endif
 #include <windows.h>
+#include <shellapi.h>
 #include <wchar.h>
 
 #ifdef VICETOOLS
@@ -28,9 +29,19 @@ int WINAPI wWinMain(HINSTANCE a, HINSTANCE b, PWSTR args, int show) {
     if (!n || n >= 32000) return say(L"The folder's path is too long. Move the JUNKYARD folder somewhere shorter.");
     wchar_t *cut = wcsrchr(here, L'\\');
     if (cut) *cut = 0;
-    _snwprintf(exe, 32767, L"%ls\\app\\python\\pythonw.exe", here);
+    _snwprintf(exe, 32767, L"%ls\\app\\start.pyw", here);
     if (GetFileAttributesW(exe) == INVALID_FILE_ATTRIBUTES)
         return say(L"Unzip the whole JUNKYARD folder first, then open " NAME L" from inside it.");
+    /* a file that an antivirus or an unzip program left out: say which one, before Windows says it in its own way */
+    static const wchar_t *needs[] = {L"python312.dll", L"python3.dll", L"vcruntime140.dll", L"pythonw.exe"};
+    for (int i = 0; i < 4; i++) {
+        _snwprintf(exe, 32767, L"%ls\\app\\python\\%ls", here, needs[i]);
+        if (GetFileAttributesW(exe) != INVALID_FILE_ATTRIBUTES) continue;
+        _snwprintf(line, 65535, L"%ls is missing in this folder. The unzipping left it out, or an antivirus program took it away.\n\nGet the missing files again now? Your mods and settings stay.", needs[i]);
+        if (MessageBoxW(NULL, line, NAME, MB_YESNO | MB_ICONWARNING) != IDYES) return 1;
+        _snwprintf(exe, 32767, L"%ls\\Update JUNKYARD.bat", here);
+        return (INT_PTR)ShellExecuteW(NULL, L"open", exe, NULL, here, SW_SHOWNORMAL) <= 32 ? say(L"Double-click \"Update JUNKYARD.bat\" in this folder: it gets them again.") : 0;
+    }
     _snwprintf(line, 65535, L"\"%ls\" -I -X utf8 \"%ls\\app\\" SCRIPT L"\"", exe, here);
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
