@@ -326,6 +326,9 @@ def test_the_bat_itself(place):
     for n in os.listdir(sys.base_prefix):
         if n.lower().endswith(".dll") or n.lower() == "python.exe":
             shutil.copy(os.path.join(sys.base_prefix, n), py)
+    for n in ("zlib.dll", "vcruntime140.dll", "python312.dll"):  # the .bat looks for them before it starts Python; the Python of these tests keeps zlib elsewhere
+        if not (py / n).exists():
+            (py / n).write_bytes(b"")
     here = tmp / "My Apps (new) & more"
     for v, at in (("0.21.0", here / "JUNKYARD"), ("0.22.0", tmp / "n")):
         copy_of(at, v, {"my notes.txt": "keep"} if v == "0.21.0" else {})
