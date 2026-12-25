@@ -78,6 +78,8 @@ have their real face, skin and hair. They stand still: choose a pose, and the pl
 "Open in Blender" shows the piece on the body there (3.6 or newer). Change it, press N, open the ViceTools tab and press "Send to ViceTools". It comes
 back by itself. No add-on is installed and no setting of Blender is changed.
 
+Weights that you paint there stay as you made them, here and in JUNKYARD. Points without any weight get the skin's.
+
 ## Saving and sharing
 
 - **Mod pack** (`.v2gmod`): the piece, its options and where it goes. Whoever has JUNKYARD drops it into the window.

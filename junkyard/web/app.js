@@ -511,7 +511,8 @@ function drawFit() {
   if (!p) { view?.pad(0, 0); return; }
   const s = setting(p), a = s.adjust, words = (v, u) => u === '%' ? Math.round(v * 100) + '%' : u === 'cm' ? (v * 100).toFixed(1) + ' cm' : u === 'mm' ? (v * 1000).toFixed(0) + ' mm' : v + '°';
   el.innerHTML = `<header><h3>${esc(p.name)}</h3><button type="button" class="round small" data-do="drop-hand" aria-label="Done">${icon('check')}</button></header>
-    <label class="field">Fit it like<select data-fit><option value="">Just place it</option>${FITS.map(f => `<option ${f === s.fit ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>`
+    <label class="field">Fit it like<select data-fit><option value="">Just place it</option>${FITS.map(f => `<option ${f === s.fit ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+    <label class="field" title="Which bones move it. Automatic keeps the weights of a file that is on the game's own bones, such as one you weighted in Blender, and takes the body's for everything else.">Moves with<select data-weights>${[['', 'Automatic'], ['file', 'The weights in the file'], ['body', 'The body under it']].map(([v, n]) => `<option value="${v}" ${v === (a.weights === 'auto' ? '' : a.weights || '') ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
     + SLIDERS.map(([k, n, lo, hi, st, d, u]) => `<label class="row"><span>${n}</span><output>${words(a[k] ?? d, u)}</output><input type="range" data-a="${k}" min="${lo}" max="${hi}" step="${st}" value="${a[k] ?? d}"></label>`).join('')
     + `<div class="foot"><label class="check"><input type="checkbox" data-a="follow_body" ${a.follow_body === false ? '' : 'checked'}><span>Keep it out of the skin</span></label><label class="check" title="As the game does under its own clothes: skin that isn't drawn can't poke through"><input type="checkbox" data-a="hide_skin" ${a.hide_skin === false ? '' : 'checked'}><span>Hide the skin under it</span></label>
     <label class="check"><input type="checkbox" data-a="inside" ${a.inside === 'yes' ? 'checked' : ''}><span>Always show the inside</span></label>
@@ -960,7 +961,9 @@ function modBody(o) {
       }).join('')
       + `<h4>In ViceTools</h4><p class="hint">Shape it, cut it, paint on it, add options. What you change there comes back here by itself.</p><button type="button" class="soft" data-do="vt-piece" data-key="${esc(p.key)}">${icon('pencil-ruler')}Edit ${esc(p.name)} in ViceTools</button>
       <h4>In Blender</h4><p class="hint">Saves the original model with its bones, sliders and pictures. Change it in Blender, export it as .glb and import it here as a mod of its own.</p>
-      <div class="btns"><a class="soft" download href="/api/model.glb?${save({mesh: p.mesh})}">${icon('file-down')}Save ${esc(p.name)}</a><a class="soft" download href="/api/model.glb?${save({})}">${icon('file-down')}Save every piece</a></div>`;
+      <div class="btns"><a class="soft" download href="/api/model.glb?${save({mesh: p.mesh})}">${icon('file-down')}Save ${esc(p.name)}</a><a class="soft" download href="/api/model.glb?${save({})}">${icon('file-down')}Save every piece</a></div>
+      <p class="hint">To set the weights yourself: this saves the piece as it fits now, on ${Who(S.who)}'s body and the game's own bones. Paint the weights in Blender, export it as .glb and import it here. Your weights stay.</p>
+      <div class="btns"><button type="button" class="soft" data-do="on-bones" data-key="${esc(p.key)}">${icon('file-down')}Save ${esc(p.name)} on ${Who(S.who)}'s bones</button></div>`;
   }
   const shapes = new Map();
   for (const p of pieces) for (const h of p.shapes || []) { const x = shapes.get(h.name) || {start: h.start, on: []}; x.on.push(p.name); shapes.set(h.name, x); }
@@ -1275,6 +1278,10 @@ document.addEventListener('click', e => {
   else if ('close' in d) b.closest('dialog').close();
   else if (d.do === 'browse') browse();
   else if (d.do === 'vicetools') toViceTools({});
+  else if (d.do === 'on-bones') {
+    const p = pieceOf(d.key), r = p && row(p);
+    if (r) Object.assign(document.createElement('a'), {download: '', href: '/api/weights.glb?' + new URLSearchParams({...r, adjust: JSON.stringify(r.adjust)})}).click();
+  }
   else if (d.do === 'vt-piece') { const p = pieceOf(d.key), s = p && setting(p); if (p) toViceTools({what: 'piece', ...s, name: p.name}); }
   else if (d.do === 'vt-garment') { const g = byId(d.gId); if (g) toViceTools({what: 'garment', g: g.k, code: g.c[shownColour(g)][0], who: S.who}); }
   else if (d.do === 'drop-hand') { S.piece = null; S.only = false; draw(); view?.look(); }
@@ -1335,6 +1342,7 @@ document.addEventListener('change', e => {
     drawWardrobe();
   })();
   else if ('putPick' in t.dataset && t.value) put(t.value, S.garment);
+  else if ('weights' in t.dataset) changeFit(d => { d.adjust.weights = t.value || undefined; return d; });
   else if ('fit' in t.dataset) changeFit(d => ({...d, fit: t.value || null}));
   else if (t.dataset.a && t.type === 'checkbox') changeFit(d => { if (t.dataset.a === 'inside') d.adjust.inside = t.checked ? 'yes' : undefined; else d.adjust[t.dataset.a] = t.checked ? undefined : false; return d; });
   else if (t.dataset.on) guard(async () => { S.st = (await api('/api/swap', {id: t.dataset.on, on: t.checked})).state; draw(); dress(); })();

@@ -540,3 +540,88 @@ def test_to_blender_and_back(tools, tmp_path):
     got = tools.ok("/api/from-blender", {"id": p["id"]})
     after = w.mesh(got["project"]["parts"][0]["mesh"])
     assert got["got"] == 1 and len(got["project"]["parts"]) == 1 and np.allclose(after.p.max(0)[0], before.p.max(0)[0] + 0.01, atol=1e-3) and set(after.names) <= set(before.names)
+
+
+# --- weights made by hand (issue 1 on GitHub) --------------------------------------------------------------------------
+
+def _repaint(path, out, change):
+    """What Blender does to a file, without Blender: other weights, and none of the labels that ViceTools puts in."""
+    import json
+    import struct
+    d = open(path, "rb").read()
+    n = struct.unpack("<I", d[12:16])[0]
+    doc, body = json.loads(d[20:20 + n]), bytearray(d[28 + n:])
+    doc["asset"].pop("extras", None)
+    for m in doc["meshes"]:
+        m.pop("extras", None)
+        if "(body" in m["name"]:
+            continue
+        for q in m["primitives"]:
+            a = [doc["accessors"][q["attributes"][k]] for k in ("JOINTS_0", "WEIGHTS_0")]
+            at = [doc["bufferViews"][x["bufferView"]].get("byteOffset", 0) + x.get("byteOffset", 0) for x in a]
+            joints = np.frombuffer(body, np.uint16, a[0]["count"] * 4, at[0]).reshape(-1, 4).copy()
+            weights = np.frombuffer(body, np.float32, a[1]["count"] * 4, at[1]).reshape(-1, 4).copy()
+            change([doc["nodes"][i]["name"] for i in doc["skins"][0]["joints"]], joints, weights)
+            body[at[0]:at[0] + joints.nbytes], body[at[1]:at[1] + weights.nbytes] = joints.tobytes(), weights.tobytes()
+    j = json.dumps(doc).encode()
+    j += b" " * (-len(j) % 4)
+    with open(out, "wb") as f:
+        f.write(struct.pack("<4sII", b"glTF", 2, 28 + len(j) + len(body)) + struct.pack("<I4s", len(j), b"JSON") + j + struct.pack("<I4s", len(body), b"BIN\0") + body)
+
+
+def _share(p, bone):
+    return np.where(np.asarray(p.bones)[p.bone_index] == bone, p.bone_weight, 0).sum(1)
+
+
+@pytest.fixture
+def weighted(both, tmp_path):
+    """An outfit on an avatar's bones, saved on the lead's bones, its weights changed by hand, and brought in again."""
+    from .test_server import drop, outfit_files
+    v, t = both
+    drop(v, outfit_files())
+    oid = v.ok("/api/state")["outfits"][0]["id"]
+    q = next(x for x in v.ok("/api/outfit?id=" + oid)["pieces"] if not x["body"])
+    first = {"outfit": oid, "model": "", "mesh": q["mesh"], "who": "lucia", "fit": q["slot"], "adjust": {}}
+    there, back = tmp_path / "there.glb", tmp_path / "Mine.glb"
+    there.write_bytes(v.app.weights_glb(first))
+
+    def change(names, joints, weights):
+        joints[:], weights[:] = 0, 0
+        joints[:, 0], weights[:, 0] = names.index("SKEL_Head"), 1  # nobody would, so it can't come from anywhere else
+        weights[: len(weights) // 10] = 0  # and some points were forgotten
+    _repaint(there, back, change)
+    oid = v.ok("/api/import", {"path": str(back)})["outfits"][0]["id"]
+    q = [x for x in v.ok("/api/outfit?id=" + oid)["pieces"] if not x["body"]]
+    assert len(q) == 1  # the body that lies in the file isn't a piece
+    return v, first, {**first, "outfit": oid, "mesh": q[0]["mesh"]}
+
+
+def test_weights_made_by_hand_stay(weighted):
+    v, first, mine = weighted
+    was, p = v.app.prepared(first), v.app.prepared(mine)
+    head = _share(p, "SKEL_Head")
+    assert p.info["weights"] == "file" and (head > 0.99).mean() > 0.8  # as painted
+    assert 0 < p.info["weights_added"] < 0.2 * len(head) and np.allclose(p.bone_weight.sum(1), 1, atol=1e-3)  # the forgotten ones hold on to the body
+    assert np.allclose([p.positions.min(0), p.positions.max(0)], [was.positions.min(0), was.positions.max(0)], atol=2e-3)  # and it lies where it lay
+    body = v.app.prepared({**mine, "adjust": {"weights": "body"}})
+    assert body.info["weights"] == "body" and (_share(body, "SKEL_Head") > 0.99).mean() < 0.2
+
+
+def test_the_other_lead_takes_them_too(weighted):
+    v, first, mine = weighted
+    p = v.app.prepared({**mine, "who": "jason"})
+    assert (_share(p, "SKEL_Head") > 0.99).mean() > 0.8
+
+
+def test_an_avatars_own_weights_only_when_asked(weighted):
+    v, first, mine = weighted
+    auto, own = v.app.prepared(first), v.app.prepared({**first, "adjust": {"weights": "file"}})
+    assert auto.info["weights"] == "body" and own.info["weights"] == "file"
+    assert v.app.project is not None and fitting.Adjust.of({"weights": "x"}).weights == "auto"
+
+
+def test_its_file_for_blender(weighted):
+    import urllib.parse
+    v, first, mine = weighted
+    got = v.ok("/api/weights.glb?" + urllib.parse.urlencode({**first, "adjust": "{}"}))
+    assert got[:4] == b"glTF" and b"SKEL_Pelvis" in got and b"not part of the piece" in got

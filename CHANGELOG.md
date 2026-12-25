@@ -1,5 +1,11 @@
 # What changed
 
+## 0.22.0
+
+- **Your own bone weights stay.** Weight a piece on the game's bones in Blender, import the .glb, and it moves as you made it. Until now JUNKYARD put the body's weights over them.
+- **"Save ... on Lucia's bones"** (Mods, Edit): the piece as it fits now, with the body and the game's skeleton, ready for weight painting. The guide has the steps.
+- **"Moves with"** in the Fit panel: automatic, the weights in the file, or the body under it. So an avatar's own weights can be kept too.
+
 ## 0.21.3
 
 - **Fixed: "python312.dll was not found".** Windows' own "Extract all" left four files out of the zips of 0.21.1 and 0.21.2, because they were packed in a way it can't read. The zip is packed

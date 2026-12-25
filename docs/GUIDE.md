@@ -54,6 +54,22 @@ fitting gear from body to body; this app does it with four steps for every impor
    "Hide the skin under it" to keep all of it.
 4. **Layers.** A jacket is fitted over the top that is worn under it, and trousers over what is under them.
 
+**Moves with** (in the Fit panel) says which bone weights a piece gets. *Automatic* keeps the weights of a file that is on the game's own bones,
+and gives every other piece the body's. *The weights in the file* keeps the avatar's own, on the matching bones of the game. *The body under it*
+always takes the body's.
+
+### Set the weights yourself, in Blender
+
+1. Place the piece and set its fit.
+2. **Mods**, your mod, **Edit**, "Save ... on Lucia's bones". You get a `.glb` with the piece as it fits now, her body and the game's skeleton.
+3. In Blender: File, Import, glTF 2.0. Paint the weights of the piece (its vertex groups are the game's bones, such as `SKEL_L_UpperArm`). To copy
+   them from the body instead, use a Data Transfer modifier with the body as its source. Leave the skeleton where it is.
+4. File, Export, glTF 2.0, as `.glb`. The body may stay in the file: it is left out.
+5. Import that file in JUNKYARD. It lies where it lay, and your weights stay as you made them. Points without any weight get the skin's.
+
+The body in that file comes from your own game when it is connected, so keep the file to yourself, or delete the body before you share it.
+A point can hang on 4 bones in a `.glb`: Blender keeps the 4 strongest.
+
 Cloth is also kept out of the skin in four poses. **Pose** above the stage shows the clothes with arms down, bent or up, walking, leaning
 and sitting. What to expect: big jumps between body shapes can still leave a crease, and in a deep sit a stiff hem can sink into the lap.
 
@@ -99,7 +115,7 @@ outfits for Lucia and Jason (the story's, modded looks, costumes).
 - **Settings:** the outfit's colours, the avatar it was made for, its pieces, and the shape sliders its maker built in
   (chest size, length).
 - **Edit:** dye a material, make it lighter or darker, hide it, replace or save its picture, or save the model for Blender
-  (.glb, with bones and sliders) and import it again.
+  (.glb, with bones and sliders) and import it again. "Save ... on Lucia's bones" is the one for weights made by hand.
 - **Changed items, Conflicts, Effective changes:** what a mod changes, which mods want the same garment and which one
   wins, and everything the game will get.
 - **Mod packs** (.v2gmod, so packs from VRC2GTAVI open too): a mod's swaps, fit and edits in one file. The outfit's own files are left out unless you tick

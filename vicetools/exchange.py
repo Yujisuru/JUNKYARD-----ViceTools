@@ -21,9 +21,9 @@ class ExchangeError(ValueError):
     pass
 
 
-def glb(rows: list[dict], body, about: dict, lead: bool = False, dyed: bool = True) -> bytes:
+def glb(rows: list[dict], body, about: dict, lead: bool = False, dyed: bool = True, one: str = "") -> bytes:
     """rows: [{"name", "mesh": Mesh, "picture": rgba, "bump": rgb or None, "look", "slot"}]. lead: the body too, to work on.
-    about: goes into the file (asset.extras)."""
+    about: goes into the file (asset.extras). one: the rows are the materials of one mesh of this name, so that it comes back as one piece."""
     w = gltf.Writer()
     w.doc["asset"].update(generator="ViceTools", extras={"vicetools": 1, "who": body.who, "body": "real" if body.real else "stand-in", **about})
     bones = {b.name: b for b in body.bones}
@@ -45,6 +45,7 @@ def glb(rows: list[dict], body, about: dict, lead: bool = False, dyed: bool = Tr
                  np.pad(body.bone_weight, ((0, 0), (0, max(8 - body.bone_weight.shape[1], 0)))))
         w.doc["materials"].append({"name": "Skin", "doubleSided": True, "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.8, "baseColorFactor": [0.55, 0.40, 0.33, 1]}})
         _put(w, f"{body.who.title()} (body, not part of the piece)", m, names, {"vicetools_body": 1})
+    at = None
     for r in rows:
         m, look = r["mesh"], {**store.LOOK, **r.get("look", {})}
         pic = cloth.shown(r["picture"], look) if dyed else r["picture"]
@@ -53,11 +54,12 @@ def glb(rows: list[dict], body, about: dict, lead: bool = False, dyed: bool = Tr
         if r.get("bump") is not None:
             mat["normalTexture"] = {"index": w._image(cloth.png(r["bump"]))}
         w.doc["materials"].append(mat)
-        _put(w, r["name"], m, names, {"slot": r.get("slot") or ""})
+        at = _put(w, one or r["name"], m, names, {"slot": r.get("slot") or ""}, at if one else None)
     return w.bytes()
 
 
-def _put(w: gltf.Writer, name: str, m: Mesh, names: list[str], extras: dict) -> None:
+def _put(w: gltf.Writer, name: str, m: Mesh, names: list[str], extras: dict, into: dict | None = None) -> dict:
+    """into: a mesh from before, which gets this as one more material. -> the mesh"""
     n = normals(m.p, m.f).astype(np.float32)
     place = {b: i for i, b in enumerate(names)}
     col = np.array([place.get(b, place.get("SKEL_Pelvis", 0)) for b in m.names])
@@ -67,9 +69,15 @@ def _put(w: gltf.Writer, name: str, m: Mesh, names: list[str], extras: dict) -> 
     bw = bw / np.maximum(bw.sum(1, keepdims=True), 1e-9)
     at = {"POSITION": w._acc(m.p.astype(np.float32), "VEC3", 5126, 34962, True), "NORMAL": w._acc(n, "VEC3", 5126, 34962), "TEXCOORD_0": w._acc(m.uv.astype(np.float32), "VEC2", 5126, 34962),
           "JOINTS_0": w._acc(np.where(bw > 0, bi, 0).astype(np.uint16), "VEC4", 5123, 34962), "WEIGHTS_0": w._acc(bw.astype(np.float32), "VEC4", 5126, 34962)}
-    w.doc["meshes"].append({"name": name, "extras": extras, "primitives": [{"attributes": at, "indices": w._acc(m.f.reshape(-1, 1).astype(np.uint32), "SCALAR", 5125, 34963), "material": len(w.doc["materials"]) - 1}]})
+    part = {"attributes": at, "indices": w._acc(m.f.reshape(-1, 1).astype(np.uint32), "SCALAR", 5125, 34963), "material": len(w.doc["materials"]) - 1}
+    if into is not None:
+        into["primitives"].append(part)
+        return into
+    mesh = {"name": name, "extras": extras, "primitives": [part]}
+    w.doc["meshes"].append(mesh)
     w.doc["nodes"].append({"name": name, "mesh": len(w.doc["meshes"]) - 1, "skin": 0})
     w.doc["scenes"][0]["nodes"].append(len(w.doc["nodes"]) - 1)
+    return mesh
 
 
 def obj(rows: list[dict]) -> str:

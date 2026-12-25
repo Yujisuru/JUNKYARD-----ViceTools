@@ -53,6 +53,7 @@ class Adjust:
     hide_skin: bool = True  # the game leaves out the skin that the piece covers
     follow_body: bool = True  # move points out of the skin, and draw swimwear and socks close to it
     inside: str = "auto"  # show the inside: auto (as the material says), yes, no
+    weights: str = "auto"  # which bones it moves with: auto (the file's own when it is on the game's bones, else the body's), file, body
     skin: str = ""  # which regions of the body and of the legs it hides, chosen by hand in ViceTools: 64 hex digits, ":", 64 hex digits
 
     @classmethod
@@ -68,6 +69,7 @@ class Adjust:
         out.hide_skin = bool(d.get("hide_skin", True))
         out.skin = d["skin"].lower() if isinstance(d.get("skin"), str) and re.fullmatch(r"[0-9a-fA-F]{64}:[0-9a-fA-F]{64}", d["skin"]) else ""
         out.inside = d.get("inside") if d.get("inside") in ("auto", "yes", "no") else "auto"
+        out.weights = d.get("weights") if d.get("weights") in ("file", "body") else "auto"
         return out
 
 
@@ -520,6 +522,39 @@ def made_on(o: Outfit) -> tuple[str, bool] | None:
     return (m.group(1), not m.group(2)) if m and o.skin else None
 
 
+def _plain(bone: str) -> str:
+    """Blender's name for a second one of the same: SKEL_Head.001."""
+    return re.sub(r"\.\d{3}$", "", bone)
+
+
+def on_game_bones(o: Outfit, body: Body) -> bool:
+    """Somebody hung this piece on GTA VI's own skeleton already, say by hand in Blender."""
+    have, total, ours = {b.name for b in body.bones}, 0.0, 0.0
+    for n, w in o.skin.items():
+        total += float(w.sum())
+        ours += float(w.sum()) if _plain(n) in have or _plain(n).startswith("SKEL_") else 0.0
+    return total > 0 and ours > 0.9 * total and any(_plain(n).startswith("SKEL_") for n in o.skin)
+
+
+def lies_on(o: Outfit, body: Body) -> bool:
+    """That skeleton stands where this lead's does, so the piece is where its maker wants it."""
+    at = {b.name: np.asarray(b.head, float) for b in body.bones}
+    d = [np.linalg.norm(np.asarray(b.head, float) - at[_plain(b.name)]) for b in o.bones if _plain(b.name) in at]
+    return len(d) > 5 and float(np.median(d)) < 0.02 and on_game_bones(o, body)
+
+
+def _own_bones(o: Outfit, body: Body) -> dict[str, str]:
+    """The file's bones, named as the game's: a bone that this body lacks gives its weight to the nearest one above it that it has."""
+    have, up, out = {b.name for b in body.bones}, {b.name: b.parent for b in o.bones}, {}
+    for n in o.skin:
+        at, seen = n, set()
+        while at and _plain(at) not in have and at not in seen:
+            seen.add(at)
+            at = up.get(at)
+        out[n] = _plain(at) if at and _plain(at) in have else "SKEL_Pelvis"
+    return out
+
+
 def prepare(o: Outfit, body: Body, slot: str | None = None, adjust: Adjust | None = None, mates: list | None = None, under: list | None = None, cut_on: Body | None = None) -> Prepared:
     """cut_on: the other lead's body, for a piece that was modelled on it. mates: every piece of the outfit, this one too: together they tell more of the body they were cut for.
     under: pieces that are worn under this one, as prepared for the same body."""
@@ -530,6 +565,12 @@ def prepare(o: Outfit, body: Body, slot: str | None = None, adjust: Adjust | Non
     info: dict = {"notes": [n for n in o.notes]}
     p0 = np.asarray(o.positions, np.float64)
     placed, home = None, made_on(o)
+    rigged = home is None and on_game_bones(o, body)
+    if rigged and lies_on(o, body):
+        home = (body.who, body.real)
+    elif rigged and cut_on is not None and lies_on(o, cut_on):
+        home = (cut_on.who, cut_on.real)
+    own = bool(o.skin) and (adj.weights == "file" or adj.weights == "auto" and rigged)  # its own weights stay as they are
     as_made = home == (body.who, body.real)  # it lies as its maker wants it
     if home and not as_made:
         cut_on = bodies.stand_in(home[0]) if not home[1] else cut_on if cut_on is not None and cut_on.who == home[0] and cut_on.real else None
@@ -638,22 +679,32 @@ def prepare(o: Outfit, body: Body, slot: str | None = None, adjust: Adjust | Non
     # bone weights
     if slot == "Hair" and placed is not None:
         game, cols = _hair_bones(pos, body)
-    elif o.skin:
+    elif o.skin and not (adj.weights == "body" and (home or rigged) and surf is not None and body.bone_index is not None):
         names = list(o.skin)
         table = bone_map(o.bones, body, height_of or (lambda y: y))
-        if home:  # the game's own bones
-            have = {b.name for b in body.bones}
-            table = {n: n if n in have else table.get(n, "SKEL_Pelvis") for n in names}
+        if home or rigged:  # the game's own bones
+            table = _own_bones(o, body)
         game = sorted({table.get(n, "SKEL_Pelvis") for n in names})
         cols = np.zeros((len(src), len(game)), np.float32)
         for n in names:
             cols[:, game.index(table.get(n, "SKEL_Pelvis"))] += o.skin[n][src]
         info["bones"] = {n: table.get(n) for n in names}
+        none = cols.sum(1) < 0.02
+        if own and none.any() and surf is not None and body.bone_index is not None:  # points that nobody gave a weight: as the skin under them
+            bn, bw, _ = _body_weights(pos, body, surf)
+            every = sorted(set(game) | set(bn))
+            both = np.zeros((len(pos), len(every)), np.float32)
+            both[:, [every.index(n) for n in game]] = np.where(none[:, None], 0, cols)
+            at = [every.index(n) for n in bn]
+            both[:, at] += np.where(none[:, None], bw, 0)
+            game, cols = every, both
+            info["weights_added"] = int(none.sum())
     elif surf is not None and body.bone_index is not None:
         game, cols, _ = _body_weights(pos, body, surf)
     else:
         game, cols = _bones_near(pos, body)
-    if o.skin and surf is not None and body.bone_index is not None and placed is None and not as_made:
+    info["weights"] = "file" if own or as_made and o.skin and adj.weights != "body" else "body"
+    if o.skin and surf is not None and body.bone_index is not None and placed is None and not as_made and not own:
         game, cols, facts = with_the_skin(pos, faces, surf, body, slot, game, cols, hangs)
         info.update(facts)
     idx, w = _strongest(cols)

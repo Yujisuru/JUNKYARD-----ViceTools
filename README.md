@@ -341,6 +341,7 @@ Look at the bar at the bottom of JUNKYARD first.
 | Mac: the game shows no mods | Start WinMac with `WINMAC_MODS=1`. |
 | Mac: "macOS stopped vicerpf" | Allow it in System Settings, Privacy & Security, "Open Anyway". |
 | "python312.dll was not found", or files are missing | Start `Update JUNKYARD.bat`: it gets the missing files again. If that file can't do it (0.21.2 and older), unzip a fresh download to a new folder. |
+| A piece bends wrong | Fit panel, "Moves with": try the other choices. Or [set the weights yourself in Blender](docs/GUIDE.md#set-the-weights-yourself-in-blender). |
 | JUNKYARD isn't in Kerosene's menu | Update Kerosene to 0.14.5 or newer, in the same mods folder, and install again. |
 | "Your drive is full" | Free about 7 GB on the drive of the mods folder. |
 | "The game's files are in use" | Close GTA VI and other modding tools. |

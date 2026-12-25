@@ -387,7 +387,13 @@ class App:
     def _cut_on(self, piece, who: str) -> body.Body | None:
         """The other lead's own body, for a piece that ViceTools made on it."""
         home = fitting.made_on(piece)
-        return self.body(home[0]) if home and home[1] and home[0] != who else None
+        if home:
+            return self.body(home[0]) if home[1] and home[0] != who else None
+        here = self.body(who)
+        if fitting.on_game_bones(piece, here) and not fitting.lies_on(piece, here):  # hung on the game's bones by hand: on the other one's?
+            other = self.body("jason" if who == "lucia" else "lucia")
+            return other if fitting.lies_on(piece, other) else None
+        return None
 
     def _weight(self) -> int:
         return sum({id(t): t.nbytes for f in self.fits.values() for t in f.textures}.values())
@@ -441,6 +447,13 @@ class App:
                 w.add_mesh(p.name, pos[used], inv.reshape(-1, 3), [p.uvs[used]], normals=nrm[used], png=pic, double_sided=bool(two),
                            alpha="BLEND" if see else "OPAQUE" if pic[:2] == b"\xff\xd8" else "MASK")
         return w.bytes()
+
+    def weights_glb(self, s: dict) -> bytes:
+        """A piece as it fits now, on the lead's body and the game's own bones: to change its weights by hand in Blender. The body is there to
+        look at and to copy weights from; it is left out when the file comes back."""
+        from vicetools import exchange
+        name = outfits.tidy(s["mesh"])
+        return exchange.glb(exchange._pieces_of(self.prepared(s), name), self.body(s["who"]), {}, lead=True, one=name)
 
     def body_glb(self, who: str, pose: str = "", worn: list[dict] | None = None) -> bytes:
         """worn: leave out the skin that these pieces cover, as the game will."""
@@ -970,11 +983,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._file(data, "application/zip", name)
         if path == "/api/report":
             return self._json({"text": a.report()})
-        if path in ("/api/fit.glb", "/api/fit"):
+        if path in ("/api/fit.glb", "/api/fit", "/api/weights.glb"):
             s = {"outfit": q["outfit"], "model": q.get("model", ""), "mesh": q["mesh"], "who": q["who"] if q.get("who") in project.WHO else "lucia",
                  "fit": q.get("fit") or None, "adjust": json.loads(q.get("adjust") or "{}")}
             if path == "/api/fit":
                 return self._json(json.loads(json.dumps(a.prepared(s, _worn(q)).info, default=str)))
+            if path == "/api/weights.glb":
+                return self._file(a.weights_glb(s), "model/gltf-binary", f"{a.project.outfit(s['outfit'])['name']} {outfits.tidy(s['mesh'])} on {s['who'].title()}.glb")
             return self._send(200, a.fit_glb(s, q.get("pose", ""), _worn(q)), "model/gltf-binary")
         if path == "/api/garment.glb":
             if not re.fullmatch(r"[0-9a-f]{20}", q["key"]) or not re.fullmatch(r"(#[0-9a-fA-F]{6})?", q.get("c", "")):

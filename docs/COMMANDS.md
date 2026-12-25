@@ -1,7 +1,8 @@
 # JUNKYARD's commands
 
-The window (see README.md) does the usual job: a VRChat outfit in place of GTA VI garments, with its own meshes. These
-commands are the earlier way and some extra jobs. Type them after `junkyard` (or after `"Start JUNKYARD.cmd"` in the
+The window (see README.md) does the usual job: a VRChat outfit in place of GTA VI garments, with its own meshes. **What this page says about
+bones, weights and limits is about these commands, not about the window.** For weights in the window, see
+[GUIDE.md](GUIDE.md#set-the-weights-yourself-in-blender). These commands are the earlier way and some extra jobs. Type them after `junkyard` (or after `"Start JUNKYARD.cmd"` in the
 Windows folder).
 
 | From | To | What carries over | Command |
