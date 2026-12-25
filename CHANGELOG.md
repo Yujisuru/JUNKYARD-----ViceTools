@@ -1,5 +1,15 @@
 # What changed
 
+## 0.24.1
+
+- **Fixed: swaps went into the wrong mods folder with VODKA.** VODKA can have two: one in AppData and one next to `vodka.exe`. JUNKYARD took the second, while the game took its mods from the first.
+  It now knows the folders of every launcher that loads mods this way, in the order each goes through them, and takes the one your game really used. Swaps in the wrong one? Press "Fix it": it moves them.
+- **Setup lists every mods folder it found**, with its path and when your game last used it. "Use this one" takes another.
+- The Mods folder box takes a path with `%LOCALAPPDATA%` in it, and makes the `mods` folder if your launcher has none yet.
+- Choosing a launcher from the list takes the folder it really uses (larp-more-better's own, not larp's). "VODKA" found nothing there before.
+- Vodka Continued, Tequila, Nerr and larp-amd are recognised while the game is open. For Bogdy's VIctory it is the folder next to its program, for darner the one you moved it to.
+- The guide has a table of every launcher's folder.
+
 ## 0.24.0
 
 - **Clothes from Cyberpunk 2077 mods.** Drop the download from Nexus Mods on the window, or its `.archive`. Each garment goes to its slot, with its own appearances as colours, and is fitted from V's body to Lucia's or Jason's.

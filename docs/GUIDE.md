@@ -228,9 +228,8 @@ into the mods folder with your swaps and takes it out with "Undo in game"; Setup
 
 The bar at the bottom says whether your game read the swaps, from the logs that the launchers and vicerpf's mod loader write.
 
-- **"... ran without it"**: press **Fix it**. Each launcher has a mods folder of its own (larp-more-better, larp and Vodka: `mods`
-  in their own folder; VIctory, foxhound and Ocean Drive: `%LOCALAPPDATA%\victory\mods`; darner: `%LOCALAPPDATA%\darner\mods`).
-  The app finds the one your game last ran with. Until 0.11.0 it took VIctory's when nothing was chosen.
+- **"... ran without it"**: press **Fix it**. The swaps were in a mods folder that your launcher didn't use. See
+  [Which mods folder](#which-mods-folder).
 - **On Linux** those are the same folders inside the launcher's Wine or Proton prefix: `%LOCALAPPDATA%` is
   `<prefix>/drive_c/users/<you>/AppData/Local`. The app looks through the prefixes of Steam (also Flatpak and Snap), Lutris, Heroic, Bottles and umu, through
   what Kerosene's installer wrote down, and through Games, Downloads, Desktop and your other drives. While the game is open it sees which program runs it.
@@ -245,6 +244,32 @@ The bar at the bottom says whether your game read the swaps, from the logs that 
 - larp and builds made from it start without mods after a crash (Safe Mode): close the game the normal way and start it again.
   In larp-more-better, "Clean Session" must be off.
 - Still nothing? Setup, "Copy a help report", and send that.
+
+## Which mods folder
+
+Every launcher has its own, and some go through more than one. The app takes the one that your game last took its mods from: it reads the logs that
+ViceHook, Kerosene and vicerpf's mod loader leave there, and, while it is open, sees which launcher runs the game. Setup lists every folder it found
+under **What runs your game**, with "Used" at the one it takes. **Use this one** takes another.
+
+| Launcher | Its mods folder |
+|---|---|
+| VIctory, VIctory-NVIDIA, foxhound, Ocean Drive | `%LOCALAPPDATA%\victory\mods`, or `mods` in `VICTORY_HOME` (not foxhound) |
+| Bogdy's VIctory | `mods` next to its `victory-amd.exe` |
+| ReVIctory | `mods` in the game's folder, then `%LOCALAPPDATA%\revictory\mods`. It loads mods only with `VICTORY_MODS=1` |
+| darner | `%LOCALAPPDATA%\darner\mods`, or where you moved it |
+| larp, larp-more-better, Nerr | `mods` next to its `bin` folder, then next to `larp.exe`, then `%LOCALAPPDATA%\larp\mods` |
+| larp and larp-amd from AmericasLauncher | `mods` in `%LOCALAPPDATA%\CNF-Larp-Community` or `CNF-Larp-AMD` |
+| VODKA | The extra mods folder set in its launcher, or `%LOCALAPPDATA%\VODKA\mods` under AmericasLauncher, then `mods` next to `vodka.exe` |
+| Vodka Continued, Tequila | `mods` in `%LOCALAPPDATA%\vodka-continued`; `mods` next to Tequila's `bin` folder |
+| Vodka-RDNA, Kovak | `%APPDATA%\app.vglalala.vodka-rdna\mods`, `%APPDATA%\app.kovak\mods` |
+| MiniXS | `%LOCALAPPDATA%\minixs\mods` or `%LOCALAPPDATA%\larp\mods` |
+
+- **VODKA with two folders** skips a file that it had already in the first one. With a mod loader in `%LOCALAPPDATA%\VODKA\mods`, a second one next to
+  `vodka.exe` never starts, and the swaps beside it never show. Until 0.24.0 they went next to `vodka.exe`; "Fix it" moves them.
+- **By hand**: Setup, "What runs your game", then paste the folder (also as `%LOCALAPPDATA%\VODKA\mods`) or press "Browse", press "Get the mod loader"
+  if it asks for it, and install again. It stays set until you choose "Find it for me".
+- Kelvaroq, Coroq, Vesper, Keystone, Leonida, PengVIn, the first CNF larp and GIMZZY's build don't load mods from a folder like this, so
+  swaps can't show there.
 
 ## What to know
 

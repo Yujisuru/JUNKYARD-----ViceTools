@@ -205,6 +205,10 @@ dialog::backdrop { background: rgb(5 5 7 / .72); }
 .steps .i { color: var(--sg-text-3); inline-size: 1.375rem; block-size: 1.375rem; }
 .steps .ok > .i { color: var(--sg-sign-green); } .steps .todo > .i { color: var(--sg-sign-yellow); }
 .steps b { font-weight: 600; } .steps p { grid-column: 2 / -1; font-size: .8125rem; color: var(--sg-text-3); overflow-wrap: anywhere; }
+.places { grid-column: 2 / -1; list-style: none; margin: .25rem 0; padding: 0; display: grid; gap: .25rem; }
+.steps .places li { grid-template-columns: minmax(0, 1fr) auto; padding: .5rem .625rem; background: var(--sg-surface-3, var(--sg-surface-1)); border-radius: var(--sg-radius-sm, .5rem); }
+.places b { font-size: .8125rem; } .places span { margin-inline-start: .5rem; font-size: .75rem; color: var(--sg-text-3); } .places code { display: block; font-size: .75rem; color: var(--sg-text-2); overflow-wrap: anywhere; }
+.places em { display: inline-flex; align-items: center; gap: .25rem; font-style: normal; font-size: .75rem; color: var(--sg-sign-green); } .places em .i { color: inherit; inline-size: 1rem; block-size: 1rem; }
 .steps .path { grid-column: 2 / -1; display: flex; gap: .5rem; } .steps .check { grid-column: 2 / -1; justify-self: start; } .steps .path input { font-size: .8125rem; }
 .dlg .foot { display: flex; flex-wrap: wrap; gap: .625rem; justify-content: flex-end; margin-block-start: 1.125rem; }
 .note { display: flex; gap: .625rem; margin-block-start: .875rem; padding: .625rem .8rem; border-radius: var(--sg-radius-md); font-size: .875rem; background: color-mix(in oklab, var(--sg-sign-yellow) 9%, transparent); color: var(--sg-sign-yellow-text); }

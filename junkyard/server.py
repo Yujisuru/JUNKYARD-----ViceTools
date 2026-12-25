@@ -107,7 +107,12 @@ class App:
 
     def spots(self, fresh: bool = False) -> list:
         self.playing()
-        return launchers.spots(ran_with=self.project.settings["ran_with"], fresh=fresh)
+        return launchers.spots(ran_with=self.project.settings["ran_with"], fresh=fresh, game=self.project.settings["game"])
+
+    def goes(self) -> list:
+        """The mods folders that the launcher goes through which was open with the game last."""
+        program = self.project.settings["ran_with"].partition("|")[2]
+        return launchers.chain(program, game=self.project.settings["game"]) if program else []
 
     def place(self, rows: list | None = None) -> tuple[str | None, str, str]:
         """(mods folder, vicerpf's word for the launcher, its name): what the player set, else the launcher that is really used."""
@@ -115,10 +120,16 @@ class App:
         layer = s["layer"] if s["layer"] in game.LAYERS else ""
         if s["mods"]:
             return s["mods"], layer or launchers.layer_of(s["mods"]), ""
-        if layer:
-            return game.Game("", "", "", None, layer).mods_folder(), layer, ""
-        b = launchers.best(self.spots() if rows is None else rows)
-        return (b.mods, b.layer, b.name) if b else (None, "", "")
+        rows = self.spots() if rows is None else rows
+        b = launchers.best(rows, layer)
+        if layer and not b:  # nothing is known of it yet: vicerpf's own rule, else a folder that is there
+            m, b = game.Game("", "", "", None, layer).mods_folder(), next((r for r in rows if r.layer == layer), None)
+            if m and (not b or os.path.isdir(m)):
+                return m, layer, ""
+        was = (self.project.installed or {}).get("mods")
+        if launchers.stays(was, b, self.goes()):
+            return was, b.layer, b.name
+        return (b.mods, b.layer, b.name) if b else (None, layer, "")
 
     def seen(self, rows: list | None = None) -> dict | None:
         """Whether the game has read what was installed last."""
@@ -172,8 +183,7 @@ class App:
                 st = {"folder": False, "vicerpf": False, "names": False, "loader": False, "mods": None, "version": "", "problem": str(e)}
             st["ready"] = bool(st["folder"] and st["vicerpf"] and st["names"])
             rows = self.spots(fresh)
-            used = [r for r in rows if r.ran or r.menu]
-            st["spots"], st["launcher"] = [r.row() for r in used or ([] if system.WINDOWS else rows[:6])], self.place(rows)[2]
+            st["spots"], st["launcher"] = [{**r.row(), "used": bool(st["mods"]) and launchers.same(r.mods, st["mods"])} for r in rows[:9]], self.place(rows)[2]
             st["alert"] = self.tell()
             st["menu"] = alert.menu((self.project.installed or {}).get("mods") or st["mods"])
             x = self.sixng()
@@ -750,7 +760,7 @@ class App:
 
         g.install(out["folder"], said)
         was = (self.project.installed or {}).get("mods")
-        if was and os.path.normcase(was) != os.path.normcase(m):
+        if was and not launchers.same(was, m):
             alert.take(was)
             files.take(was)
         self.project.installed = {"when": int(time.time()), "signature": sig, "collection": self.project.collection["name"], "swaps": [s["label"] for s in out["swaps"]], "mods": m, "fitting": fitting.VERSION}
@@ -761,18 +771,22 @@ class App:
 
     def _tidy(self, keep: str, job: Job) -> list[str]:
         """Take our own mod out of the mods folders no game has ever run with: until 0.11.0 it went into VIctory's, whoever used what."""
-        same = lambda p: os.path.normcase(os.path.normpath(p))  # noqa: E731
+        same = launchers._key
         said, folders = [], {same(s.mods): s.mods for s in self.spots()}
+        # two copies in one launcher's folders: only the first is used, and old larps start both
+        near = {same(p) for p, _ in self.goes()}
+        near = near if same(keep) in near else set()
         for layer in ("victory", "larp", "darner"):
             p = game.Game("", "", "", None, layer).mods_folder()
             if p:
                 folders.setdefault(same(p), p)
         for k, p in folders.items():
-            if k == same(keep) or launchers.last_run(p) or not game.has_mod(p):
+            if k == same(keep) or launchers.last_run(p) and k not in near or not game.has_mod(p):
                 continue
             job.say(0.98, "Taking the old copy out of a folder your game doesn't use")
             try:
                 self._game(p, "").uninstall()
+                alert.take(p)
                 files.take(p)
                 said.append(f"An older copy was in {p}, which your game doesn't use. It was taken out.")
             except game.GameError as e:
@@ -834,7 +848,7 @@ class App:
         s = self.project.settings
         for k in ("game", "vicerpf", "mods", "six"):
             if k in d:
-                v = str(d[k] or "").strip().strip('"')
+                v = launchers.expand(str(d[k] or ""))
                 if v and k == "game":
                     got = game.find_game(v)
                     if not got:
@@ -851,7 +865,7 @@ class App:
                         raise ValueError(_not_there("sixng", v))
                     v = got
                 if v and k == "mods":
-                    if not os.path.exists(v):
+                    if not os.path.exists(v) and not (os.path.basename(v.rstrip("/\\")).lower() == "mods" and os.path.isdir(os.path.dirname(v.rstrip("/\\")))):
                         raise ValueError(f"There is no folder at {v}.")
                     v = launchers.mods_in(v)
                     os.makedirs(v, exist_ok=True)
@@ -860,7 +874,7 @@ class App:
             s["alert"] = d["alert"]
         if d.get("layer") in ("auto", *game.LAYERS):
             s["layer"], s["picked"] = d["layer"], "yes"
-            if d["layer"] == "auto":
+            if "mods" not in d:  # the folder goes with the launcher
                 s["mods"] = ""
         self.project.save_settings()
         return self.status(fresh=True)
@@ -878,6 +892,9 @@ class App:
         try:
             found = self.spots()
             rows += ["Launchers: " + ("; ".join(f"{x.name} {short(x.mods)} (last run {time.strftime('%d %b %H:%M', time.localtime(x.ran)) if x.ran else 'never'}{', menu' if x.menu else ''})" for x in found) or "none found")]
+            ran = p.settings["ran_with"].partition("|")
+            if ran[2]:
+                rows.append(f"Open with the game {time.strftime('%d %b %H:%M', time.localtime(float(ran[0] or 0)))}: {short(ran[2])}. It goes through: " + "; ".join(f"{short(m)}{'' if os.path.isdir(m) else ' (not there)'}" for m, _ in self.goes()))
             see = self.seen(found)
             if see:
                 rows.append(f"Installed {time.strftime('%d %b %H:%M', time.localtime(p.installed.get('when', 0)))} into {short(see['in'])}: {see['state']}" + (f" ({see.get('name')} {short(see['mods'])})" if see.get("mods") else ""))

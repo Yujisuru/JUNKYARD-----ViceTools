@@ -92,7 +92,7 @@ You can import, fit and make clothes without the game. You need it to install, a
 | **The names in your game** | Press "Read the game's names". Once, a few minutes. |
 | **The mod loader** | Press "Get the mod loader". vicerpf downloads it into your mods folder. |
 | **SixNG** (optional) | Choose `sixng.exe` (`sixng` on Linux, `SixNG.app` on a Mac), then "Read the game for SixNG". Once, several minutes, up to 3 GB. |
-| **What runs your game** | Leave it on "Find it for me". If nothing is found, choose your launcher's own folder. |
+| **What runs your game** | Leave it on "Find it for me". It lists every mods folder it found; press "Use this one" at yours if it took another. |
 | **JUNKYARD in the game** | Leave it on if you use Kerosene. |
 
 ViceTools uses the same settings, so there is nothing more to set up for it.
@@ -353,7 +353,8 @@ Look at the bar at the bottom of JUNKYARD first.
 
 | It says, or you see | Do this |
 |---|---|
-| "... ran without it" | Press **Fix it**. The swaps were in another launcher's mods folder. |
+| "... ran without it" | Press **Fix it**. The swaps were in a mods folder that your launcher doesn't use. |
+| The swaps go into the wrong mods folder (VODKA has two) | Setup, "What runs your game": press "Use this one" at the right folder, or paste it. [Every launcher's folder](docs/GUIDE.md#which-mods-folder). |
 | "Your game read it", but you see the old clothes | You wear another garment than the one you replaced. "Don't see it?" lists the right ones, with their codes. |
 | Nothing after you changed something | Install again, then restart the game. |
 | larp-more-better shows no mods | "Clean Session" must be off. |
