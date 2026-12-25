@@ -73,6 +73,8 @@ class App:
         self.asked = 0  # questions from the page so far: it is open while this grows
         self.bye: str | bool = False  # the page that said it is closing
         self.news = {"n": 0, "ids": [], "names": []}  # what ViceTools sent last
+        self.waiting: dict[str, dict] = {}  # packs that are open to choose from
+        self.made_pack: tuple | None = None  # (number, file, name) of the last pack that was written
         self.quit = threading.Event()
 
     # --- the game ----------------------------------------------------------------------------------------------------
@@ -464,7 +466,11 @@ class App:
         w.add_mesh("body", pos, b.faces[~off], normals=_normals(pos, b.faces), color=(0.62, 0.60, 0.64, 1), extras={"real": b.real})
         return w.bytes()
 
-    def do_import(self, d: dict) -> dict:
+    def new_folder(self) -> str:
+        return os.path.join(self.folder, "imports", secrets.token_hex(6))
+
+    def do_import(self, d: dict, straight: bool = False) -> dict:
+        """straight: a pack goes into the mods without asking first (it comes from the player's own ViceTools)."""
         paths: list[str] = []
         if d.get("batch"):
             root = self._batch(d["batch"])
@@ -475,12 +481,15 @@ class App:
                 raise outfits.OutfitError(f"There is nothing at {p}.")
             paths = [p] if os.path.isfile(p) else [os.path.join(r, f) for r, _, fs in os.walk(p) for f in fs][:20000]
         out, bad = [], []
-        for p in [p for p in paths if p.lower().endswith(".v2gmod")]:
-            got = packs.read(self.project, p, self.pictures, os.path.join(self.folder, "imports", secrets.token_hex(6)))
-            out.append(got["outfit"])
-            self._drop(got.get("was"))
-            if got["left_out"]:
-                bad.append(f"{got['left_out']} of its swaps couldn't be read and were left out")
+        theirs = [p for p in paths if p.lower().endswith(packs.ENDINGS)]
+        for p in [p for p in paths if p.lower().endswith(".zip") and not theirs]:  # some sites only take a .zip
+            theirs += packs.zipped(p, self.new_folder)
+        if theirs and not straight:
+            return {"packs": [self.look_at(p, d.get("batch") or "") for p in theirs[:12]], "outfits": [], "skipped": []}
+        for p in theirs:
+            got = self._added(packs.add(self.project, p, self.pictures, self.new_folder))
+            out += got["outfits"]
+            bad += got["skipped"]
         if out:
             return {"outfits": out, "skipped": bad, "pack": True}
         named: dict[str, str] = {}  # sets of Sims packages: a folder each -> what it is called
@@ -523,6 +532,92 @@ class App:
             raise outfits.OutfitError("; ".join(bad))
         return {"outfits": out, "skipped": bad}
 
+    # --- packs -------------------------------------------------------------------------------------------------------
+
+    def look_at(self, path: str, batch: str = "") -> dict:
+        """A pack that waits for the player to say what to add of it."""
+        got = packs.look(self.project, path)
+        t = secrets.token_hex(6)
+        with self.lock:
+            self.waiting[t] = {"path": path, "batch": batch, "paths": {}}
+        return {"t": t, **got}
+
+    def _waits(self, t) -> dict:
+        w = self.waiting.get(str(t))
+        if w is None or not os.path.isfile(w["path"]):
+            raise packs.PackError("That pack isn't open any more. Open its file again.")
+        return w
+
+    def pack_own(self, d: dict) -> dict:
+        """The player's own copy of an outfit that a pack is for. It counts when it is the same file, or has the same pieces."""
+        w, i = self._waits(d["t"]), int(d["i"])
+        need, src, also = packs.meshes(w["path"], i)
+        if d.get("batch"):
+            root = self._batch(d["batch"])
+            paths = [os.path.join(r, f) for r, _, fs in os.walk(root) for f in fs]
+        else:
+            root = str(d.get("path") or "").strip().strip('"')
+            paths = [root] if os.path.isfile(root) else [os.path.join(r, f) for r, _, fs in os.walk(root) for f in fs][:20000]
+        folders = [root] if os.path.isdir(root) else []
+        for p in [p for p in paths if p.lower().endswith(".zip")]:
+            to = self.new_folder()
+            paths += outfits.unpack(p, to)
+            folders.append(to)
+        have = outfits.main_files(paths)
+        sets = [f for f in folders if outfits.sims_files(f)]
+        same = next((p for p in sets + have if packs.same_file(self.project, {"path": p, "sha256": ""}, str(src.get("sha256", "")), src.get("size"))), None)
+        for p in [] if same else (sets + have)[:12]:
+            try:
+                o = outfits.OpenOutfit(p)
+                if need and any(need <= {x["mesh"] for x in o.pieces(m["id"])} for m in o.models()):
+                    same = p
+                    break
+            except PLAIN:
+                continue
+            except Exception:  # noqa: BLE001  (a damaged file can fail anywhere in the reader)
+                self.log(f"{p}\n{traceback.format_exc()}")
+        if same is None:
+            raise packs.PackError(f"That isn't the outfit this mod was made for. It needs \"{str(src.get('file', 'unknown'))[:120]}\"." if have or sets else "There is no outfit in that file.")
+        w["paths"].update({j: same for j in also})
+        return {"t": d["t"], **packs.look(self.project, w["path"], w["paths"])}
+
+    def pack_add(self, d: dict) -> dict:
+        w = self._waits(d["t"])
+        with self.lock:
+            got = self._added(packs.add(self.project, w["path"], self.pictures, self.new_folder, d.get("mods") if isinstance(d.get("mods"), list) else None, w["paths"], "new" if d.get("into") == "new" else ""))
+        self.pack_drop(d["t"])
+        return got
+
+    def _added(self, got: dict) -> dict:
+        for p in got.pop("was"):
+            self._drop(p)
+        if got["left_out"]:
+            got["skipped"].append(f"{got['left_out']} of its swaps couldn't be read and were left out")
+        return got
+
+    def pack_drop(self, t) -> None:
+        """Closed: a pack that was dropped on the window was copied for this, and isn't needed any more."""
+        w = self.waiting.pop(str(t), None)
+        if w and w["batch"] and not any(x["batch"] == w["batch"] for x in self.waiting.values()):
+            self._drop(w["path"])
+
+    def pack_make(self, d: dict) -> dict:
+        """Write a pack of mods of the collection in use; it is fetched under its number afterwards."""
+        folder = os.path.join(self.folder, "packs")
+        shutil.rmtree(folder, ignore_errors=True)  # the one before was saved long ago
+        os.makedirs(folder, exist_ok=True)
+        t = secrets.token_hex(6)
+        at = os.path.join(folder, t + packs.ENDING)
+        rows = [{"id": str(m["id"]), "files": m.get("files") is True} for m in d["mods"] if isinstance(m, dict)]
+        about = {k: d.get(k) for k in ("name", "author", "note", "version", "cover")}
+        with self.lock:
+            got = packs.write(self.project, rows, self.pictures, at, about, d["shots"] if isinstance(d.get("shots"), dict) else None)
+            home = self.project.collection if d.get("of") != "mod" else self.project.outfit(rows[0]["id"])
+            home["pack"] = {**{k: str(about[k] or "")[:2000] for k in about}, "mods": rows}  # filled in the next time
+            self.project.save()
+        self.made_pack = (t, at, got["name"])
+        return {"t": t, "size": os.path.getsize(at), **got}
+
     def _drop(self, path: str | None) -> None:
         """A copy that this app made and nothing uses any more."""
         if not path:
@@ -540,12 +635,12 @@ class App:
         """Take in the mods that ViceTools has sent."""
         folder, got = os.path.join(self.folder, "inbox"), []
         for n in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
-            if not n.endswith(".v2gmod"):
+            if not n.endswith(packs.ENDINGS):
                 continue
             at = os.path.join(folder, n)
             try:
                 with self.lock:
-                    got += self.do_import({"path": at})["outfits"]
+                    got += self.do_import({"path": at}, straight=True)["outfits"]
                 os.remove(at)
             except PLAIN as e:
                 self.log(f"{n} from ViceTools: {e}")
@@ -727,7 +822,7 @@ class App:
         inst = p.installed
         same = bool(inst) and inst.get("signature") == p.signature()
         return {"version": __version__, "settings": p.settings, "outfits": [{**o, "set": p.mod(o["id"]), "missing": not os.path.exists(o["path"])} for o in p.outfits], "swaps": p.swaps, "effective": p.effective(),
-                "collections": [{"id": c["id"], "name": c["name"], "swaps": len(c["swaps"])} for c in p.collections], "collection": p.current, "data": self.folder, "own": sorted(own := garments.own_pictures(self.own_pictures)), "own_files": len(set(own.values())), "updater": not system.MAC and os.path.isfile(os.path.join(ROOT, UPDATER)),
+                "collections": [{"id": c["id"], "name": c["name"], "swaps": len(c["swaps"])} for c in p.collections], "collection": p.current, "pack": p.collection.get("pack"), "data": self.folder, "own": sorted(own := garments.own_pictures(self.own_pictures)), "own_files": len(set(own.values())), "updater": not system.MAC and os.path.isfile(os.path.join(ROOT, UPDATER)),
                 "job": self.job.row() if self.job else None, "system": system.NAME, "menu": system.NAME == "linux" and os.path.isfile(os.path.join(ROOT, "JUNKYARD")),
                 "installed": {**{k: inst[k] for k in ("when", "swaps", "collection") if k in inst}, "current": same and inst.get("fitting") == fitting.VERSION, "refit": same and inst.get("fitting") != fitting.VERSION, "seen": self.seen()} if inst else None}
 
@@ -901,6 +996,17 @@ class Handler(BaseHTTPRequestHandler):
             head["Content-Disposition"] = f"attachment; filename=\"{name.encode('ascii', 'replace').decode().replace('?', '_')}\"; filename*=UTF-8''{quote(name)}"
         self._send(200, data, kind, head)
 
+    def _from_disk(self, at: str, name: str) -> None:
+        """A file to save, which can be bigger than the memory."""
+        name, size = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", name).strip(), os.path.getsize(at)
+        self.send_response(200)
+        for k, v in (("Content-Type", "application/zip"), ("Content-Length", str(size)), ("Cache-Control", "no-store"),
+                     ("Content-Disposition", f"attachment; filename=\"{name.encode('ascii', 'replace').decode().replace('?', '_')}\"; filename*=UTF-8''{quote(name)}")):
+            self.send_header(k, v)
+        self.end_headers()
+        with open(at, "rb") as f:
+            shutil.copyfileobj(f, self.wfile, 1 << 20)
+
     def _json(self, data, code: int = 200) -> None:
         self._send(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
 
@@ -978,9 +1084,18 @@ class Handler(BaseHTTPRequestHandler):
             o = a.open(q["outfit"])
             meshes = [q["mesh"]] if "mesh" in q else [p["mesh"] for p in o.pieces(m["model"], m["variant"] or None) if not p["body"]]
             return self._file(o.model_glb(meshes, m["model"], lambda mesh: a.colour_of(o, m, mesh)), "model/gltf-binary", f"{a.project.outfit(q['outfit'])['name']} {outfits.tidy(q.get('mesh', ''))}.glb")
-        if path == "/api/pack":
-            name, data = packs.write(a.project, q["id"], a.pictures, with_files=q.get("files") == "1")
-            return self._file(data, "application/zip", name)
+        if path == "/api/pack/file":
+            t, at, name = a.made_pack or ("", "", "")
+            if not t or q["t"] != t or not os.path.isfile(at):
+                raise ValueError("that pack isn't here any more: save it again")
+            return self._from_disk(at, name)
+        if path == "/api/pack/picture":
+            return self._send(200, packs.picture(a._waits(q["t"])["path"], q["n"]), "image/webp", {"Cache-Control": "max-age=3600"})
+        if path == "/api/shot":  # an option's picture, or a cover, among the player's own
+            at = os.path.join(a.pictures, project.clean_shot(q["n"]) or "-")
+            if not os.path.isfile(at):
+                return self._send(404, b"Not here", "text/plain")
+            return self._send(200, packs.shot(at, 640), "image/webp", {"Cache-Control": "max-age=3600"})
         if path == "/api/report":
             return self._json({"text": a.report()})
         if path in ("/api/fit.glb", "/api/fit", "/api/weights.glb"):
@@ -1110,6 +1225,18 @@ class Handler(BaseHTTPRequestHandler):
             if not files:
                 raise ValueError("no picture came with that")
             return self._json({"picture": outfits.keep_picture(files[0], a.pictures)})
+        if path == "/api/options":
+            p.edit_options(d["id"], d)
+            return self._json(a.state())
+        if path == "/api/pack/own":
+            return self._json(a.pack_own(d))
+        if path == "/api/pack/add":
+            return self._json({**a.pack_add(d), "state": a.state()})
+        if path == "/api/pack/close":
+            a.pack_drop(d.get("t"))
+            return self._json({"ok": True})
+        if path == "/api/pack/make":
+            return self._json(a.pack_make(d))
         if path == "/api/inbox":  # ViceTools put something there
             return self._json({"outfits": a.inbox()})
         if path == "/api/vicetools":

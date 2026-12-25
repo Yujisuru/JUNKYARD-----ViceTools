@@ -209,8 +209,15 @@ With SixNG they have their real face, skin and hair. Without it: the right cloth
 - **Priority:** when two mods want the same garment, the higher number wins. **Conflicts** lists them.
 - **Collections:** whole looks you can switch between at the top of the window. Install puts the current one into the game.
 - **Effective changes:** everything the game will get, in one list.
-- **Packs** (`.v2gmod`): one file with a mod's garments, fit, dyes and options. Whoever has JUNKYARD drops it into the window. The outfit's own files
-  are left out unless you tick the box, and then the other person needs the same outfit.
+- **Options:** give any mod choices of your own, such as "Colour: choose one" or "Extras: any number". Make it look right, then press "Add how it looks
+  now" under Mods, Options.
+- **Packs** (`.junkpack`): one mod or a whole look of many in one file, with a cover and a description. "Save a pack" makes one.
+
+![A pack of four mods, opened: the cover, the pieces and the options to choose from](docs/images/junkyard-pack.png)
+
+Drop a pack on the window to see what is in it. **Nothing is added until you say so**: untick what you don't want, choose the options, and put it into
+your look or into a new collection. Outfits from VRChat and The Sims are left out of a pack unless you tick "With its files", because most creators
+don't allow passing them on. Whoever opens it then needs their own copy. [More about packs and options](docs/GUIDE.md#options-for-a-mod)
 
 ## Guide: wearing them in the game
 

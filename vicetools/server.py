@@ -19,7 +19,7 @@ from urllib.parse import unquote
 
 import numpy as np
 
-from junkyard import __version__, body as bodies, cover, fitting, game, gltf, outfits, poses, project, server as shared, six, slots, system
+from junkyard import __version__, body as bodies, cover, fitting, game, gltf, outfits, packs, poses, project, server as shared, six, slots, system
 
 from . import cloth, exchange, items, link, mesh as M, pack, patterns, store
 
@@ -453,6 +453,18 @@ class App(shared.App):
             self.keep(author=n["author"])
         w.save()
 
+    def shot(self, w: store.Work, q: dict, data: bytes) -> None:
+        """A picture to look at: the pack's cover, or what an option looks like. No bytes: none."""
+        name = w.put_picture(data, 1280) if data else ""
+        if q.get("what") == "cover":
+            w.now["cover"] = name
+        else:
+            x = next((x for g in w.now["groups"] if g["name"] == q.get("group") for x in g["options"] if x["name"] == q.get("option")), None)
+            if x is None:
+                raise store.StoreError("That option isn't there any more.")
+            x["shot"] = name
+        w.save()
+
     def options(self, w: store.Work, d: dict) -> None:
         """Option groups: each option is how the project looked when it was made."""
         do = d["do"]
@@ -483,7 +495,10 @@ class App(shared.App):
         elif do == "rename":
             x = next(x for x in g["options"] if x["name"] == d["option"])
             if name and not any(y["name"] == name for y in g["options"]):
+                g["start"] = [name if n == x["name"] else n for n in g["start"]]
                 x["name"] = name
+        elif do == "note":
+            next(x for x in g["options"] if x["name"] == d["option"])["note"] = store.clean(d.get("note"), 300)
         elif do == "start":
             g["start"] = [d["option"]] if g["type"] == "one" else [n for n in g["start"] if n != d["option"]] + ([d["option"]] if d.get("on") else [])
         elif do == "show":  # put it on the piece, to look at it or go on from it
@@ -600,7 +615,7 @@ class App(shared.App):
     def send(self, w: store.Work) -> dict:
         """The project into JUNKYARD's list of mods."""
         name, data = pack.write(w, self.body(w.now["who"]))
-        got = link.send(self.data, f"{w.id}.v2gmod", data)
+        got = link.send(self.data, f"{w.id}{packs.ENDING}", data)
         return {**got, "size": len(data), "unseen": pack.unseen(w)}
 
     def blender(self, w: store.Work) -> dict:
@@ -743,7 +758,7 @@ class Handler(shared.Handler):
 
     def do_POST(self):
         u, q = self.path.split("?", 1)[0], {}
-        if u not in ("/api/shape", "/api/texture", "/api/thumb"):
+        if u not in ("/api/shape", "/api/texture", "/api/thumb", "/api/shot"):
             return super().do_POST()
         from urllib.parse import parse_qs, urlsplit
         self.app.asked += 1
@@ -765,6 +780,8 @@ class Handler(shared.Handler):
                     a.shape(w, q["part"], data)
                 elif u == "/api/texture":
                     a.picture(w, q, data)
+                elif u == "/api/shot":
+                    a.shot(w, q, data)
                 else:
                     import io
 

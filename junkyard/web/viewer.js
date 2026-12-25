@@ -236,6 +236,23 @@ export function createViewer(canvas) {
       });
     },
     has: key => on.has(key),
+    snap(wanted, side = 512) {                                                // the chosen clothes by themselves, as a picture
+      const g = new THREE.Group();
+      for (const [k, x] of on) if (x.visible && k[0] === '[' && wanted(k)) g.add(x.clone());
+      return g.children.length ? picture(g, side, true) : '';
+    },
+    stage(w = 900, h = 1200) {                                                // what the stage shows now, as a poster: the middle of its free part
+      renderer.render(scene, cam);
+      const c = renderer.domElement, r = c.parentElement.getBoundingClientRect(), k = c.width / r.width;
+      const fw = Math.max(r.width - padX, r.width * 0.4) * k, fh = Math.max(r.height - padY, r.height * 0.4) * k, sh = Math.min(fh, fw * h / w), sw = sh * w / h;
+      const out = Object.assign(document.createElement('canvas'), {width: w, height: h}), x = out.getContext('2d'), sky = x.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#1b1230'); sky.addColorStop(0.62, '#4a1d4f'); sky.addColorStop(1, '#8a2f56');
+      x.fillStyle = sky;
+      x.fillRect(0, 0, w, h);
+      x.drawImage(c, (fw - sw) / 2, (fh - sh) / 2, sw, sh, 0, 0, w, h);
+      dirty = true;
+      return out.toDataURL('image/webp', 0.9);
+    },
     pad(x, y) { if (x !== padX || y !== padY) { padX = x; padY = y; resize(); } },
     keep(keys) { for (const [k, g] of on) if (!keys.has(k)) { free(g); on.delete(k); } dirty = true; },
     show(visible) { for (const [k, g] of on) g.visible = visible(k); dirty = true; },

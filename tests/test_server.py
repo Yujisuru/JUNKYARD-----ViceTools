@@ -275,41 +275,6 @@ def test_editing_a_material(page, tmp_path):
     assert code == 400 and "hidden" in d["error"]
 
 
-def test_a_mod_pack_and_back(page, tmp_path):
-    oid, piece, put = ready_page(page)
-    Image.new("RGB", (32, 32), (1, 2, 3)).save(tmp_path / "p.png")
-    pic = page.ok("/api/picture", {"path": str(tmp_path / "p.png")})["picture"]
-    mat = piece["materials"][0]["name"]
-    page.ok("/api/mod", {"id": oid, "name": "My / Top?", "note": "hello", "author": "me", "settings": {"priority": 4, "materials": {mat: {"picture": pic, "light": 0.5}}}})
-    put(adjust={"up": 0.05})
-    small, full = page.ok(f"/api/pack?id={oid}"), page.ok(f"/api/pack?id={oid}&files=1")
-    names = lambda d: zipfile.ZipFile(io.BytesIO(d)).namelist()  # noqa: E731
-    assert names(small) == ["mod.json", "pictures/" + pic] and any(n.endswith("Outfit.fbx") for n in names(full))
-    assert str(page.app.folder) not in zipfile.ZipFile(io.BytesIO(small)).read("mod.json").decode()  # no folder of the player's
-    st = drop(page, {"a.v2gmod": small}, "cccccccccccc")  # the same outfit is here: found by its fingerprint
-    new = st["outfits"][0]
-    assert new["id"] != oid and new["name"] == "My / Top? (2)" and new["author"] == "me" and st["pack"]
-    mine = [s for s in page.app.project.swaps if s["outfit"] == new["id"]]
-    assert mine[0]["adjust"] == {"up": 0.05} and page.app.project.mod(new["id"])["priority"] == 0 and page.app.project.mod(new["id"])["materials"] == {mat: {"picture": pic, "light": 0.5}}
-    other = Page(tmp_path / "other")
-    try:
-        code, d = other.ask("/api/upload?" + urlencode({"batch": "dddddddddddd", "name": "a.v2gmod"}), small, raw=True)
-        code, d = other.ask("/api/import", {"batch": "dddddddddddd"})
-        assert code == 400 and "Outfit.fbx" in d["error"] and other.app.project.outfits == []
-        got = drop(other, {"b.v2gmod": full}, "eeeeeeeeeeee")["outfits"][0]
-        assert any(p["mesh"] == piece["mesh"] for p in other.ok(f"/api/outfit?id={got['id']}")["pieces"]) and os.path.exists(os.path.join(other.app.pictures, pic))
-        for bad in (b"no zip", _zip({"mod.json": "[]"}), _zip({"mod.json": json.dumps({"format": "v2gmod", "version": 9, "outfit": {}})})):
-            code, d = other.ask("/api/upload?" + urlencode({"batch": "ffffffffffff", "name": "c.v2gmod"}), bad, raw=True)
-            assert other.ask("/api/import", {"batch": "ffffffffffff"})[0] == 400
-        with zipfile.ZipFile(io.BytesIO(full)) as z:  # names that would leave the folder
-            evil = _zip({"mod.json": z.read("mod.json").decode().replace(json.loads(z.read("mod.json"))["outfit"]["sha256"], "0" * 64).replace('"outfit/Outfit.fbx"', '"outfit/../../../../evil.fbx"'), "outfit/../../../../evil.fbx": b"x"})
-        other.ask("/api/upload?" + urlencode({"batch": "abababababab", "name": "e.v2gmod"}), evil, raw=True)
-        other.ask("/api/import", {"batch": "abababababab"})
-        assert not [f for r, _, fs in os.walk(tmp_path) for f in fs if f == "evil.fbx" and "imports" not in r]
-    finally:
-        other.srv.shutdown()
-
-
 def _zip(files):
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:

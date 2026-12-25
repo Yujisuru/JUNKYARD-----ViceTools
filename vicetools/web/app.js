@@ -63,6 +63,10 @@ function act(path, body, {say = 'Working', quiet = false, raw = false} = {}) {
   return p;
 }
 const doing = guard(act);
+async function shot(q, pic) {                                                   // a picture to look at: a data address, a file, or '' for none
+  const blob = !pic ? new Blob([]) : typeof pic === 'string' ? await (await fetch(pic)).blob() : pic;
+  await act('/api/shot?' + new URLSearchParams({id: S.p.id, ...q}), blob, {quiet: true, raw: true});
+}
 
 // ---- the project
 const partOf = id => S.p?.parts.find(x => x.id === id);
@@ -344,16 +348,17 @@ function targetRows(p) {
 function paneOptions(p) {
   return `<h3>Options</h3><p class="hint">Let whoever uses the mod choose: colours, prints, or parts to leave out. Make the piece look as the option should, then press "Add how it looks now".</p>
     ${p.groups.map(g => `<div class="group"><header><b>${esc(g.name)}</b><select data-group-type="${esc(g.name)}" aria-label="How many can be chosen"><option value="one" ${g.type === 'one' ? 'selected' : ''}>Choose one</option><option value="many" ${g.type === 'many' ? 'selected' : ''}>Any number</option></select><button type="button" class="round small" data-gdel="${esc(g.name)}" aria-label="Delete the group">${icon('trash-2')}</button></header>
-      ${g.options.map(o => `<div class="optrow"><label class="check"><input type="checkbox" data-start="${esc(o.name)}" data-group="${esc(g.name)}" ${(g.start.length ? g.start.includes(o.name) : g.type === 'one' && o === g.options[0]) ? 'checked' : ''} title="Chosen at first"><span>${esc(o.name)}</span></label>${[['show', 'eye', 'Show it on the piece'], ['again', 'camera', 'Make it how the piece looks now'], ['rename', 'pencil', 'Rename'], ['remove', 'x', 'Delete']].map(([d, i, t]) => `<button type="button" class="round small" data-odo="${d}" data-group="${esc(g.name)}" data-option="${esc(o.name)}" title="${t}" aria-label="${t}: ${esc(o.name)}">${icon(i, 's')}</button>`).join('')}</div>`).join('') || '<p class="hint">No options in it yet.</p>'}
+      ${g.options.map(o => `<div class="optrow">${o.shot ? `<img class="shot" alt="" src="/api/picture.png?${new URLSearchParams({id: p.id, name: o.shot})}">` : ''}<label class="check"><input type="checkbox" data-start="${esc(o.name)}" data-group="${esc(g.name)}" ${(g.start.length ? g.start.includes(o.name) : g.type === 'one' && o === g.options[0]) ? 'checked' : ''} title="Chosen at first"><span>${esc(o.name)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span></label>${[['show', 'eye', 'Show it on the piece'], ['again', 'camera', 'Make it how the piece looks now'], ['rename', 'pencil', 'Name and note'], ['remove', 'x', 'Delete']].map(([d, i, t]) => `<button type="button" class="round small" data-odo="${d}" data-group="${esc(g.name)}" data-option="${esc(o.name)}" title="${t}" aria-label="${t}: ${esc(o.name)}">${icon(i, 's')}</button>`).join('')}</div>`).join('') || '<p class="hint">No options in it yet.</p>'}
       <div class="btns"><button type="button" class="soft" data-odo="add" data-group="${esc(g.name)}">${icon('plus')}Add how it looks now</button></div></div>`).join('')}
     <button type="button" class="soft" data-do="group">${icon('plus')}New group</button>`;
 }
 function panePack(p) {
   const f = (k, n, more = '', wide = '') => `<label class="field ${wide}">${n}<input type="text" data-about="${k}" value="${esc(p[k])}" ${more}></label>`;
-  return `<h3>About the mod</h3><div class="form">${f('name', 'Name', 'maxlength="120"', 'wide')}${f('author', 'Made by', 'maxlength="80"')}${f('version', 'Version', 'maxlength="20"')}${f('link', 'Link', 'maxlength="200" placeholder="https://"', 'wide')}<label class="field wide">Description<textarea data-about="note" rows="4" maxlength="1800">${esc(p.note)}</textarea></label></div>
+  return `<h3>Cover</h3><div class="cover">${p.cover ? `<img alt="" src="/api/picture.png?${new URLSearchParams({id: p.id, name: p.cover})}">` : `<span>${icon('image')}</span>`}<div><p class="hint">Whoever opens the pack sees this first, with what you write below.</p><div class="btns"><button type="button" class="soft" data-do="cover">${icon('camera')}The stage now</button><button type="button" class="soft" data-do="cover-file">${icon('image')}A picture</button>${p.cover ? `<button type="button" class="soft" data-do="cover-none">None</button>` : ''}</div></div></div>
+    <h3>About the mod</h3><div class="form">${f('name', 'Name', 'maxlength="120"', 'wide')}${f('author', 'Made by', 'maxlength="80"')}${f('version', 'Version', 'maxlength="20"')}${f('link', 'Link', 'maxlength="200" placeholder="https://"', 'wide')}<label class="field wide">Description<textarea data-about="note" rows="4" maxlength="1800">${esc(p.note)}</textarea></label></div>
     ${p.from_game ? `<div class="note">${icon('triangle-alert')}<p>This began as a garment of the game, so the files below hold Rockstar's model. It's meant for your own game. Think twice before you share it.</p></div>` : ''}
-    <h3>Save</h3><div class="toolgrid"><a class="soft" download href="/api/export?id=${p.id}&kind=pack">${icon('package')}Mod pack (.v2gmod)</a><a class="soft" download href="/api/export?id=${p.id}&kind=glb">${icon('box')}Model (.glb)</a><a class="soft" download href="/api/export?id=${p.id}&kind=glb&body=1">${icon('person-standing')}Model with the body (.glb)</a><a class="soft" download href="/api/export?id=${p.id}&kind=obj">${icon('shapes')}Plain shape (.obj)</a></div>
-    <p class="hint" style="margin-block-start:.625rem">The pack holds the piece, its options and where it goes. Anyone with JUNKYARD can drop it into their window.</p>
+    <h3>Save</h3><div class="toolgrid"><a class="soft" download href="/api/export?id=${p.id}&kind=pack">${icon('package')}Mod pack (.junkpack)</a><a class="soft" download href="/api/export?id=${p.id}&kind=glb">${icon('box')}Model (.glb)</a><a class="soft" download href="/api/export?id=${p.id}&kind=glb&body=1">${icon('person-standing')}Model with the body (.glb)</a><a class="soft" download href="/api/export?id=${p.id}&kind=obj">${icon('shapes')}Plain shape (.obj)</a></div>
+    <p class="hint" style="margin-block-start:.625rem">The pack holds the piece, its options and where it goes. Anyone with JUNKYARD can drop it into their window. To put several mods into one pack, send them to JUNKYARD and press "Save a pack" there.</p>
     <h3>Blender</h3><p class="hint">Opens the piece on ${Who(p.who)}'s body. In Blender, press N, then "Send to ViceTools" in the ViceTools tab, and it comes back here.</p><div class="btns"><button type="button" class="soft" data-do="blender">${icon('box')}Open in Blender</button><button type="button" class="soft" data-do="bring">${icon('file-up')}Bring in a model</button></div>
     <h3>The project</h3><div class="btns"><button type="button" class="soft" data-do="copy">${icon('copy')}Copy it</button><button type="button" class="soft danger" data-do="delete">${icon('trash-2')}Delete it</button></div>`;
 }
@@ -510,7 +515,7 @@ function ask({title, text = '', label = '', value = '', buttons = [['ok', 'OK', 
   d.returnValue = '';
   d.showModal();
   $('#ask-v')?.select();
-  return new Promise(ok => { d.addEventListener('close', () => ok(d.returnValue ? (label && d.returnValue === 'ok' ? $('#ask-v').value.trim() : d.returnValue) : ''), {once: true}); });
+  return new Promise(ok => { d.addEventListener('close', () => ok(d.returnValue ? (label && d.returnValue === 'ok' ? $('#ask-v').value.trim() : d.returnValue) : null), {once: true}); });      // null: closed
 }
 const CREDITS = `<ul class="plain"><li><a href="https://github.com/NotHGM/save-garage">Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)</a>: the wardrobe's garments, names, colours and codes, and the look of the window. A modified version, not the official Save Garage.</li>
   <li>The idea of a workshop beside a mod manager is that of <a href="https://github.com/TexTools/FFXIV_TexTools_UI">TexTools</a> and <a href="https://github.com/xivdev/Penumbra">Penumbra</a> for Final Fantasy XIV. None of their code is used, and they have no part in this.</li>
@@ -559,6 +564,9 @@ const OPS = {deflate: ['inflate', {by: -0.003}], inflate: ['inflate', {by: 0.003
 const DO = {
   bring: () => $('#model-file').click(),
   pic: () => { S.picFor = null; $('#pic-file').click(); },
+  cover: guard(async () => { await shot({what: 'cover'}, stage?.poster()); }),
+  'cover-file': () => { S.picFor = 'cover'; $('#pic-file').click(); },
+  'cover-none': guard(async () => { await shot({what: 'cover'}, ''); }),
   'relief-file': () => { S.picFor = 'bump'; $('#pic-file').click(); },
   relief: () => doing('/api/material', {part: now().id, relief: true}, {say: 'Making the relief'}),
   stamp: () => { S.picFor = 'stamp'; $('#pic-file').click(); },
@@ -642,7 +650,15 @@ document.addEventListener('click', e => {
   else if (d.odo) guard(async () => {
     let name = '';
     if (d.odo === 'add' || d.odo === 'rename') { name = await ask({title: d.odo === 'add' ? `New option in ${d.group}` : 'Rename the option', label: 'Name', value: d.option || ''}); if (!name) return; }
+    const names = () => S.p.groups.find(g => g.name === d.group)?.options.map(x => x.name) || [], had = names();
+    if (d.odo === 'rename') {
+      const was = S.p.groups.find(g => g.name === d.group)?.options.find(x => x.name === d.option)?.note || '', note = await ask({title: name, text: 'A short note about it, if you like.', label: 'Note', value: was});
+      if (note !== null && note !== was) await act('/api/options', {do: 'note', group: d.group, option: d.option, note}, {quiet: true});
+      if (name === d.option) return;
+    }
     await act('/api/options', {do: d.odo, group: d.group, option: d.option, name}, {quiet: true});
+    const mine = d.odo === 'again' ? d.option : d.odo === 'add' && names().find(n => !had.includes(n));
+    if (mine) await shot({what: 'option', group: d.group, option: mine}, stage?.still(512));   // its picture, for whoever chooses
     if (d.odo === 'again') toast(`"${d.option}" is how the piece looks now.`, 'good');
   })();
   else switch (b.id) {
@@ -678,7 +694,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'v-pose') guard(async () => { if (t.value && S.tool !== 'look') { const v = t.value; setTool('look'); t.value = v; } S.pose = t.value; t.classList.toggle('on', !!t.value); busy('Moving'); try { await sync(); } finally { busy(''); } })();
   else if (t.id === 'sheet-uv') { S.noLines = !t.checked; drawSheet(); }
   else if (t.id === 'model-file') { const f = [...t.files]; t.value = ''; bring(f); }
-  else if (t.id === 'pic-file') { const f = t.files[0]; t.value = ''; if (!f) return; if (S.picFor === 'stamp') guard(async () => { const b = await createImageBitmap(f); S.brush.stamp = b; if (S.brush.stampUrl) URL.revokeObjectURL(S.brush.stampUrl); S.brush.stampUrl = URL.createObjectURL(f); stage.set(S.brush); drawOpts(); })(); else replace(f); }
+  else if (t.id === 'pic-file') { const f = t.files[0]; t.value = ''; if (!f) return; if (S.picFor === 'cover') guard(shot)({what: 'cover'}, f); else if (S.picFor === 'stamp') guard(async () => { const b = await createImageBitmap(f); S.brush.stamp = b; if (S.brush.stampUrl) URL.revokeObjectURL(S.brush.stampUrl); S.brush.stampUrl = URL.createObjectURL(f); stage.set(S.brush); drawOpts(); })(); else replace(f); }
   else if (d.about) { const v = t.type === 'checkbox' ? t.checked : t.value; t.dataset.done = 1; doing('/api/about', {[d.about]: v}, {quiet: true}); }
   else if ('name' in d) { t.dataset.done = 1; doing('/api/material', {part: now().id, name: t.value}, {quiet: true}); }
   else if (d.fab && (t.type === 'checkbox' || t.tagName === 'SELECT')) doing('/api/fabric', {part: now().id, fabric: {[d.fab]: t.type === 'checkbox' ? t.checked : +t.value}}, {say: 'Weaving'});

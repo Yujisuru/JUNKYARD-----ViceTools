@@ -12,6 +12,8 @@ JUNKYARD-files.dll
 # never: outfits and files of the game
 *.unitypackage
 *.v2gmod
+*.junkpack
+!tests/data/packs/*.v2gmod
 *.zdd
 *.rpf
 *.zft

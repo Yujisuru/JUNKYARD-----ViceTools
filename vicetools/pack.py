@@ -1,12 +1,11 @@
 """A project as a mod: one .glb with its parts, lying on the lead's body with their weights, and a page that says which garment they take the
-place of, what skin they hide, and which options the player can choose from. The file is JUNKYARD's own kind (.v2gmod)."""
+place of, what skin they hide, and which options the player can choose from. The file is JUNKYARD's own kind (.junkpack)."""
 from __future__ import annotations
 
 import hashlib
 import io
-import json
+import os
 import re
-import zipfile
 
 import numpy as np
 
@@ -66,6 +65,10 @@ def write(w: store.Work, body) -> tuple[str, bytes]:
         swaps.append({"mesh": mesh, "model": "", "who": now["who"], "garment": g["garment"], "gta": g["gta"], "gta_model": g["gta_model"], "items": g["items"], "slot": g["slot"] or now["slot"], "piece": now["name"],
                       "fit": now["slot"] or None, "adjust": adjust, "on": True})
     pictures: dict[str, bytes] = {}
+    shots: dict[str, bytes] = {}
+    still = _still(w, shots)
+    for s in swaps:
+        s["shot"] = still
     groups = []
     here = {p["id"]: p for p in now["parts"] if any(r["id"] == p["id"] for r in rows)}
     for g in now["groups"]:
@@ -91,20 +94,36 @@ def write(w: store.Work, body) -> tuple[str, bytes]:
                 name = hashlib.sha256(data).hexdigest()[:16] + ".png"
                 pictures[name] = data
                 mats[here[pid]["name"]] = {**mats.get(here[pid]["name"], {}), "picture": name}
-            options.append({"name": x["name"], "note": x.get("note", ""), "materials": mats, "shapes": {}, "off": []})
+            options.append({"name": x["name"], "note": x.get("note", ""), "shot": _shot(w, x.get("shot"), shots, 512), "materials": mats, "shapes": {}, "off": []})
         if options:
             groups.append({"name": g["name"], "type": g["type"], "options": options, "start": g.get("start") or ([] if g["type"] == "many" else [options[0]["name"]])})
     note = "\n".join(x for x in (now["note"], now["link"]) if x)
-    info = {"format": packs.FORMAT, "version": 1, "made_with": f"ViceTools {__version__}", "name": now["name"], "author": now["author"], "note": note, "modversion": now["version"], "settings": {},
+    about = {"made_with": f"ViceTools {__version__}", "name": now["name"], "author": now["author"], "note": note, "version": now["version"], "cover": _shot(w, now.get("cover"), shots, 1280) or ("" if swaps else still)}
+    info = {"name": now["name"], "author": now["author"], "note": note, "modversion": now["version"], "settings": {}, **({"from_game": True} if now["from_game"] else {}),
             "swaps": swaps, "pieces": [mesh], "groups": project.clean_groups(groups), "hidden": [p["name"] for p in here.values() if not p["on"]], "vicetools": w.id, "adjust": adjust, "fit": now["slot"], "who": now["who"],
-            "outfit": {"file": "piece.glb", "size": len(glb), "sha256": hashlib.sha256(glb).hexdigest(), "included": "outfit/piece.glb"}}
+            "outfit": {"file": "piece.glb", "size": len(glb), "sha256": hashlib.sha256(glb).hexdigest(), "included": "outfit/0/piece.glb"}}
     b = io.BytesIO()
-    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("mod.json", json.dumps(info, ensure_ascii=False, indent=1))
-        for name, data in sorted(pictures.items()):
-            z.writestr("pictures/" + name, data, zipfile.ZIP_STORED)
-        z.writestr("outfit/piece.glb", glb)
-    return file_name(now["name"], ".v2gmod"), b.getvalue()
+    packs.bundle(b, about, [info], pictures, shots, [(glb, "outfit/0/piece.glb")])
+    return file_name(now["name"], packs.ENDING), b.getvalue()
+
+
+def _shot(w: store.Work, name, shots: dict, side: int) -> str:
+    """A picture of the project among the pack's pictures to look at; its name there."""
+    if not name or not os.path.isfile(w.picture_path(name)):
+        return ""
+    shots[name[:16] + ".webp"] = packs.shot(w.picture_path(name), side)
+    return name[:16] + ".webp"
+
+
+def _still(w: store.Work, shots: dict) -> str:
+    """The piece by itself, as the list of projects shows it."""
+    at = os.path.join(w.folder, "picture.webp")
+    if not os.path.isfile(at):
+        return ""
+    data = packs.shot(at, 384)
+    name = hashlib.sha256(data).hexdigest()[:16] + ".webp"
+    shots[name] = data
+    return name
 
 
 def unseen(w: store.Work) -> bool:

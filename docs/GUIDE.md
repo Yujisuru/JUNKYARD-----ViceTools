@@ -96,7 +96,7 @@ outfits for Lucia and Jason (the story's, modded looks, costumes).
 - **Find** one by name, by the game's name (`cs_vicki`), or by the number of a look (1 to 2379, as XENO Custom Build counts them).
 - **Pick** one and they stand on the stage in what they wear, taken from your own game, with each of their outfits.
 - **Swap piece by piece:** click something they wear and put your piece on it, or "Put (your outfit) on (them)" for all of it. The
-  swaps are ordinary ones: they are in your collection, in Changed items, and Install puts them in the game.
+  swaps are ordinary ones: they are in your collection, under Changes, and Install puts them in the game.
 - **Colours on them:** each character has a file of their own in the game with the colours of what they wear. Install changes that
   file for the characters you chose. Anyone else who wears the garment gets the new shape with the old colours.
 - A piece can take the place of one garment on each lead's body. To use it on a second one, copy the mod.
@@ -116,12 +116,47 @@ outfits for Lucia and Jason (the story's, modded looks, costumes).
   (chest size, length).
 - **Edit:** dye a material, make it lighter or darker, hide it, replace or save its picture, or save the model for Blender
   (.glb, with bones and sliders) and import it again. "Save ... on Lucia's bones" is the one for weights made by hand.
-- **Changed items, Conflicts, Effective changes:** what a mod changes, which mods want the same garment and which one
+- **Options:** let whoever uses a mod choose, see below.
+- **Changes, Conflicts, Effective changes:** what a mod changes, which mods want the same garment and which one
   wins, and everything the game will get.
-- **Mod packs** (.v2gmod, so packs from VRC2GTAVI open too): a mod's swaps, fit and edits in one file. The outfit's own files are left out unless you tick
-  the box; someone with the same outfit file can open it.
+- **Mod packs:** one mod, or a whole look of many, in one file, see below.
 
 Unlike Penumbra, nothing changes while the game runs: install, then start the game.
+
+### Options for a mod
+
+Any mod can have groups of options, an imported VRChat or Sims outfit too: "Colour: choose one", "Extras: any number".
+
+1. Mods, your mod, **Options**, "New group".
+2. Make the mod look as the option should: dyes, pictures and hidden parts under Edit; sliders, the outfit's own colours and which pieces are on under
+   Settings.
+3. Back under Options, press **"Add how it looks now"** and name it. It gets its picture from the stage by itself.
+4. Change something and add the next one. "Add the original" makes an option that changes nothing.
+
+Press an option's picture to show it. The buttons under it: make it how the mod looks now, take or choose its picture, its name and note, delete.
+"Chosen at first" is what others start with. Whoever uses the mod chooses under Settings.
+
+### Saving a pack
+
+"Save a pack" (under the list of mods, or in the menu beside the collection's name) puts mods of the collection in use into one `.junkpack` file.
+Give it a name, a description and a cover, and tick the mods that go in. Where each piece goes, the fit, colours, sliders, dyes, options and priorities
+go along, with a small picture of every piece.
+
+**"With its files"** puts the outfit itself in. It is off for everything you imported, because most Booth terms and many Sims creators don't allow
+passing an outfit on, changed or not. Without the files the pack still works for everyone who has the same outfit. What you made yourself in ViceTools
+goes along whole.
+
+### Opening a pack
+
+Drop the `.junkpack` on the window (a `.zip` with one in it works too). You see the cover, who made it, what it says, and every mod with its pieces and
+options. **Nothing is added until you press Add.**
+
+- Take the tick away from mods or pieces that you don't want, and choose the options.
+- "This one is for the outfit ..." means that its files aren't in the pack. Get the outfit from its creator, then press "Choose my copy". Another
+  version of it works too, as long as it has the same pieces.
+- "Add to": the collection in use, or a new one of the pack's name.
+
+Packs from 0.22 and older (`.v2gmod`) still open.
 
 ## Sims 4 clothes
 

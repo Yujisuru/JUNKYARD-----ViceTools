@@ -156,6 +156,12 @@ def options(t, pid, part):
     return P("/api/options", do="show", group="Colour", option="Red")["project"]
 
 
+def folders(top):
+    """New empty folders, one for each thing that a pack brings."""
+    n = iter(range(99))
+    return lambda: str(top / str(next(n)))
+
+
 def test_a_pack_becomes_a_mod_that_lies_exactly_as_made(tools, tmp_path):
     p = tools.new()
     pid, part = p["id"], p["parts"][0]["id"]
@@ -164,12 +170,12 @@ def test_a_pack_becomes_a_mod_that_lies_exactly_as_made(tools, tmp_path):
     options(tools, pid, part)
     w = tools.app.work_on(pid)
     name, data = pack.write(w, tools.app.body("lucia"))
-    assert name == "My Shirt.v2gmod"
+    assert name == "My Shirt.junkpack"
     at = tmp_path / name
     at.write_bytes(data)
     pr = project.Project(str(tmp_path / "other"))
-    got = packs.read(pr, str(at), str(tmp_path / "pics"), str(tmp_path / "in"))
-    o = got["outfit"]
+    got = packs.add(pr, str(at), str(tmp_path / "pics"), folders(tmp_path / "in"))
+    o = got["outfits"][0]
     assert (o["name"], o["author"], o["vt"], got["left_out"]) == ("My Shirt", "Me", pid, 0) and [s["gta"] for s in pr.swaps] == ["Some Shirt"]
     assert [(g["name"], g["type"], [x["name"] for x in g["options"]], g["start"]) for g in o["groups"]] == [("Colour", "one", ["Red", "Blue"], ["Red"])]
     assert pr.chosen(o["id"])["materials"] == {}
@@ -180,8 +186,8 @@ def test_a_pack_becomes_a_mod_that_lies_exactly_as_made(tools, tmp_path):
     # sent again: the same mod, and the player's choice stays
     tools.ok("/api/about", {"id": pid, "name": "My Shirt 2"})
     at.write_bytes(pack.write(w, tools.app.body("lucia"))[1])
-    again = packs.read(pr, str(at), str(tmp_path / "pics"), str(tmp_path / "in2"))
-    assert len(pr.outfits) == len(pr.swaps) == 1 and again["outfit"]["id"] == o["id"] and pr.outfits[0]["name"] == "My Shirt 2" and pr.mod(o["id"])["options"] == {"Colour": ["Blue"]}
+    again = packs.add(pr, str(at), str(tmp_path / "pics"), folders(tmp_path / "in2"))
+    assert len(pr.outfits) == len(pr.swaps) == 1 and again["outfits"][0]["id"] == o["id"] and pr.outfits[0]["name"] == "My Shirt 2" and pr.mod(o["id"])["options"] == {"Colour": ["Blue"]}
 
 
 def test_an_option_can_switch_a_part_on_or_off(tools, tmp_path):
@@ -196,10 +202,10 @@ def test_an_option_can_switch_a_part_on_or_off(tools, tmp_path):
     P("/api/material", part=first, on=True)
     P("/api/options", do="add", group="Extras", name="With gloves")
     P("/api/material", part=second, on=False)
-    at = tmp_path / "x.v2gmod"
+    at = tmp_path / "x.junkpack"
     at.write_bytes(pack.write(tools.app.work_on(pid), tools.app.body("lucia"))[1])
     pr = project.Project(str(tmp_path / "other"))
-    o = packs.read(pr, str(at), str(tmp_path / "pics"), str(tmp_path / "in"))["outfit"]
+    o = packs.add(pr, str(at), str(tmp_path / "pics"), folders(tmp_path / "in"))["outfits"][0]
     names = {x["id"]: x["name"] for x in tools.ok("/api/project?id=" + pid)["parts"]}
     hidden = lambda: {k for k, v in pr.chosen(o["id"])["materials"].items() if v.get("hide")}  # noqa: E731
     assert hidden() == {names[second]}
@@ -208,10 +214,9 @@ def test_an_option_can_switch_a_part_on_or_off(tools, tmp_path):
     pr.set_mod(o["id"], {"settings": {"options": {"Extras": ["Only gloves"]}}})
     assert hidden() == {names[first]}
     # and through a pack of JUNKYARD's own
-    n, data = packs.write(pr, o["id"], True, str(tmp_path / "pics"))
-    (tmp_path / n).write_bytes(data)
+    packs.write(pr, [{"id": o["id"], "files": True}], str(tmp_path / "pics"), str(tmp_path / "y.junkpack"))
     pr2 = project.Project(str(tmp_path / "third"))
-    o2 = packs.read(pr2, str(tmp_path / n), str(tmp_path / "pics3"), str(tmp_path / "in3"))["outfit"]
+    o2 = packs.add(pr2, str(tmp_path / "y.junkpack"), str(tmp_path / "pics3"), folders(tmp_path / "in3"))["outfits"][0]
     assert o2["hidden"] == [names[second]] and pr2.chosen(o2["id"]) == pr.chosen(o["id"])
 
 
@@ -224,7 +229,7 @@ def test_a_fabric_option_follows_a_new_cut_and_the_look_is_compared(tools):
     r = tools.ok("/api/pattern", {"id": pid, "part": part, "sliders": {"length": 0.2}})["project"]
     assert not pack.unseen(w) and r["parts"][0]["fabric"]["a"] == "#c02030"
     z = zipfile.ZipFile(io.BytesIO(pack.write(w, tools.app.body("lucia"))[1]))
-    info = json.loads(z.read("mod.json"))
+    info = json.loads(z.read("pack.json"))["mods"][0]
     assert info["groups"][0]["options"][0]["materials"] == {} and len([n for n in z.namelist() if n.startswith("pictures/")]) == 1
     tools.ok("/api/fabric", {"id": pid, "part": part, "fabric": {"a": "#00ff00"}})
     assert pack.unseen(w)

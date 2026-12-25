@@ -1,6 +1,7 @@
 // JUNKYARD - GPL-3.0-or-later. The window: the wardrobe, the outfit's pieces, the swaps, the setup and the install.
 import {shape} from './shapes.js';
 import {createViewer} from './viewer.js';
+import {createPacks} from './packs.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -479,10 +480,10 @@ async function openOutfit(id, again) {
 }
 // change a mod's settings in this collection; colour and model need its pieces read again
 let modWait = 0;
-const setMod = guard(async (id, settings, soon) => {
+const setMod = guard(async (id, settings, soon, again) => {
   const m = setOf(id);
   for (const [k, v] of Object.entries(settings)) if (k === 'shapes' || k === 'materials' || k === 'colours') { m[k] = {...m[k], ...v}; for (const n in m[k]) if (m[k][n] === null) delete m[k][n]; } else m[k] = v;
-  const send = async () => { S.st = await api('/api/mod', {id, settings}); if ('variant' in settings || 'model' in settings || 'colours' in settings) await openOutfit(id, true); else { draw(); dress(); } };
+  const send = async () => { S.st = await api('/api/mod', {id, settings}); if (again || 'variant' in settings || 'model' in settings || 'colours' in settings) await openOutfit(id, true); else { draw(); dress(); } };
   if (!soon) { await send(); return; }
   drawDock();
   clearTimeout(modWait);
@@ -903,14 +904,15 @@ const collection = guard(async body => {
 });
 async function collMenu() {
   const got = await askFor({title: 'Collections', text: `A collection is a full look: which mods are on, their colours and dyes, and what each piece replaces. "${collName()}" is in use.`, label: 'Name', value: collName(), ok: 'Rename',
-    buttons: `<button type="button" class="soft" data-ask="new">${icon('plus')}New, empty</button><button type="button" class="soft" data-ask="copy">${icon('copy')}Copy of this one</button>${S.st.collections.length > 1 ? `<button type="button" class="soft danger" data-ask="delete">${icon('trash-2')}Delete</button>` : ''}`});
+    buttons: `<button type="button" class="soft" data-ask="pack">${icon('package')}Save as a pack</button><button type="button" class="soft" data-ask="new">${icon('plus')}New, empty</button><button type="button" class="soft" data-ask="copy">${icon('copy')}Copy of this one</button>${S.st.collections.length > 1 ? `<button type="button" class="soft danger" data-ask="delete">${icon('trash-2')}Delete</button>` : ''}`});
   const name = got.text === collName() ? '' : got.text;
   if (got.did === 'delete') { if (confirm(`Delete the collection "${collName()}"? The mods themselves stay.`)) collection({do: 'delete'}); }
+  else if (got.did === 'pack') packs.make('collection');
   else if (got.did === 'new' || got.did === 'copy') collection({do: got.did, name});
   else if (got.did === 'ok' && name) collection({do: 'rename', name});
 }
 
-const SUBTABS = [['settings', 'Settings'], ['edit', 'Edit'], ['items', 'Changed items'], ['conflicts', 'Conflicts'], ['about', 'About']];
+const SUBTABS = [['settings', 'Settings'], ['edit', 'Edit'], ['options', 'Options'], ['items', 'Changes'], ['conflicts', 'Conflicts'], ['about', 'About']];
 const modSwaps = id => S.st.swaps.filter(s => s.outfit === id);
 const clashes = id => modSwaps(id).filter(s => eff(s.id).by || eff(s.id).over.length);
 function drawMods() {
@@ -922,7 +924,7 @@ function drawMods() {
   const row = o => `<div class="m-row ${o.id === S.outfit ? 'on' : ''} ${o.set.on ? '' : 'offed'}"><label class="check"><input type="checkbox" data-mod-on="${o.id}" ${o.set.on ? 'checked' : ''} aria-label="Use ${esc(o.name)}"></label>
     <button type="button" data-mod="${o.id}" aria-current="${o.id === S.outfit}"><b>${esc(o.name)}</b><span>${o.missing ? '<em class="lost">File not found</em>' : plural(modSwaps(o.id).length, 'swap')}${o.set.priority ? `, priority ${o.set.priority}` : ''}${clashes(o.id).length ? ' <em class="clash">conflict</em>' : ''}</span></button></div>`;
   const o = modOf(S.outfit);
-  el.innerHTML = `<div class="m-list">${[...folders].map(([f, l]) => (f ? `<h4>${icon('folder', 's')}${esc(f)}</h4>` : '') + l.map(row).join('')).join('')}<button type="button" class="soft" data-do="browse">${icon('plus')}Import</button></div>
+  el.innerHTML = `<div class="m-list">${[...folders].map(([f, l]) => (f ? `<h4>${icon('folder', 's')}${esc(f)}</h4>` : '') + l.map(row).join('')).join('')}<div class="btns"><button type="button" class="soft" data-do="browse">${icon('plus')}Import</button><button type="button" class="soft" data-pk="make" title="Put several mods, or this whole look, in one file">${icon('package')}Save a pack</button></div></div>
     <div class="m-detail">${o ? `<header><h3>${esc(o.name)}</h3></header><div class="subtabs" role="tablist">${SUBTABS.map(([k, n]) => `<button type="button" role="tab" data-sub="${k}" aria-selected="${S.sub === k}">${n}${k === 'items' ? ` <small>${modSwaps(o.id).length || ''}</small>` : k === 'conflicts' && clashes(o.id).length ? ` <small class="clash">${clashes(o.id).length}</small>` : ''}</button>`).join('')}</div><div class="m-body">${modBody(o)}</div>` : '<p class="none">Pick a mod.</p>'}</div>`;
   $('.m-detail', el).scrollTop = keep;
 }
@@ -937,13 +939,12 @@ function modBody(o) {
         <button type="button" class="soft" data-win="${s.id}">${icon(e.by ? 'arrow-up' : 'arrow-down')}${e.by ? 'Make this one win' : 'Let the other win'}</button></div>`;
     }).join('') : '<p class="none">No conflicts. No other mod changes the same garments.</p>';
   }
+  if (S.sub === 'options') return packs.editor(o);
   if (S.sub === 'about') return `<div class="form"><label class="field">Name<input type="text" data-about="name" value="${esc(o.name)}" maxlength="120"></label><label class="field">Folder<input type="text" data-about="folder" value="${esc(o.folder)}" maxlength="60" placeholder="None" list="folders"><datalist id="folders">${[...new Set(S.st.outfits.map(x => x.folder).filter(Boolean))].map(f => `<option value="${esc(f)}">`).join('')}</datalist></label>
     <label class="field">Made by<input type="text" data-about="author" value="${esc(o.author)}" maxlength="80"></label><label class="field">Version<input type="text" data-about="modversion" value="${esc(o.modversion)}" maxlength="20"></label><label class="field wide">Notes<textarea data-about="note" rows="3" maxlength="2000">${esc(o.note)}</textarea></label></div>
     <p class="hint">File: ${esc(o.path)}</p>
-    <h4>Mod pack</h4><p class="hint">A pack keeps this mod's swaps, fit, colour, sliders and dyes in one file, to back up or to share. Someone who has the same outfit file can open it.</p>
-    <label class="check"><input type="checkbox" id="pack-files"><span>Put the outfit's own files in it too</span></label>
-    <div class="note" id="pack-note" hidden>${icon('triangle-alert')}<p>Most Booth terms and many Sims creators don't allow passing an outfit on, changed or not. Only share a pack with its files if you made the outfit or its terms allow it.</p></div>
-    <div class="btns"><a class="soft" download href="/api/pack?id=${o.id}" id="pack-save">${icon('file-down')}Save the pack</a><button type="button" class="soft" data-mod-copy="${o.id}">${icon('copy')}Copy this mod</button><button type="button" class="soft danger" data-do="remove-outfit">${icon('trash-2')}Remove</button></div>`;
+    <h4>Mod pack</h4><p class="hint">A pack keeps this mod's swaps, fit, colours, sliders, dyes and options in one file, to back up or to share.</p>
+    <div class="btns"><button type="button" class="soft" data-pk="make-mod">${icon('package')}Save it as a pack</button><button type="button" class="soft" data-mod-copy="${o.id}">${icon('copy')}Copy this mod</button><button type="button" class="soft danger" data-do="remove-outfit">${icon('trash-2')}Remove</button></div>`;
   if (!i) return o.missing ? `<div class="note bad">${icon('triangle-alert')}<p>The file isn't at ${esc(o.path)} any more. Put it back there, or import it again.</p></div>` : '<p class="none"><span class="spin"></span></p>';
   const pieces = pieceList().filter(p => !p.body);
   if (S.sub === 'edit') {
@@ -969,7 +970,7 @@ function modBody(o) {
   for (const p of pieces) for (const h of p.shapes || []) { const x = shapes.get(h.name) || {start: h.start, on: []}; x.on.push(p.name); shapes.set(h.name, x); }
   const radio = (k, rows, sel) => `<div class="chips">${rows.map(r => `<button type="button" class="chip" role="radio" data-choose="${k}" data-v="${esc(r.id)}" aria-checked="${r.id === sel}" aria-pressed="${r.id === sel}">${esc(r.name)}</button>`).join('')}</div>`;
   return `<div class="opt"><label class="check"><input type="checkbox" data-mod-on="${o.id}" ${m.on ? 'checked' : ''}><span>Use this mod in "${esc(collName())}"</span></label><span class="grow"></span><label class="prio">Priority <input type="number" data-prio="${o.id}" value="${m.priority}" min="-999" max="999" step="1"></label></div>
-    ${(o.groups || []).map(g => { const on = picked(o, g), many = g.type === 'many'; return `<h4>${esc(g.name)} <small>${many ? 'any number' : `one of ${g.options.length}`}</small></h4><div class="chips" role="${many ? 'group' : 'radiogroup'}" aria-label="${esc(g.name)}">${g.options.map(x => `<button type="button" class="chip" ${many ? '' : 'role="radio"'} data-group="${esc(g.name)}" data-option="${esc(x.name)}" ${x.note ? `title="${esc(x.note)}"` : ''} aria-pressed="${on.includes(x.name)}" ${many ? '' : `aria-checked="${on.includes(x.name)}"`}>${esc(x.name)}</button>`).join('')}</div>`; }).join('')}
+    ${packs.groupTiles(o)}
     ${i.variants.length > 1 ? `<h4>Colour <small>one of ${i.variants.length}</small></h4>${radio('variant', i.variants, i.variant)}` : ''}
     ${i.models.length > 1 ? `<h4>Made for <small>${i.sims ? '' : 'pick the avatar nearest to '}${i.sims ? 'the Sims who wear it' : Who(S.who)}</small></h4>${radio('model', i.models, i.model)}` : ''}
     ${pieces.filter(p => p.variants?.length > 1).map(p => `<h4>${pieces.length > 1 ? esc(p.name) : 'Colour'} <small>${pieces.length > 1 ? 'colour, ' : ''}one of ${p.variants.length}</small></h4><div class="chips" role="radiogroup" aria-label="Colour of ${esc(p.name)}">${p.variants.map(v => `<button type="button" class="chip" role="radio" data-tint="${esc(v.id)}" data-mesh="${esc(p.mesh)}" aria-checked="${v.id === p.variant}" aria-pressed="${v.id === p.variant}">${v.colour ? `<i class="dot-c" style="background:${esc(v.colour)}"></i>` : ''}${esc(v.name)}</button>`).join('')}</div>`).join('')}
@@ -998,12 +999,13 @@ function drawPictures() {                                                      /
 const editMat = (n, change, soon) => { const e = {...(setOf(S.outfit).materials[n] || {}), ...change}; for (const k in e) if (e[k] === undefined || e[k] === false || (k === 'light' && !e[k])) delete e[k]; if (!e.dye) delete e.amount; setMod(S.outfit, {materials: {[n]: Object.keys(e).length ? e : null}}, soon); };
 
 function modClick(b, d) {
-  if (d.tab) setTab(d.tab);
+  if (packs.click(d)) { /* done there */ }
+  else if (d.tab) setTab(d.tab);
   else if (d.sub) { S.sub = d.sub; drawMods(); $('.m-detail').scrollTop = 0; }
   else if (d.coll) collMenu();
   else if (d.ask) $('#ask').close(d.ask);
   else if (d.mod) { S.piece = null; S.editPiece = null; openOutfit(d.mod); }
-  else if (d.option) { const o = modOf(S.outfit), g = o.groups.find(x => x.name === d.group), on = picked(o, g), now = g.type === 'many' ? (on.includes(d.option) ? on.filter(x => x !== d.option) : [...on, d.option]) : [d.option]; setMod(S.outfit, {options: {...setOf(S.outfit).options, [g.name]: now}}); }
+  else if (d.option) { const o = modOf(S.outfit), g = o.groups.find(x => x.name === d.group), on = picked(o, g), now = g.type === 'many' ? (on.includes(d.option) ? on.filter(x => x !== d.option) : [...on, d.option]) : [d.option], x = g.options.find(y => y.name === d.option); setMod(S.outfit, {options: {...setOf(S.outfit).options, [g.name]: now}}, false, !!(x?.variant || x?.colours)); }
   else if (d.choose) setMod(S.outfit, d.choose === 'model' ? {model: d.v, variant: ''} : {variant: d.v});
   else if (d.tint) setMod(S.outfit, {colours: {[d.mesh]: d.tint}});
   else if (d.editPiece) { S.editPiece = d.editPiece; drawMods(); }
@@ -1022,7 +1024,7 @@ function modChange(t) {
   else if (d.modOn) setMod(d.modOn, {on: t.checked});
   else if (d.prio) setMod(d.prio, {priority: Math.round(+t.value) || 0});
   else if (d.about) guard(async () => { S.st = await api('/api/mod', {id: S.outfit, [d.about]: t.value}); draw(); })();
-  else if (t.id === 'pack-files') { $('#pack-note').hidden = !t.checked; $('#pack-save').href = `/api/pack?id=${S.outfit}${t.checked ? '&files=1' : ''}`; }
+  else if (packs.change(t)) { /* done there */ }
   else if (mat && 'dye' in d) editMat(mat, {dye: t.checked ? $('[data-dye-c]', t.closest('.mat')).value : undefined, amount: t.checked ? 1 : undefined});
   else if (mat && 'hide' in d) editMat(mat, {hide: t.checked || undefined});
   else if (t.id === 'pic-file') { const f = t.files[0]; t.value = ''; if (f && S.picFor) sendPicture(f); }
@@ -1177,15 +1179,47 @@ const browse = guard(async () => {
 async function bring(what) {
   busy('Reading');
   try {
-    const r = await api('/api/import', what);
+    let r = await api('/api/import', what);
     S.st = r.state;
+    if (r.packs) {                                                              // look first: nothing of a pack is added before the player says so
+      busy('');
+      const got = {outfits: [], skipped: []};
+      for (const p of r.packs) { const x = await packs.open(p); if (x) { S.st = x.state; got.outfits.push(...x.outfits); got.skipped.push(...x.skipped); } }
+      if (!got.outfits.length) return;
+      r = {...got, pack: true};
+      S.draft.clear();
+      S.info.clear();
+      S.garment = null;
+    }
     if (r.skipped.length) toast(r.skipped.join('; '), 'bad');
     S.piece = S.garment = null;
     await openOutfit(r.outfits[0].id, true);
     const n = pieceList().filter(p => p.slot && !p.body).length;
-    toast(r.pack ? `${r.outfits[0].name}: the pack is in your mods.` : `${r.outfits[0].name}: ${plural(n, 'piece')} found and fitted on ${Who(S.who)}.`, 'good');
+    toast(r.pack ? r.outfits.length > 1 ? `${r.outfits.length} mods are in "${collName()}" now.` : `${r.outfits[0].name}: the pack is in your mods.` : `${r.outfits[0].name}: ${plural(n, 'piece')} found and fitted on ${Who(S.who)}.`, 'good');
   } finally { busy(''); }
 }
+async function browseFile(what) {                                              // {path} from the system's own window, {batch} from the browser's; null when it is closed
+  let got;
+  try { got = await api('/api/pick', {what}); } catch { /* the browser's then */ }
+  if (got) return got.path ? {path: got.path} : null;
+  const f = Object.assign(document.createElement('input'), {type: 'file', multiple: what !== 'picture', accept: $(what === 'picture' ? '#pic-file' : '#file').accept});
+  const files = await new Promise(ok => { f.addEventListener('change', () => ok([...f.files])); f.addEventListener('cancel', () => ok([])); f.click(); });
+  if (!files.length) return null;
+  const batch = newBatch();
+  busy('Reading');
+  try { for (const x of files) await api('/api/upload?' + new URLSearchParams({batch, name: x.name}), x, true); } finally { busy(''); }
+  return {batch};
+}
+async function picFor(s) {                                                     // a swap's picture, taken now if its outfit wasn't on the stage yet
+  const had = S.pics.get(fitKey(s)) || S.faces.get(s.outfit + s.mesh);
+  if (had || !view) return had || '';
+  const x = setting(s);
+  const url = await view.photograph(await api('/api/fit.glb?' + new URLSearchParams({outfit: x.outfit, model: x.model, mesh: x.mesh, who: x.who, fit: x.fit || '', adjust: JSON.stringify(x.adjust)})));
+  S.faces.set(s.outfit + s.mesh, url);
+  return url;
+}
+const packs = createPacks({$, S, api, esc, icon, plural, Who, toast, guard, askFor, newBatch, browseFile, view: () => view, busyNow, picFor, modOf, setOf, picked, modSwaps, collName, openOutfit,
+  after: async () => { S.st = await api('/api/state'); draw(); }});
 const upload = guard(async files => {
   if (!files.length) return;
   const batch = newBatch();

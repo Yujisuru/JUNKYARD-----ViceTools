@@ -216,24 +216,28 @@ def test_a_colour_for_each_piece_and_a_set(app, shelf, tmp_path):
     assert glb[:4] == b"glTF"
     # a pack with the files in it opens on another computer
     app.project.put_swap({**s, "garment": "g", "items": ["c04c0dec"], "gta_model": "x", "model": ""})
-    name, data = packs.write(app.project, o["id"], app.pictures, True)
-    (tmp_path / name).write_bytes(data)
+    at = str(tmp_path / "a.junkpack")
+    packs.write(app.project, [{"id": o["id"], "files": True}], app.pictures, at)
     other = server.App(str(tmp_path / "other"))
-    got = other.do_import({"path": str(tmp_path / name)})["outfits"][0]
+    got = other.do_import({"path": at}, straight=True)["outfits"][0]
     assert other.project.mod(got["id"])["colours"] == {"Crop Tee": tee["variants"][2]["id"]} and len(other.outfit_info(got["id"])["pieces"]) == 2
     assert np.allclose(mean(other.prepared({**s, "outfit": got["id"]})), mean(second))
     # without them it opens where the same files are, whatever the folder is called
-    name, data = packs.write(app.project, o["id"], app.pictures, False)
-    (tmp_path / "bare.v2gmod").write_bytes(data)
-    assert app.do_import({"path": str(tmp_path / "bare.v2gmod")})["pack"]
+    packs.write(app.project, [{"id": o["id"]}], app.pictures, str(tmp_path / "bare.junkpack"))
+    assert app.do_import({"path": str(tmp_path / "bare.junkpack")}, straight=True)["pack"]
+    # whoever has neither shows their own copy, a set of files too
+    third = server.App(str(tmp_path / "third"))
+    p = third.do_import({"path": str(tmp_path / "bare.junkpack")})["packs"][0]
+    assert p["mods"][0]["from"] == ""
+    p = third.pack_own({"t": p["t"], "i": 0, "path": o["path"]})
+    assert p["mods"][0]["from"] == "own" and third.pack_add({"t": p["t"], "mods": [{}]})["outfits"][0]["path"] == o["path"]
 
 
 def test_recolour_pack_brings_the_mesh(app, shelf, tmp_path):
     o = app.do_import({"path": shelf["recolour"]})["outfits"][0]
-    name, data = packs.write(app.project, o["id"], app.pictures, True)
-    (tmp_path / name).write_bytes(data)
+    packs.write(app.project, [{"id": o["id"], "files": True}], app.pictures, str(tmp_path / "a.junkpack"))
     other = server.App(str(tmp_path / "other"))
-    got = other.do_import({"path": str(tmp_path / name)})["outfits"][0]
+    got = other.do_import({"path": str(tmp_path / "a.junkpack")}, straight=True)["outfits"][0]
     assert other.outfit_info(got["id"])["pieces"][0]["name"] and other.prepared({"outfit": got["id"], "mesh": other.outfit_info(got["id"])["pieces"][0]["mesh"], "who": "lucia", "fit": "Top"}).faces.size
 
 

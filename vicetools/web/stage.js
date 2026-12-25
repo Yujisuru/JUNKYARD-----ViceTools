@@ -592,6 +592,16 @@ export function createStage(canvas, on) {
     tool(name, part_) { tool = name; part = part_ ?? null; if (name === 'look') showCursor(null); canvas.dataset.tool = name; orbit.enableZoom = true; dirty = true; },
     set(o) { Object.assign(opt, o); if (cursor.visible && 'radius' in o) { cursor.scale.setScalar(opt.radius); twin.scale.setScalar(opt.radius); dirty = true; } },
     focus(back) { goTo(back, whole()); },
+    poster(w = 900, h = 1200) {                                                // what the stage shows now: its middle, as a cover
+      renderer.render(scene, cam);
+      const c = renderer.domElement, sh = Math.min(c.height, c.width * h / w), sw = sh * w / h, out = Object.assign(document.createElement('canvas'), {width: w, height: h}), x = out.getContext('2d'), sky = x.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#0d1f2e'); sky.addColorStop(0.62, '#155058'); sky.addColorStop(1, '#2b8f86');
+      x.fillStyle = sky;
+      x.fillRect(0, 0, w, h);
+      x.drawImage(c, (c.width - sw) / 2, (c.height - sh) / 2, sw, sh, 0, 0, w, h);
+      dirty = true;
+      return out.toDataURL('image/webp', 0.9);
+    },
     still(side = 512) {                                                        // the piece by itself, for its picture
       const r = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true}), b = whole();
       if (b.isEmpty()) return null;

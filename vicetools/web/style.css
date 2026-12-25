@@ -86,3 +86,5 @@ body.vt { --tube: var(--sg-lagoon); --tube-glow: var(--sg-glow-lagoon); grid-tem
   .proj small { display: none; } .vt .bar { flex-wrap: wrap; } .vt .bar .pill { flex: none; }
   body.vt { overflow: auto; block-size: auto; min-block-size: 100%; } .desk { grid-template-columns: minmax(0, 1fr); } .mid { order: -1; } .mid .stage { block-size: min(70vh, 36rem); } .pane { max-block-size: 70vh; }
 }
+.optrow .shot { inline-size: 2.5rem; block-size: 2.5rem; border-radius: .5rem; object-fit: contain; background: #2b2a36; margin-inline-end: .35rem; } .optrow .check small { display: block; color: var(--sg-text-3); font-size: .8125rem; }
+.cover { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: .875rem; align-items: start; } .cover > img, .cover > span { inline-size: 6rem; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--sg-radius-md); background: var(--sg-surface-sunken); display: grid; place-items: center; color: var(--sg-text-3); }

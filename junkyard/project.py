@@ -57,7 +57,7 @@ class Project:
         for c in rows:
             if isinstance(c, dict) and c.get("id"):
                 self.collections.append({
-                    "id": str(c["id"]), "name": str(c.get("name") or "Look")[:60],
+                    **({"pack": c["pack"]} if isinstance(c.get("pack"), dict) else {}), "id": str(c["id"]), "name": str(c.get("name") or "Look")[:60],
                     "mods": {k: clean_settings(v) for k, v in (c.get("mods") or {}).items() if k in ids},
                     "swaps": [{k: v for k, v in s.items() if k != "variant"} for s in c.get("swaps", [])
                               if isinstance(s, dict) and s.get("outfit") in ids and s.get("who") in WHO]})
@@ -201,7 +201,7 @@ class Project:
             have, n = {o["name"] for o in self.outfits}, 2
             while f"{old['name']} ({n})" in have:
                 n += 1
-            o = self.add_outfit(old["path"], again=True, **{k: v for k, v in old.items() if k in ("folder", "note", "sha256")}, )
+            o = self.add_outfit(old["path"], again=True, **json.loads(json.dumps({k: v for k, v in old.items() if k in ("folder", "note", "sha256", "author", "modversion", "groups", "hidden", "from_game")})))
             o["name"] = f"{old['name']} ({n})"
             for c in self.collections:
                 if oid in c["mods"]:
@@ -227,9 +227,116 @@ class Project:
                 for k in parts:  # one slider, material or piece at a time; null puts it back
                     if isinstance(new.get(k), dict):
                         merged[k] = {n: v for n, v in {**now[k], **new[k]}.items() if v is not None}
+                for g in (o.get("groups") or []) if isinstance(new.get("options"), dict) else []:  # an option can bring one of the outfit's own colours: chosen with it, and still free to change after
+                    x = next((x for x in g["options"] if g["type"] == "one" and [x["name"]] == new["options"].get(g["name"])), {})
+                    if x.get("variant") and "variant" not in new:
+                        merged["variant"] = x["variant"]
+                    merged["colours"] = {**merged["colours"], **{k: v for k, v in (x.get("colours") or {}).items() if k not in (new.get("colours") or {})}}
                 self.collection["mods"][oid] = clean_settings(merged)
             self.save()
             return o
+
+    def edit_options(self, oid: str, d: dict) -> None:
+        """A mod's option groups. An option holds how the mod looked when it was made: dyes, pictures, hidden parts, sliders, pieces that are
+        switched off and, in a group where one is chosen, which of the outfit's own colours it had."""
+        with self.lock:
+            o, do = self.outfit(oid), str(d.get("do"))
+            gs = o.setdefault("groups", [])
+            text = lambda k, most: re.sub(r"\s+", " ", str(d.get(k) or "")).strip()[:most]  # noqa: E731
+            g, name = next((g for g in gs if g["name"] == d.get("group")), None), text("name", 80)
+            sets = [c["mods"][oid]["options"] for c in self.collections if oid in c["mods"]]
+            if do == "group":
+                if not name or any(x["name"] == name for x in gs):
+                    raise ValueError("Give the group a name that no other group has.")
+                if len(gs) >= 20:
+                    raise ValueError("A mod can have up to 20 groups.")
+                gs.append({"name": name, "type": "many" if d.get("type") == "many" else "one", "options": [], "start": []})
+                return self.save()
+            if g is None:
+                raise ValueError("That group isn't there any more.")
+            x = next((x for x in g["options"] if x["name"] == d.get("option")), None)
+            if do == "remove_group":
+                gs.remove(g)
+                for s in sets:
+                    s.pop(g["name"], None)
+            elif do == "rename_group":
+                if name and not any(y["name"] == name for y in gs):
+                    for s in sets:
+                        if g["name"] in s:
+                            s[name] = s.pop(g["name"])
+                    g["name"] = name
+            elif do == "type":
+                g["type"], g["start"] = "many" if d.get("type") == "many" else "one", []
+                if g["type"] == "one":
+                    g["start"] = [y["name"] for y in g["options"][:1]]
+                for s in sets:
+                    s.pop(g["name"], None)
+            elif do == "add":
+                if len(g["options"]) >= 60:
+                    raise ValueError("A group can have up to 60 options.")
+                n, k, base = name or f"Option {len(g['options']) + 1}", 2, name or "Option"
+                while any(y["name"] == n for y in g["options"]):
+                    n, k = f"{base} {k}", k + 1
+                x = {"name": n, "note": "", "shot": clean_shot(d.get("shot")), **self._looks(oid, g, plain=d.get("plain") is True)}
+                g["options"].append(x)
+                if g["type"] == "one" and not g["start"]:
+                    g["start"] = [n]
+                m, now = self.mod(oid), self.mod(oid)["options"]
+                if d.get("plain") is True and (m["materials"] or m["shapes"]):
+                    now.setdefault(g["name"], [y for y in g["start"] if y != n])  # what is being worked on stays on the stage
+                    return self.save()
+                now[g["name"]] = [n] if g["type"] == "one" else [y for y in now.get(g["name"], g["start"]) if y != n] + [n]
+            elif x is None:
+                raise ValueError("That option isn't there any more.")
+            elif do == "again":
+                x.update({"materials": {}, "shapes": {}, "off": [], **self._looks(oid, g)})
+                if clean_shot(d.get("shot")):
+                    x["shot"] = clean_shot(d["shot"])
+            elif do == "remove":
+                g["options"].remove(x)
+                g["start"] = [n for n in g["start"] if n != x["name"]] or ([g["options"][0]["name"]] if g["type"] == "one" and g["options"] else [])
+                for s in sets:
+                    if g["name"] in s:
+                        s[g["name"]] = [n for n in s[g["name"]] if n != x["name"]]
+                        if g["type"] == "one" and not s[g["name"]]:
+                            s.pop(g["name"])
+            elif do == "rename":
+                if name and not any(y["name"] == name for y in g["options"]):
+                    for rows in (g["start"], *(s[g["name"]] for s in sets if g["name"] in s)):
+                        rows[:] = [name if n == x["name"] else n for n in rows]
+                    x["name"] = name
+            elif do == "note":
+                x["note"] = text("note", 300)
+            elif do == "shot":
+                x["shot"] = clean_shot(d.get("shot"))
+            elif do == "start":
+                g["start"] = [x["name"]] if g["type"] == "one" else [n for n in g["start"] if n != x["name"]] + ([x["name"]] if d.get("on") else [])
+            else:
+                raise ValueError("not something to do with an option")
+            self.save()
+
+    def _looks(self, oid: str, g: dict, plain: bool = False) -> dict:
+        """How a mod looks now, as an option of this group: its own changes, over the option that is picked in the group. They belong to the option
+        from here on, so the mod's own are cleared. plain: the outfit as it is; what was changed stays with the mod."""
+        m, o = self.mod(oid), self.outfit(oid)
+        out = {"materials": {}, "shapes": {}, "off": []}
+        if g["type"] == "one" and not plain:
+            for x in g["options"]:
+                if x["name"] in m["options"].get(g["name"], g["start"]):
+                    out = json.loads(json.dumps({k: x.get(k) or v for k, v in out.items()}))
+        if not plain:
+            for k, v in m["materials"].items():
+                out["materials"][k] = {**out["materials"].get(k, {}), **v}
+            out["shapes"].update(m["shapes"])
+            for s in self.swaps:
+                if s["outfit"] == oid and not s.get("on"):
+                    out["off"] += [s["mesh"]] if s["mesh"] not in out["off"] else []
+                    s["on"] = True  # the option switches it off now
+        if g["type"] == "one" and not o.get("vt"):
+            out |= {k: v for k, v in (("variant", m["variant"]), ("colours", dict(m["colours"]))) if v}
+        if not plain:
+            m["materials"], m["shapes"] = {}, {}
+        return out
 
     def remove_outfit(self, oid: str) -> None:
         with self.lock:
@@ -349,6 +456,11 @@ def clean_settings(d) -> dict:
     return out
 
 
+def clean_shot(name) -> str:
+    """The name of a picture to look at: of an option, or a pack's cover."""
+    return name if isinstance(name, str) and re.fullmatch(r"[0-9a-f]{16}\.(?:png|webp)", name) else ""
+
+
 def clean_groups(rows) -> list[dict]:
     """A mod's option groups, as its maker wrote them into a pack: pick one of them, or any number."""
     out = []
@@ -359,9 +471,9 @@ def clean_groups(rows) -> list[dict]:
         for x in g["options"][:60] if isinstance(g.get("options"), list) else []:
             if not isinstance(x, dict) or not isinstance(x.get("name"), str) or not x["name"].strip() or any(y["name"] == x["name"].strip()[:80] for y in options):
                 continue
-            s = clean_settings({"materials": x.get("materials"), "shapes": x.get("shapes")})
-            options.append({"name": x["name"].strip()[:80], "note": str(x.get("note") or "")[:300], "materials": s["materials"], "shapes": s["shapes"],
-                            "off": [y for y in x["off"] if isinstance(y, str) and len(y) <= 200][:60] if isinstance(x.get("off"), list) else []})
+            s = clean_settings({k: x.get(k) for k in ("materials", "shapes", "variant", "colours")})
+            options.append({"name": x["name"].strip()[:80], "note": str(x.get("note") or "")[:300], "shot": clean_shot(x.get("shot")), "materials": s["materials"], "shapes": s["shapes"],
+                            **{k: s[k] for k in ("variant", "colours") if s[k]}, "off": [y for y in x["off"] if isinstance(y, str) and len(y) <= 200][:60] if isinstance(x.get("off"), list) else []})
         if options:
             names = [x["name"] for x in options]
             start = [n for n in g["start"] if n in names] if isinstance(g.get("start"), list) else []

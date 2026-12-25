@@ -1,5 +1,15 @@
 # What changed
 
+## 0.23.0
+
+- **Several mods in one pack.** "Save a pack" puts any mods of a collection, or the whole look, into one `.junkpack` file, with a cover, a description and a picture of every piece.
+- **Look before you add.** Opening a pack shows who made it, what is in it and what each option looks like. Nothing is added until you say so.
+- **Take only what you want.** Untick mods or single pieces, choose the options, and put them into the collection in use or a new one. If an outfit isn't in the pack, show JUNKYARD your own copy.
+- **Options for every mod.** VRChat and Sims outfits can have groups of options too: Mods, Options, "Add how it looks now". Each gets its picture by itself.
+- ViceTools: a cover for the pack, notes and pictures for options.
+- A pack inside a `.zip` opens too. Packs from older versions (`.v2gmod`) still open; new ones need 0.23.0.
+- Fixed: a copy of a mod from ViceTools lost its options and showed parts that should be hidden.
+
 ## 0.22.0
 
 - **Your own bone weights stay.** Weight a piece on the game's bones in Blender, import the .glb, and it moves as you made it. Until now JUNKYARD put the body's weights over them.

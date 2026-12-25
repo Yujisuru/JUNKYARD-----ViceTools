@@ -66,7 +66,8 @@ turn inside out, size and place, split loose parts.
 ## Options
 
 Groups that whoever uses the mod chooses from: one of them, or any number. Make the piece look as the option should (colour, print, which parts
-are on), then press "Add how it looks now". They show in JUNKYARD under Mods, Settings.
+are on), then press "Add how it looks now". It gets its picture by itself; the pencil changes its name and note. They show in JUNKYARD under Mods, Settings,
+and when someone opens your pack.
 
 ## Who wears it
 
@@ -82,7 +83,8 @@ Weights that you paint there stay as you made them, here and in JUNKYARD. Points
 
 ## Saving and sharing
 
-- **Mod pack** (`.v2gmod`): the piece, its options and where it goes. Whoever has JUNKYARD drops it into the window.
+- **Mod pack** (`.junkpack`): the piece, its options and where it goes, with a cover and a description. Whoever has JUNKYARD drops it into the window
+  and sees all of it before anything is added. For a pack of several mods, send them to JUNKYARD and press "Save a pack" there.
 - **Model** (`.glb`), with or without the body, and a **plain shape** (`.obj`).
 
 Say who made it, and check the terms of anything you brought in. A piece that began as a garment of the game holds Rockstar's model: keep that for
