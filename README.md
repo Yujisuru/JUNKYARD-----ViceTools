@@ -23,7 +23,7 @@ or Mac**, run on your own computer and are free software (GPL-3.0).
 > **Experimental.** Swaps have been seen in the game. The newer fitting (since 0.18) and what ViceTools makes are tested up to the installed
 > files, not in the game yet. Start with one piece. The Linux and Mac versions open and work on real computers, but haven't been tried
 > with the real game yet.
-> **PC only:** a standard PS5 or Xbox can't load this modded clothing.
+> **PC only:** a standard PS5 or Xbox can't load modded clothing.
 
 ![JUNKYARD: Lucia on the stage, her wardrobe beside her](docs/images/junkyard.png)
 
