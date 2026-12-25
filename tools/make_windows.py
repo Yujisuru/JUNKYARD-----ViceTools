@@ -77,24 +77,25 @@ for d in glob.glob(os.path.join(parts, "*")):
 with tempfile.TemporaryDirectory() as t:
     shutil.copy(os.path.join(here, "launcher.c"), t)
     shutil.copy(os.path.join(here, "icon.ico"), t)
+    shutil.copy(os.path.join(here, "app.manifest"), t)  # says that it runs as the user, without administrator rights
     with open(os.path.join(root, "junkyard", "__init__.py"), encoding="utf-8") as f:
         v = f.read().split('__version__ = "')[1].split('"')[0]
     with open(os.path.join(t, "icon.rc"), "w") as f:
-        f.write(f'1 ICON "icon.ico"\n1 VERSIONINFO\nFILEVERSION {v.replace(".", ",")},0\nPRODUCTVERSION {v.replace(".", ",")},0\nBEGIN\nBLOCK "StringFileInfo"\nBEGIN\nBLOCK "040904b0"\nBEGIN\n'
-                f'VALUE "FileDescription", "JUNKYARD"\nVALUE "ProductName", "JUNKYARD"\nVALUE "FileVersion", "{v}"\nVALUE "ProductVersion", "{v}"\nVALUE "LegalCopyright", "GPL-3.0-or-later"\n'
+        f.write(f'1 ICON "icon.ico"\n1 24 "app.manifest"\n1 VERSIONINFO\nFILEVERSION {v.replace(".", ",")},0\nPRODUCTVERSION {v.replace(".", ",")},0\nBEGIN\nBLOCK "StringFileInfo"\nBEGIN\nBLOCK "040904b0"\nBEGIN\n'
+                f'VALUE "FileDescription", "JUNKYARD"\nVALUE "ProductName", "JUNKYARD"\nVALUE "CompanyName", "3Style"\nVALUE "Comments", "https://github.com/Yujisuru/JUNKYARD-----ViceTools"\nVALUE "FileVersion", "{v}"\nVALUE "ProductVersion", "{v}"\nVALUE "LegalCopyright", "GPL-3.0-or-later"\n'
                 'END\nEND\nBLOCK "VarFileInfo"\nBEGIN\nVALUE "Translation", 0x409, 1200\nEND\nEND\n')
     subprocess.run(["x86_64-w64-mingw32-windres", "icon.rc", "icon.o"], cwd=t, check=True)
-    subprocess.run(["x86_64-w64-mingw32-gcc", "-municode", "-mwindows", "-O2", "-s", "launcher.c", "icon.o", "-o", os.path.join(out, "JUNKYARD.exe")], cwd=t, check=True)
+    subprocess.run(["x86_64-w64-mingw32-gcc", "-municode", "-mwindows", "-O2", "launcher.c", "icon.o", "-o", os.path.join(out, "JUNKYARD.exe")], cwd=t, check=True)
     shutil.copy(os.path.join(here, "vicetools.ico"), t)
     with open(os.path.join(t, "icon.rc")) as f:
         rc = f.read().replace("icon.ico", "vicetools.ico").replace('"FileDescription", "JUNKYARD"', '"FileDescription", "ViceTools"').replace('"ProductName", "JUNKYARD"', '"ProductName", "ViceTools"')
     with open(os.path.join(t, "tools.rc"), "w") as f:
         f.write(rc)
     subprocess.run(["x86_64-w64-mingw32-windres", "tools.rc", "tools.o"], cwd=t, check=True)
-    subprocess.run(["x86_64-w64-mingw32-gcc", "-municode", "-mwindows", "-O2", "-s", "-DVICETOOLS", "launcher.c", "tools.o", "-o", os.path.join(out, "ViceTools.exe")], cwd=t, check=True)
+    subprocess.run(["x86_64-w64-mingw32-gcc", "-municode", "-mwindows", "-O2", "-DVICETOOLS", "launcher.c", "tools.o", "-o", os.path.join(out, "ViceTools.exe")], cwd=t, check=True)
     # JUNKYARD in the game: a page in Kerosene's menu and messages, which the app puts into the mods folder
     with open(os.path.join(t, "icon.rc")) as f:
-        rc = f.read().replace('1 ICON "icon.ico"\n', "").replace('"FileDescription", "JUNKYARD"', '"FileDescription", "JUNKYARD in the game: puts your swaps on, from the Kerosene menu"')
+        rc = f.read().replace('1 ICON "icon.ico"\n1 24 "app.manifest"\n', "").replace('"FileDescription", "JUNKYARD"', '"FileDescription", "JUNKYARD in the game: puts your swaps on, from the Kerosene menu"')
     with open(os.path.join(t, "alert.rc"), "w") as f:
         f.write(rc)
     subprocess.run(["x86_64-w64-mingw32-windres", "alert.rc", "alert.o"], cwd=t, check=True)

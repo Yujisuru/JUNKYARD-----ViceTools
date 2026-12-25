@@ -501,7 +501,7 @@ def finish(dest, start=True):
                 os.remove(os.path.join(dest, FORMER_BAT))
         except OSError:
             pass
-    print(f"\n  Done: {old} is now {new}. The old files are in {os.path.basename(backup)}." + (" VRC2GTAVI is called JUNKYARD now: open JUNKYARD.exe." if former else ""))
+    print("\n  Done: " + (f"all files of {new} are in place again." if old == new else f"{old} is now {new}.") + f" The old files are in {os.path.basename(backup)}." + (" VRC2GTAVI is called JUNKYARD now: open JUNKYARD.exe." if former else ""))
     exe = os.path.join(dest, START)
     if start and (LINUX or os.name == "nt"):
         print("  Starting JUNKYARD ...", flush=True)

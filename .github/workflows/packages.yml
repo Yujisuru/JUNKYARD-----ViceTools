@@ -81,6 +81,16 @@ jobs:
         with:
           name: downloads
           path: download
+      - name: Windows Security watches from here on
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          foreach ($p in (Get-MpPreference).ExclusionPath) { Remove-MpPreference -ExclusionPath $p }
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableIOAVProtection $false -DisableArchiveScanning $false -DisableBehaviorMonitoring $false -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -CloudBlockLevel High -PUAProtection Enabled
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -SignatureUpdate | Select-Object -Last 1
+          Start-Sleep 5
+          Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled,IoavProtectionEnabled,BehaviorMonitorEnabled,AntivirusSignatureVersion | Format-List
+          exit 0
       - name: Unpack it
         run: |
           mkdir unpacked
@@ -106,3 +116,15 @@ jobs:
           echo "and with the updater whole:" && rm app/junkyard/server.py
           cmd /d /c "Update JUNKYARD.bat" "$(cygpath -w ../download/*-Windows.zip)" /y /nopause < /dev/null | tr '\r' '\n' | grep '[^ ]'
           ls app/junkyard/server.py
+      - name: Windows Security found nothing
+        if: runner.os == 'Windows' && !cancelled()
+        shell: powershell
+        run: |
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $mp -ValidateMapsConnection | Select-Object -First 1
+          foreach ($what in "download", "unpacked", "broken") { if (Test-Path $what) { "== $what"; & $mp -Scan -ScanType 3 -File (Resolve-Path $what).Path -DisableRemediation } }
+          $found = @(Get-MpThreatDetection)
+          $found | Format-List ThreatID,Resources,ProcessName
+          Get-MpThreat | Format-List ThreatName,Resources
+          "$($found.Count) threats"
+          if ($found.Count) { exit 1 } else { exit 0 }
