@@ -1,6 +1,6 @@
 <p align="center"><img src="junkyard/web/logo.svg" width="72" alt=""> <img src="vicetools/web/logo.svg" width="72" alt=""></p>
 <h1 align="center">JUNKYARD + ViceTools</h1>
-<p align="center"><b>Put VRChat outfits, Sims 4 clothes and clothes you make yourself into GTA VI, in place of clothes the game already has.</b></p>
+<p align="center"><b>Put VRChat, Sims 4, Cyberpunk 2077 clothes (and clothes you make yourself) into GTA VI, in place of clothes the game already has.</b></p>
 <p align="center">
 <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Yujisuru/JUNKYARD-----ViceTools?label=download&color=ff3d6e" alt="Newest release"></a>
 <a href="../../actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/Yujisuru/JUNKYARD-----ViceTools/tests.yml?branch=main&label=tests" alt="Tests"></a>
