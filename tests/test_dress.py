@@ -152,6 +152,43 @@ def test_fine_bumps_on_a_plain_colour_reach_the_game():
     assert np.ptp(bumps[at[1], at[0] - 60:at[0] + 60, 0].astype(int)) > 150 and (np.abs(colour[at[1], at[0] - 60:at[0] + 60].astype(int) - 90) <= 1).all()
 
 
+def small(p):
+    """What the game gets of one piece."""
+    colour, normal, (uv,), facts = atlas.build([p])
+    assert np.isfinite(uv).all() and uv.min() >= 0 and uv.max() <= 1
+    return colour, normal, uv
+
+
+@pytest.mark.parametrize("name", ("Tiled", "Plain knit", "Knit"))
+def test_a_pattern_repeated_hundreds_of_times(tmp_path, name):
+    """github issue 2: a hat whose knit repeats 800 x 300 times asked for a picture of 2.9 TB."""
+    with open(os.path.join(HATS, "hat.glb"), "rb") as f:
+        doc, blob = gltf.document(f.read())
+    for m in doc["materials"]:
+        for ref in (m["pbrMetallicRoughness"].get("baseColorTexture"), m.get("normalTexture")):
+            if ref and "KHR_texture_transform" in ref.get("extensions", {}):
+                ref["extensions"]["KHR_texture_transform"]["scale"] = [26000.0, 10000.0]  # of a picture of 64 pixels: as many as 814 x 314 of one of 2048
+    at = tmp_path / "hat.glb"
+    at.write_bytes(gltf._pack(doc, bytes(blob)))
+    o = source.load(str(at), f"^{name}$")
+    look = o.look[0]
+    colour, normal, uv = small(atlas.Part(o.textures[0], look.normal, look.normal_scale, o.uvs, o.faces, .1))
+    if name == "Tiled":  # so fine that only its mean can be seen
+        assert np.abs(colour[200:1800, 200:1800].reshape(-1, 3).mean(0) - hats()[0].reshape(-1, 3).mean(0)).max() < 12
+
+
+def test_stray_coordinates_dont_take_the_room():
+    n = 9
+    g = np.stack(np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n)), -1).reshape(-1, 2)
+    f = np.array([[y * n + x + a for a in t] for y in range(n - 1) for x in range(n - 1) for t in ((0, 1, n), (1, n + 1, n))])
+    img = np.zeros((256, 256, 4), np.uint8)
+    img[..., 0], img[..., 3] = np.arange(256), 255
+    for odd in ([[0, 0], [90000, 0], [0, 70000]], [[np.nan, 0], [np.inf, 1], [0, -np.inf]]):
+        colour, _, uv = small(atlas.Part(img, None, 1.0, np.concatenate([g, odd]), np.concatenate([f, [[n * n, n * n + 1, n * n + 2]]]), .1))
+        assert np.ptp(uv[:n * n], axis=0).min() > .1  # all of the picture is still there for the others
+        assert np.abs(look_at(colour, uv[:n * n])[1:-1, 0] - look_at(img[..., :3], g)[1:-1, 0]).reshape(-1)[np.tile(np.arange(n), n)[1:-1] % (n - 1) > 0].max() < 4
+
+
 def test_saved_for_blender_and_back(tmp_path):
     from junkyard import outfits
     o = outfits.OpenOutfit(os.path.join(HATS, "hat.glb"))

@@ -10,7 +10,10 @@ from PIL import Image
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
+from . import dress
+
 SIZE = 2048
+MOST = 1 << 26  # pixels of a repeating texture that are laid out side by side; more repeats are looked up one by one
 PAD = 6  # pixels round each rectangle that repeat its edge, so smaller sizes of the picture don't mix neighbours
 SMALLEST = 16
 
@@ -39,7 +42,7 @@ def _islands(n: int, faces: np.ndarray) -> np.ndarray:
 
 def _measure(p: Part) -> None:
     """Shift every island by whole textures into 0..1 where it fits, and find the rectangle in use."""
-    uv = np.asarray(p.uvs, np.float64)
+    uv = np.nan_to_num(np.asarray(p.uvs, np.float64), nan=0.0, posinf=0.0, neginf=0.0)
     lab = _islands(len(uv), p.faces)
     k = lab.max() + 1 if len(lab) else 0
     lo = np.full((k, 2), np.inf)
@@ -48,6 +51,14 @@ def _measure(p: Part) -> None:
     np.maximum.at(hi, lab, uv)
     shift = np.where(np.isfinite(lo), np.floor(lo + 1e-6), 0)
     p.moved = uv - shift[lab]
+    if k > 1:  # a few stray faces with coordinates all over the place would take the room of all the others: bring them back to size
+        reach = np.where(np.isfinite(lo), hi - lo, 0).max(1)
+        of = np.sort(reach[lab[p.faces[:, 0]]])
+        most = max(float(of[int(0.9 * (len(of) - 1))]), 1.0)
+        stray = reach > max(16.0, 8 * most)
+        if stray.any():
+            start, by = np.where(np.isfinite(lo), lo - shift, 0), np.where(stray, most / np.maximum(reach, 1e-9), 1.0)
+            p.moved = start[lab] + (p.moved - start[lab]) * by[lab][:, None]
     used = np.unique(p.faces)
     p.low, p.high = p.moved[used].min(0), p.moved[used].max(0)
     # a texel round it, so the edge samples have neighbours
@@ -124,6 +135,8 @@ def _crop(img: np.ndarray, low, high, w: int, h: int) -> np.ndarray:
     H, W = img.shape[:2]
     x0, y0, x1, y1 = low[0] * W, low[1] * H, high[0] * W, high[1] * H
     ix0, iy0, ix1, iy1 = (int(np.floor(x0)) - 1, int(np.floor(y0)) - 1, int(np.ceil(x1)) + 1, int(np.ceil(y1)) + 1)
+    if (ix1 - ix0) * (iy1 - iy0) > MOST:  # a small pattern repeated hundreds of times
+        return dress._spread(img, np.array([[1.0, 0, 0], [0, 1.0, 0]]), np.asarray(low, np.float64), np.asarray(high, np.float64), w, h)
     tile = img[np.arange(iy0, iy1) % H][:, np.arange(ix0, ix1) % W]
     box = (x0 - ix0, y0 - iy0, x1 - ix0, y1 - iy0)
     return np.asarray(Image.fromarray(tile).resize((w, h), Image.LANCZOS if w * h < tile.size / 3 else Image.BICUBIC,

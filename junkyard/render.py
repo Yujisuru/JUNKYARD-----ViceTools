@@ -462,7 +462,7 @@ class Run:
         self.most = workers or max(1, min(cores // 4, 6))  # at once; begins with two, and goes up and down with the free memory
         self.workers = workers or min(self.most, 2)
         self.steady = bool(workers)
-        self.times: list[float] = []
+        self.times: list[float] = [r["seconds"] for r in self.book.rows.values() if r.get("state") == "ok" and isinstance(r.get("seconds"), (int, float))][-20:]  # what an earlier run needed
         self.bad: list[tuple[str, str]] = []
         self.changed = time.monotonic()
         self.stop = threading.Event()
