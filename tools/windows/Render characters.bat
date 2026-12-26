@@ -10,7 +10,7 @@ rem
 rem   1. It finds Mandy first and checks that she comes out right.
 rem   2. It tests a few characters of other kinds and measures how long one takes.
 rem   3. Then it does everyone, the story's characters first, in medium quality. It stops after 12 hours at
-rem      the latest: when the rest wouldn't fit into that, it is made lighter.
+rem      the latest; start it again for the rest.
 rem
 rem  Closing the window stops it. Start it again and it goes on where it was. Everything goes into the
 rem  Renders folder here, and JUNKYARD and ViceTools 0.25 or newer show the pictures. Nothing is sent anywhere, and your

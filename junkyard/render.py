@@ -20,6 +20,8 @@ import threading
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
+from PIL import Image
+
 from . import __version__, game, gltf, people, project, six, studio, system
 
 FIRST = "cs_mandy"
@@ -35,6 +37,7 @@ LEVELS = {  # what "medium" and "light" mean. bake: SixNG's own size for picture
     "medium": {"bake": "1k", "side": 512, "whole": (560, 840), "face": (448, 448), "cards": 600, "points": 8, "lod": 0},
     "light": {"bake": "1k", "side": 256, "whole": (400, 600), "face": (320, 320), "cards": 350, "points": 6, "lod": 1},
 }
+ORDER = tuple(LEVELS)  # the best first
 
 
 class Halt(Exception):
@@ -199,6 +202,7 @@ class Book:
         except (OSError, ValueError, KeyError, AttributeError):
             self.rows = {}
         self.game, self.saved = game_size, 0.0
+        self.level = "light"  # what is asked for now: what was made in a lighter quality is made anew
         self.cards = False  # whether the SixNG in use joins strands: then what an older one made is made anew
 
     def at(self, *n: str) -> str:
@@ -206,7 +210,17 @@ class Book:
 
     def done(self, key: str) -> bool:
         r = self.rows.get(key)
-        return bool(r) and (r.get("state") in ("child", "none") or r.get("state") == "ok" and r.get("v", 1) >= MAKER and (r.get("cards", True) or not self.cards) and all(os.path.isfile(self.at(f)) for f in r.get("files", {}).values()))
+        return bool(r) and (r.get("state") in ("child", "none") or r.get("state") == "ok" and r.get("v", 1) >= MAKER and (r.get("cards", True) or not self.cards) and all(os.path.isfile(self.at(f)) for f in r.get("files", {}).values()) and ORDER.index(self._level(r)) <= ORDER.index(self.level))
+
+    def _level(self, r: dict) -> str:
+        """The quality it was made in, by the size of its portrait where the list doesn't say."""
+        if r.get("level") not in LEVELS:
+            try:
+                with Image.open(self.at(next(r["files"][k] for k in ("face", "front") if k in r["files"]))) as im:
+                    r["level"] = next((n for n in ORDER if im.width >= LEVELS[n]["face"][0]), "light")
+            except (OSError, StopIteration, KeyError):
+                r["level"] = self.level
+        return r["level"]
 
     def put(self, key: str, row: dict) -> None:
         with self.lock:
@@ -383,7 +397,7 @@ def character(mk: Maker, book: Book, model: str, known: tuple[str, str] | None, 
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     head = next((p[1] for p in parts if p[0] == "head"), "")
-    return {"state": "ok", "v": MAKER, "cards": mk.cards, "model": model, "name": name, "kind": "Story" if kind in ("cast", "monster") else "People", "hash": hash_of(model), "look": k, "looks": len(looks), "note": "" if clothed else "portrait only",
+    return {"state": "ok", "v": MAKER, "cards": mk.cards, "level": mk.level, "model": model, "name": name, "kind": "Story" if kind in ("cast", "monster") else "People", "hash": hash_of(model), "look": k, "looks": len(looks), "note": "" if clothed else "portrait only",
             "head": head, "where": where.get(head, ""), "clothes": [p[1] for p in parts if not six.is_skin(p) and p[1]], "codes": [p[2] for p in parts if p[2] and p[2] != "0" and not six.is_skin(p)],
             "hair": next((p[1] for p in parts if p[0] == "hair"), ""), "files": files}
 
@@ -425,7 +439,7 @@ def hairstyle(mk: Maker, book: Book, guid: str, worn: dict, where: dict) -> dict
         n = sum(len(m.faces) for m in strands)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    return {"state": "ok", "v": MAKER, "cards": mk.cards, "guid": guid, "name": worn["name"], "model": worn["part"], "hash": worn["item"], "kind": worn["kind"], "who": worn["who"], "wearers": worn["wearers"], "note": f"{n:,} triangles", "triangles": n,
+    return {"state": "ok", "v": MAKER, "cards": mk.cards, "level": mk.level, "guid": guid, "name": worn["name"], "model": worn["part"], "hash": worn["item"], "kind": worn["kind"], "who": worn["who"], "wearers": worn["wearers"], "note": f"{n:,} triangles", "triangles": n,
             "where": where.get(worn["part"], ""), "files": files}
 
 
@@ -441,6 +455,7 @@ class Run:
             self.book.rows = {}
         shutil.rmtree(self.book.at(".work"), ignore_errors=True)  # left by a run that was cut off
         self.mk = Maker(x, self.book.folder, level)
+        self.book.level = level
         v = x.version()
         self.mk.cards = self.book.cards = not v or v >= CARDS
         cores = os.cpu_count() or 1
@@ -496,10 +511,6 @@ class Run:
                     key, name, make = todo[at[0]]
                     at[0] += 1
                     n = at[0]
-                    left, room = len(todo) - n, self.end - time.monotonic()
-                    if n % 25 == 0 and self.mk.level != "light" and self.pace(self.workers) * left > room * 1.05 and self.settled():
-                        self.mk.level = "light" if self.mk.level == "medium" else "medium"
-                        say(f"\n  This would take longer than the {self.hours:g} hours, so the rest is made in {self.mk.level} quality.")
                 row = self.one(key, make)
                 with lock:
                     mark = {"ok": "ok", "child": "left out", "none": "nothing to show"}.get(row["state"], "failed")
@@ -519,10 +530,6 @@ class Run:
                 t.join(20)
             raise
         say(f"\n  {at[0]} done in {clock(time.monotonic() - began)}.")
-
-    def settled(self) -> bool:
-        """Whether the number of lanes has had its time to grow, so that the pace says something."""
-        return self.steady or self.workers >= self.most or time.monotonic() - self.changed > 240
 
     def balance(self) -> None:
         """One more at a time while memory is plenty, one less when it runs short. Each change is given a minute, to see what it needs."""
@@ -562,15 +569,11 @@ class Run:
             raise Halt("Most of the tests failed, so the long run wasn't started. Send the lines above to the Discord or as a GitHub issue.")
 
     def plan(self, left: int) -> None:
-        """How long the rest takes; a lighter quality when it wouldn't fit."""
+        """How long the rest takes. The quality stays what was asked for: SixNG needs most of the time, whatever it is."""
         room, need = self.end - time.monotonic(), self.pace(self.workers if self.steady else min(self.most, 3)) * left
-        if need > room and self.mk.level != "light":
-            self.mk.level = "light"
-            say(f"\nIn full quality the other {left} would take {clock(need)}. They are made in light quality, to fit into the {self.hours:g} hours.")
-        else:
-            say(f"\n{left} to go, in {self.mk.level} quality: about {clock(min(need, room))}.")
-        if need > room * 2.2:
-            say("Not all of them will fit. Start this again afterwards: it goes on where it stopped.")
+        say(f"\n{left} to go, in {self.mk.level} quality: about {clock(need)}.")
+        if need > room:
+            say(f"It stops after {self.hours:g} hours, with the most important ones done. Start it again then: it goes on where it stopped.")
         size = [sum(os.path.getsize(self.book.at(f)) for f in r["files"].values() if os.path.isfile(self.book.at(f))) for r in self.book.rows.values() if r.get("state") == "ok"]
         want = (statistics.mean(size) if size else 0) * left
         free = shutil.disk_usage(self.book.folder).free

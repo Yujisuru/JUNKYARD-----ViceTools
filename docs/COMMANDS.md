@@ -352,7 +352,7 @@ junkyard render characters --only "mandy|cal" --test
 |---|---|
 | `--out FOLDER` | Where they go. Usually `Renders` in JUNKYARD's folder. |
 | `--hours N` | The longest it may take. 12 when you don't say. |
-| `--quality low, medium, high` | medium when you don't say. When the time wouldn't be enough, the rest is made lighter. |
+| `--quality low, medium, high` | medium when you don't say. A better quality than last time makes them anew. |
 | `--only WORDS` | Only those whose name or model fits (a regular expression). |
 | `--test` | Only the test runs. |
 | `--workers N` | How many at once. It picks what your computer can do. |

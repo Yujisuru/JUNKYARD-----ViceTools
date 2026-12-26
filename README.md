@@ -221,7 +221,7 @@ best 0.55 or newer, chosen in JUNKYARD's Setup.
 | `Render hairstyles.bat` | Every hairstyle: front, back, and a `.glb` of the hair alone, its strands joined into flat pieces |
 
 1. **Test runs first.** It finds Mandy, checks that she comes out right, then tries characters of other kinds.
-2. **It tells you how long everything takes** and how much room it needs. When that would be over 12 hours, it makes the rest lighter.
+2. **It tells you how long everything takes** and how much room it needs. On a gaming PC, everybody takes about half a day. It stops after 12 hours at the latest, the story's characters first.
 3. **Leave it running.** You can use the computer. Close the window to stop, and start it again to go on from there.
 4. **Look at them:** `Renders`, then `characters`, then `characters.html`. Names, hashes and places are in `characters.csv` too. ViceTools' library and JUNKYARD's
    Characters tab show the pictures by themselves.

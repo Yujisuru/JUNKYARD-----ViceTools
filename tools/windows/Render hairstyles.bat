@@ -9,8 +9,8 @@ rem  front and one from the back, and a list with the hashes and who wears it.
 rem
 rem  In the game each hair is a strand of its own, tens of thousands for one style. Here the strands of a
 rem  lock are merged into one flat card with a picture of hair on it (SixNG 0.55 or newer): a few hundred
-rem  cards for a style. That keeps the files small and the pictures quick. Quality: medium, or light when the
-rem  rest wouldn't fit into 12 hours.
+rem  cards for a style. That keeps the files small and the pictures quick. Quality: medium. It stops after
+rem  12 hours at the latest; start it again for the rest.
 rem
 rem  It begins with a few test runs. Closing the window stops it; start it again and it goes on. Everything
 rem  goes into the Renders folder here. Nothing is sent anywhere, and your game's files are only read.

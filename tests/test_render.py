@@ -100,6 +100,20 @@ def test_an_older_sixng(place, monkeypatch, capsys):
     assert go(place, "characters", "--only", "mandy") == 0 and asked() == n + 1
 
 
+def test_a_better_quality_makes_them_anew(place):
+    asked = lambda: (place / "data" / "sixng" / "asked.txt").read_text("utf-8").count("outfit cs_mandy")  # noqa: E731
+    at = place / "out" / "characters" / "list.json"
+    assert go(place, "characters", "--only", "mandy") == 0
+    n = asked()
+    d = json.loads(at.read_text("utf-8"))
+    assert d["rows"]["cs_mandy"].pop("level") == "light"
+    at.write_text(json.dumps(d), "utf-8")  # as the first version wrote it, without the quality
+    assert go(place, "characters", "--only", "mandy") == 0 and asked() == n
+    assert go(place, "characters", "--only", "mandy", "--quality", "medium") == 0 and asked() == n + 1
+    assert Image.open(place / "out" / "characters" / "cs_mandy.webp").size == (560, 840)
+    assert go(place, "characters", "--only", "mandy", "--quality", "medium") == 0 and go(place, "characters", "--only", "mandy", "--quality", "low") == 0 and asked() == n + 1
+
+
 def test_it_doesnt_start_when_mandy_fails(place, monkeypatch, capsys):
     real = six.Six.run
     monkeypatch.setattr(six.Six, "run", lambda self, *a, **k: real(self, *a, **k) if a[0] != "outfit" else (_ for _ in ()).throw(six.SixError("no.")))
