@@ -101,7 +101,10 @@ def papers(out: str, system: str) -> None:
 
 
 def icon(name: str) -> Image.Image:
-    """The biggest picture in the Windows icon."""
+    """The program's icon, large."""
+    big = os.path.join(root, "tools", "icons", name.lower() + ".png")
+    if os.path.isfile(big):
+        return Image.open(big).convert("RGBA")
     i = Image.open(os.path.join(root, "tools", "windows", {"JUNKYARD": "icon.ico", "ViceTools": "vicetools.ico"}[name]))
     i.size = max(i.info["sizes"])
     return i.convert("RGBA")

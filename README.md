@@ -1,4 +1,4 @@
-<p align="center"><img src="junkyard/web/logo.svg" width="72" alt=""> <img src="vicetools/web/logo.svg" width="72" alt=""></p>
+<p align="center"><img src="junkyard/web/logo.svg" width="96" alt="JUNKYARD's logo: a crane's hook in neon, shaped like a J, over stacks of old cars at sunset"> &nbsp; <img src="vicetools/web/logo.svg" width="96" alt="ViceTools' logo: a neon V whose right arm is a sewing needle, between palm trees at sunset"></p>
 <h1 align="center">JUNKYARD + ViceTools</h1>
 <p align="center"><b>Put VRChat, Sims 4, Cyberpunk 2077 clothes (and clothes you make yourself) into GTA VI, in place of clothes the game already has.</b></p>
 <p align="center">

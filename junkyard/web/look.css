@@ -11,7 +11,7 @@ body.jy, body.vt {
 }
 .main { background: var(--ny-go); color: #16051a; box-shadow: 0 4px 22px -8px rgb(255 61 154 / .7); } .main:hover:not(:disabled) { background: linear-gradient(100deg, #ff5dab, #c077f6 52%, #62daf4); }
 .main:disabled { box-shadow: none; }
-.logo b { color: var(--ny-pink); }
+.logo b { color: var(--ny-pink); text-shadow: 0 0 16px color-mix(in oklab, var(--ny-pink) 60%, transparent); }
 .social:hover { color: var(--ny-cyan); }
 
 /* the steps along the top */

@@ -245,7 +245,7 @@ def test_only_its_own_window_may_ask(tools):
         assert tools.ask("/api/project?" + urlencode({"id": bad}))[0] in (400, 404)
     assert tools.ask("/api/picture.png?" + urlencode({"id": tools.new()["id"], "name": "../project"}))[0] in (400, 404)
     c = http.client.HTTPConnection("127.0.0.1", tools.port)
-    for path in ("/app.js", "/stage.js", "/style.css", "/app.css", "/tools.svg", "/icons.svg", "/wardrobe.json", "/shapes.js", "/logo.svg", "/shapes.css", "/tokens.css"):
+    for path in ("/app.js", "/stage.js", "/style.css", "/app.css", "/tools.svg", "/icons.svg", "/wardrobe.json", "/shapes.js", "/logo.svg", "/icon.svg", "/shapes.css", "/tokens.css"):
         c.request("GET", path, headers={"Cookie": tools.cookie})
         r = c.getresponse()
         assert r.status == 200 and r.read(), path

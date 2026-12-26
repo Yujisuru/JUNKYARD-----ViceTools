@@ -1,6 +1,6 @@
 /* ViceTools - GPL-3.0-or-later. What differs from JUNKYARD's window (app.css): three columns, the tools, and lagoon in place of orchid. */
 body.vt { --tube: var(--sg-lagoon); --tube-glow: var(--sg-glow-lagoon); grid-template-rows: auto minmax(0, 1fr) auto; }
-.vt .logo b { color: var(--sg-lagoon); }
+.vt .logo b { color: var(--sg-lagoon); text-shadow: 0 0 16px color-mix(in oklab, var(--sg-lagoon) 60%, transparent); }
 .desk { display: grid; grid-template-columns: 18.5rem minmax(20rem, 1fr) 21.5rem; gap: .75rem; min-block-size: 0; }
 .side.pick { padding: 0; gap: 0; overflow: hidden; }
 .side .tabs { padding-inline: .375rem; gap: 0; } .side .tabs button { padding-inline: .7rem; font-size: .9rem; }
