@@ -31,13 +31,14 @@ def built(tmp_path_factory):
 @pytest.fixture
 def run(built, tmp_path):
     mods, game, cache = tmp_path / "larp (ü)" / "mods", tmp_path / "GTA 6", tmp_path / "cache"
-    for d in (mods / "rpf" / "data" / "ui", game / "data" / "ui", game / "pack" / "data" / "ui", game / "copy", cache):
+    for d in (mods / "rpf" / "data" / "ttdb" / "peds", game / "data" / "ttdb" / "peds", mods / "rpf" / "data" / "ui", game / "data" / "ui", game / "pack" / "data" / "ui", game / "copy", cache):
         d.mkdir(parents=True)
 
     def go(how="late", title="title.dll", helper=True, rebuilt=True, exe="game_scarlett_master.exe", **env):
         for d, who in ((game, "the game's"), (mods / "rpf", "ours")):
             (d / "packs.rpf").write_text(f"{who}: packs")
             (d / "data" / "ui" / "a.ttpf").write_text(f"{who}: store")
+            (d / "data" / "ttdb" / "peds" / "ttdb_peds_3_3.ttpf").write_text(f"{who}: pictures")
             (d / "cut.rpf").write_bytes(b"the game's: cut" if d == game else bytes(5000))
         (game / "pack" / "data" / "ui" / "a.ttpf").write_text("the game's: other store")
         (game / "common.rpf").write_text("the game's: common")
@@ -67,13 +68,24 @@ def test_mods_after_the_game(run):
     got, log, mods = run()
     for k in ("packs", "packs, long path", "packs, other letters", "packs, through a dot", "packs, CreateFile2"):
         assert got[k] == OURS, k
-    assert got["signature looked at"] == "0" and got["size"] == str(len(OURS)) and got["store"] == "ours: store"
+    assert got["signature looked at"] == "0" and got["size"] == str(len(OURS)) and got["store"] == "ours: store" and got["pictures"] == "ours: pictures"
     assert got["packs, to write"] == got["packs, when ours is gone"] == "the game's: packs"
     assert (got["store of the same name"], got["untouched"], got["another folder's packs"], got["cut off"]) == ("the game's: other store", "the game's: common", "a copy", "the game's: cut")
-    assert "too late for vicerpf's loader. 2 rebuilt files:" in log and "\n  packs.rpf\n" in log and "not used, it is empty or cut off: cut.rpf" in log and "ready: " in log and "did not open (error 2): the game gets its own" in log
+    assert "too late for vicerpf's loader. 3 rebuilt files:" in log and "\n  packs.rpf\n" in log and "not used, it is empty or cut off: cut.rpf" in log and "ready: " in log and "did not open (error 2): the game gets its own" in log
     from junkyard import launchers
     x = launchers.loader_said(str(mods))
-    assert x["packs"] and x["opened"] and not x["refused"] and not x["late"]
+    assert x["packs"] and x["opened"] and not x["refused"] and not x["late"] and not x["left"]
+
+
+@pytest.mark.parametrize("letter", ["x", "\\", "1"])
+def test_what_the_launcher_left_in_its_memory(run, letter):
+    """Issue 2 on GitHub: under larp-more-better the clothes had other clothes' pictures. The helper took what was left on the stack for a
+    path that was too long and passed over the folder with the pictures, or over everything, by chance."""
+    got, log, mods = run(LEFT=letter)
+    assert got["packs"] == OURS and got["pictures"] == "ours: pictures" and "  data\\ttdb\\peds\\ttdb_peds_3_3.ttpf\n" in log and "too long" not in log
+    (mods / "rpf" / "data" / "more.ttpf").write_text("new since then")
+    from junkyard import launchers
+    assert launchers.loader_said(str(mods))["left"] == ["data\\more.ttpf"]
 
 
 def test_the_program_has_another_name(run):

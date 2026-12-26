@@ -330,7 +330,8 @@ class OpenOutfit:
                     at["JOINTS_0"], at["WEIGHTS_0"] = w._acc(weights[0][used], "VEC4", 5123, 34962), w._acc(weights[1][used], "VEC4", 5126, 34962)
                 look = o.look[t] if t < len(o.look) else None
                 w.doc["materials"].append({"name": mat, "doubleSided": bool(look is None or look.double_sided), "alphaMode": "BLEND" if look and look.see_through else "OPAQUE",
-                                           "pbrMetallicRoughness": {"metallicFactor": 0.0, "roughnessFactor": 0.9, "baseColorTexture": {"index": w._image(png_bytes(o.textures[t]))}}})
+                                           "pbrMetallicRoughness": {"metallicFactor": 0.0, "roughnessFactor": 0.9, "baseColorTexture": {"index": w._image(png_bytes(o.textures[t]))}},
+                                           **({"normalTexture": {"index": w._image(png_bytes(look.normal)), "scale": round(float(look.normal_scale), 3)}} if look and look.normal is not None else {})})
                 prim = {"attributes": at, "indices": w._acc(back.reshape(-1, 1).astype(np.uint32), "SCALAR", 5125, 34963), "material": len(w.doc["materials"]) - 1}
                 if o.shapes:
                     prim["targets"] = []
@@ -361,7 +362,7 @@ class OpenOutfit:
         if max(img.size) > side:
             img = img.resize((max(1, img.width * side // max(img.size)), max(1, img.height * side // max(img.size))), Image.LANCZOS)
         buf = io.BytesIO()
-        if np.asarray(img)[..., 3].min() >= 250:
+        if rgba.shape[2] == 3 or np.asarray(img)[..., 3].min() >= 250:
             img.convert("RGB").save(buf, "JPEG", quality=88)
         else:
             img.save(buf, "PNG", compress_level=1)

@@ -40,6 +40,13 @@ static void load_mods(const wchar_t *mods) { /* every .dll and .asi, in the orde
     qsort(names, n, sizeof *names, cmp);
     for (i = 0; i < n; i++) { _snwprintf(p, 1100, L"%ls\\%ls", mods, names[i]); printf("mod %ls: %s\n", names[i], LoadLibraryW(p) ? "loaded" : "not loaded"); }
 }
+static __attribute__((noinline)) void used_stack(void) { /* a real launcher has done a lot before it loads the mods: its stack isn't empty */
+    volatile unsigned char old[200000];
+    size_t i;
+    char left[8] = "x";
+    GetEnvironmentVariableA("LEFT", left, 8);
+    for (i = 0; i < sizeof old; i++) old[i] = (unsigned char)left[0];
+}
 static DWORD WINAPI work(void *x) { /* the launcher's other threads go on opening files meanwhile */
     (void)x;
     while (!stop) { HANDLE h = create(busy_file, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); tried++; if (h == INVALID_HANDLE_VALUE) failed++; else CloseHandle(h); }
@@ -58,6 +65,7 @@ int wmain(int n, wchar_t **a) {
     *wcsrchr(game, L'\\') = 0;
     t = CreateThread(NULL, 0, work, NULL, 0, NULL);
     if (!wcscmp(a[2], L"late")) image = LoadLibraryExW(a[3], NULL, 0);
+    used_stack();
     load_mods(a[4]);
     if (!wcscmp(a[2], L"early")) image = LoadLibraryExW(a[3], NULL, 0);
     Sleep(30);
@@ -71,6 +79,7 @@ int wmain(int n, wchar_t **a) {
     open("packs, through a dot", L"", L"\\.\\packs.rpf", GENERIC_READ);
     open("packs, to write", L"", L"\\packs.rpf", GENERIC_READ | GENERIC_WRITE);
     open("store", L"", L"\\data\\ui\\a.ttpf", GENERIC_READ);
+    open("pictures", L"", L"\\data\\ttdb\\peds\\ttdb_peds_3_3.ttpf", GENERIC_READ);
     open("store of the same name", L"", L"\\pack\\data\\ui\\a.ttpf", GENERIC_READ);
     open("untouched", L"", L"\\common.rpf", GENERIC_READ);
     open("another folder's packs", L"", L"\\copy\\packs.rpf", GENERIC_READ);

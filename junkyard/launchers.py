@@ -464,16 +464,32 @@ def loader_said(mods: str) -> dict | None:
     said = more if helped else text
     return {"when": max(when, ours) if helped else when, "packs": bool(re.search(r"^  packs\.rpf\s*$", said, re.M | re.I)), "opened": bool(re.search(r"^open [^\n]*packs\.rpf\s*\n\s*-> ", said, re.M | re.I)),
             "refused": bool(re.search(r"signature switch(?: not found|: unexpected bytes|: VirtualProtect failed)|the game keeps its own files", said)),
-            "late": not helped and "loader notification: registered" in text and not re.search(r"^game image at|own executable", text, re.M)}
+            "late": not helped and "loader notification: registered" in text and not re.search(r"^game image at|own executable", text, re.M),
+            "left": _left(mods, more) if helped else []}
+
+
+def _left(mods: str, said: str) -> list[str]:
+    """Rebuilt files that lie in the mods folder and that our helper didn't find when the game started. Up to 0.24.1 it could pass over
+    folders, by what the launcher had left in its memory: the clothes were there, and their pictures stayed the game's own."""
+    listed = {x.strip().replace("/", "\\").lower() for x in re.findall(r"^  (?!->)([^\n]+?)\s*$", said, re.M)}
+    refused = {x.strip().replace("/", "\\").lower() for x in re.findall(r"^(?:not used, it is empty or cut off: |too many files: )([^\n]+?)(?: is left out)?\s*$", said, re.M)}
+    top, out = os.path.join(mods, "rpf"), []
+    for at, dirs, names in os.walk(top):
+        if at[len(top):].count(os.sep) >= 8:
+            dirs.clear()
+        out += [os.path.relpath(os.path.join(at, n), top).replace("/", "\\") for n in names if n.lower().endswith((".rpf", ".ttpf"))]
+    return sorted(n for n in out if n.lower() not in listed | refused)[:20]
 
 
 def seen(mods: str | None, since: float, rows: list[Spot]) -> dict:
     """Whether the game has read what was installed in `mods` at `since`: {"state", "when", "name", "mods"}.
-    read; refused; late (see loader_said); stopped (the loader ran, the game never got to the archive); empty (it ran and our archive
+    read; part (it read the clothes, and some of their files were left out: "left"); refused; late (see loader_said); stopped (the loader ran, the game never got to the archive); empty (it ran and our archive
     wasn't there); ignored (the launcher used this folder and left the loader out); elsewhere (the game ran with another folder); waiting."""
     got = loader_said(mods) if mods else None
     if got and got["when"] > since:
         state = "empty" if not got["packs"] else "refused" if got["refused"] else "read" if got["opened"] else "late" if got["late"] else "stopped"
+        if state == "read" and got["left"]:
+            return {"state": "part", "when": int(got["when"]), "left": got["left"]}
         return {"state": state, "when": int(got["when"])}
     for s in rows:
         if s.ran > since:

@@ -455,9 +455,10 @@ class App:
                 used, inv = np.unique(p.faces[m], return_inverse=True)
                 look = p.looks[t] if t < len(p.looks) else None
                 pic = o.picture(p.texture_names[t], p.textures[t])
+                bump = o.picture(f"{p.texture_names[t]} (bumps)", look.normal) if look and look.normal is not None else None
                 see = bool(look and look.see_through)
                 w.add_mesh(p.name, pos[used], inv.reshape(-1, 3), [p.uvs[used]], normals=nrm[used], png=pic, double_sided=bool(two),
-                           alpha="BLEND" if see else "OPAQUE" if pic[:2] == b"\xff\xd8" else "MASK")
+                           alpha="BLEND" if see else "OPAQUE" if pic[:2] == b"\xff\xd8" else "MASK", normal_png=bump, bumps=look.normal_scale if bump else 1.0)
         return w.bytes()
 
     def weights_glb(self, s: dict) -> bytes:
@@ -839,10 +840,13 @@ class App:
         p = self.project
         inst = p.installed
         same = bool(inst) and inst.get("signature") == p.signature()
+        older = bool(inst) and inst.get("fitting") != fitting.VERSION
+        if older and inst.get("fitting") == 4:  # nothing changed for the other kinds of outfit
+            older = any(p.outfit(s["outfit"])["path"].lower().endswith((".glb", ".vrm")) for s in p.showing())
         return {"version": __version__, "settings": p.settings, "outfits": [{**o, "set": p.mod(o["id"]), "missing": not os.path.exists(o["path"])} for o in p.outfits], "swaps": p.swaps, "effective": p.effective(),
                 "collections": [{"id": c["id"], "name": c["name"], "swaps": len(c["swaps"])} for c in p.collections], "collection": p.current, "pack": p.collection.get("pack"), "data": self.folder, "own": sorted(own := garments.own_pictures(self.own_pictures)), "own_files": len(set(own.values())), "updater": not system.MAC and os.path.isfile(os.path.join(ROOT, UPDATER)),
                 "job": self.job.row() if self.job else None, "system": system.NAME, "menu": system.NAME == "linux" and os.path.isfile(os.path.join(ROOT, "JUNKYARD")),
-                "installed": {**{k: inst[k] for k in ("when", "swaps", "collection") if k in inst}, "current": same and inst.get("fitting") == fitting.VERSION, "refit": same and inst.get("fitting") != fitting.VERSION, "seen": self.seen()} if inst else None}
+                "installed": {**{k: inst[k] for k in ("when", "swaps", "collection") if k in inst}, "current": same and not older, "refit": same and older, "seen": self.seen()} if inst else None}
 
     def set_settings(self, d: dict) -> dict:
         s = self.project.settings
@@ -927,7 +931,7 @@ class App:
                 rep = json.load(f)
             rows.append("Last build:")
             rows.append(f"  lists of hidden skin: {json.dumps(rep.get('picture', {}).get('hide_lists'))}")
-            rows += [f"  {s['label']}: {json.dumps({k: s.get(k) for k in ('garments', 'models', 'moves', 'others', 'changed', 'notes')})}" for s in rep.get("swaps", [])] + [f"  {w}" for w in rep.get("warnings", [])]
+            rows += [f"  {s['label']}: {json.dumps({k: s.get(k) for k in ('garments', 'models', 'moves', 'others', 'changed', 'notes', 'pictures')})}" for s in rep.get("swaps", [])] + [f"  {w}" for w in rep.get("warnings", [])]
         except (OSError, ValueError, KeyError, TypeError):
             pass
         if self.job:

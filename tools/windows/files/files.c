@@ -90,12 +90,13 @@ static wchar_t *copy_of(const wchar_t *s) {
 }
 
 static void find_files(const wchar_t *root, const wchar_t *below, int deep) {
-    wchar_t p[PATHS], b[PATHS];
+    wchar_t p[PATHS] = {0}, b[PATHS] = {0}; /* zeros: what other code left on the stack must not count as a path that is too long */
     WIN32_FIND_DATAW d;
     HANDLE h;
-    if (_snwprintf(p, PATHS, L"%ls%ls\\*", root, below) < 0 || p[PATHS - 1]) return;
+    int n = _snwprintf(p, PATHS - 1, L"%ls%ls\\*", root, below);
+    if (n < 0 || n >= PATHS - 1) { note(L"not looked into, its path is too long: %ls", *below ? below + 1 : L"rpf"); return; }
     h = FindFirstFileW(p, &d);
-    if (h == INVALID_HANDLE_VALUE) return;
+    if (h == INVALID_HANDLE_VALUE) { if (*below) note(L"not looked into (error %lu): %ls", GetLastError(), below + 1); return; }
     do {
         size_t n = wcslen(d.cFileName);
         if (!wcscmp(d.cFileName, L".") || !wcscmp(d.cFileName, L"..")) continue;
@@ -350,7 +351,7 @@ static void find_game_folder(void) { /* the folder of the program on the launche
 }
 
 static void start(void) {
-    wchar_t p[PATHS + 32];
+    wchar_t p[PATHS + 32] = {0};
     uint8_t *game, *check = NULL;
     void **slots[4];
     int i, sign;

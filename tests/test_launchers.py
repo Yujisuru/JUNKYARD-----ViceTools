@@ -448,3 +448,26 @@ def test_one_folder_written_in_two_ways(page, windows_names, tmp_path):  # noqa:
         assert not j["error"]
     assert game.has_mod(str(real)) and j["result"]["warnings"] == [w for w in j["result"]["warnings"] if "older copy" not in w]
     assert [x["used"] for x in page.ok("/api/status?fresh")["spots"] if "Real" in x["mods"] or "Link" in x["mods"]] == [True]
+
+
+def test_pictures_left_out(page, windows_names, tmp_path):  # noqa: F811
+    """What the log of issue 2 says: the helper gave the game packs.rpf, and the pictures lay beside it."""
+    env, local, _ = windows_names
+    mods, now = local / "larp-more-better" / "mods", time.time()
+    for n in ("packs.rpf", "data/ttdb/peds/ttdb_peds_3_3.ttpf", "cut.rpf", "notes.txt"):
+        touch(mods / "rpf" / n, "x")
+    said = "JUNKYARD-files 0.24.1\nnot used, it is empty or cut off: cut.rpf\nthe launcher started its mods after the game, too late for vicerpf's loader. {}\nthe game's folder: D:\\game\nready: x\nopen D:\\game\\packs.rpf\n  -> D:\\mods\\rpf\\packs.rpf\n"
+    touch(mods / "JUNKYARD-files.log", said.format("1 rebuilt files:\n  packs.rpf"), when=now)
+    got = launchers.seen(str(mods), now - 100, [])
+    assert got["state"] == "part" and got["left"] == ["data\\ttdb\\peds\\ttdb_peds_3_3.ttpf"]
+    page.app.project.installed = {"when": int(now - 100), "signature": page.app.project.signature(), "collection": "", "swaps": [], "mods": str(mods), "fitting": 4}
+    st = page.ok("/api/state")["installed"]
+    assert st["seen"]["state"] == "part" and st["current"] and not st["refit"]  # nothing from a .glb: no need to install again
+    touch(mods / "JUNKYARD-files.log", said.format("2 rebuilt files:\n  data\\ttdb\\peds\\ttdb_peds_3_3.ttpf\n  packs.rpf"), when=now)
+    assert launchers.seen(str(mods), now - 100, [])["state"] == "read"
+    # swaps from a .glb look better when they are installed again
+    oid = page.ok("/api/import", {"path": os.path.join(HERE, "data", "glb", "hat.glb")})["outfits"][0]["id"]
+    page.ok("/api/swap", {"outfit": oid, "mesh": "Knit", "who": "lucia", "fit": "Hat", "piece": "Knit", "slot": "Hat", "garment": "L:hat_fr1_001:x", "gta": "A hat", "gta_model": "hat_fr1_001", "items": ["98a3197b"]})
+    page.app.project.installed["signature"] = page.app.project.signature()
+    st = page.ok("/api/state")["installed"]
+    assert st["refit"] and not st["current"]

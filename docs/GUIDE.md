@@ -228,6 +228,10 @@ into the mods folder with your swaps and takes it out with "Undo in game"; Setup
 
 The bar at the bottom says whether your game read the swaps, from the logs that the launchers and vicerpf's mod loader write.
 
+- **"... without the pictures"**, or the clothes have the right shape and the surface of something else: close the game, open JUNKYARD once, and start the game
+  again. Up to 0.24.1 JUNKYARD's helper could leave the picture file out under larp-more-better.
+- **A piece from a `.glb` looks flat, or has no picture**: update to 0.24.2 or newer and press "Install again". It reads bumps, plain colours, Mapping nodes and WebP
+  pictures. Pictures as KTX2 can't be read: export the file with PNG or JPEG. A bump picture on another UV map than the colours is left out.
 - **"... ran without it"**: press **Fix it**. The swaps were in a mods folder that your launcher didn't use. See
   [Which mods folder](#which-mods-folder).
 - **On Linux** those are the same folders inside the launcher's Wine or Proton prefix: `%LOCALAPPDATA%` is

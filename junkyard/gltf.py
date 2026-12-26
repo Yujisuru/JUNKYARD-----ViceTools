@@ -58,6 +58,16 @@ def _read_glb(data: bytes) -> tuple[dict, bytes]:
     return doc, bin_
 
 
+def document(data: bytes) -> tuple[dict, bytes]:
+    """(what a .glb or .gltf file says, its numbers and pictures)."""
+    if data[:4] == b"glTF":
+        return _read_glb(data)
+    doc = json.loads(data.decode("utf-8"))
+    if not isinstance(doc, dict):
+        raise GltfError("not a .gltf file")
+    return doc, b""
+
+
 def _accessor(doc: dict, bin_: bytes, i: int) -> np.ndarray:
     a = doc["accessors"][i]
     ct = _CT[a["componentType"]]
@@ -314,7 +324,7 @@ class Writer:
 
     def add_mesh(self, name: str, positions, faces, uvs: list | None = None, normals=None,
                  png: bytes | None = None, color: tuple | None = None, colors=None, double_sided=True,
-                 alpha: str | None = None, normal_png: bytes | None = None, extras: dict | None = None) -> None:
+                 alpha: str | None = None, normal_png: bytes | None = None, extras: dict | None = None, bumps: float = 1.0) -> None:
         pos = np.asarray(positions, np.float32)
         at = {"POSITION": self._acc(pos, "VEC3", 5126, 34962, True)}
         if normals is not None:
@@ -332,7 +342,7 @@ class Writer:
             mat["pbrMetallicRoughness"]["baseColorTexture"] = {"index": self._image(png)}
             mat["alphaMode"] = alpha or "MASK"
         if normal_png is not None:
-            mat["normalTexture"] = {"index": self._image(normal_png)}
+            mat["normalTexture"] = {"index": self._image(normal_png), **({"scale": round(float(bumps), 3)} if bumps != 1 else {})}
         if extras:
             mat["extras"] = extras
         self.doc["materials"].append(mat)
@@ -362,37 +372,16 @@ class Writer:
 
 def material_images(path: str, what: str = "baseColorTexture") -> dict[int, bytes]:
     """Material index -> the bytes of its base-colour image (embedded, data URI, or a file beside it). what: or "normalTexture"."""
-    import base64
-    import os
+    from .dress import image_bytes
     with open(path, "rb") as f:
-        raw = f.read()
-    if raw[:4] == b"glTF":
-        doc, bin_ = _read_glb(raw)
-    else:
-        doc, bin_ = json.loads(raw.decode("utf-8")), b""
+        doc, bin_ = document(f.read())
     out: dict[int, bytes] = {}
     for i, m in enumerate(doc.get("materials", [])):
         t = m.get("normalTexture") if what == "normalTexture" else m.get("pbrMetallicRoughness", {}).get(what)
-        if t is None:
-            continue
         try:
-            img = doc["images"][doc["textures"][t["index"]]["source"]]
-        except (KeyError, IndexError):
+            data = image_bytes(doc, bin_, doc["images"][doc["textures"][t["index"]]["source"]], os.path.dirname(os.path.abspath(path)))
+        except (KeyError, IndexError, TypeError, ValueError, OSError):
             continue
-        data = None
-        if "bufferView" in img:
-            bv = doc["bufferViews"][img["bufferView"]]
-            o = bv.get("byteOffset", 0)
-            data = bin_[o:o + bv["byteLength"]]
-        elif "uri" in img:
-            uri = img["uri"]
-            if uri.startswith("data:"):
-                data = base64.b64decode(uri.split(",", 1)[1])
-            else:
-                p = os.path.join(os.path.dirname(path), uri)
-                if os.path.exists(p):
-                    with open(p, "rb") as f:
-                        data = f.read()
         if data:
             out[i] = data
     return out

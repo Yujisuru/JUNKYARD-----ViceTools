@@ -146,7 +146,7 @@ def build(g: game.Game, jobs: list[Job], folder: str, say=lambda step, text: Non
         mine = {i.lower() for i in j.items}
         others = [k.id for k in main.items_of(main.wearers(ps)) if k.id not in mine]
         rep.swaps.append({"label": j.label, "garments": len(goals), "colours": len(mine), "others": len(others), "wearers": [n for _m, n in j.wearers],
-                          "levels": fin.info["levels"], "notes": notes, "changed": did, "moves": moves.get(j.label), "models": [name for _p, name, _e in goals]})
+                          "levels": fin.info["levels"], "notes": notes, "pictures": j.prepared.pictures(), "changed": did, "moves": moves.get(j.label), "models": [name for _p, name, _e in goals]})
         hair = j.prepared.slot == "Hair"
         if hair:
             asked = main.hide_hair(ps)

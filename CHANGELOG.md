@@ -1,5 +1,15 @@
 # What changed
 
+## 0.24.2
+
+- **Fixed: wrong pictures on swaps under larp-more-better.** JUNKYARD's helper for launchers that start their mods late could pass over the file with the pictures, by what the launcher had left in memory. The clothes had the right
+  shape and the surface of something else. Opening this version puts the corrected helper in: close the game first, open JUNKYARD, then play. If a file is ever left out again, JUNKYARD says so.
+- **`.glb` and `.vrm` files keep their whole look.** Bumps (the knit of a hat, seams, folds), colours without a picture, patterns repeated or turned with Blender's Mapping node, a second set of coordinates, cut-outs, and WebP pictures.
+  Until now only the plain colour picture was read. Press "Install again" for swaps from such files.
+- The 3D view shows bumps, and "Save for Blender" writes them.
+- Fixed: a plain colour with fine bumps got too few pixels in the game.
+- The help report says which pictures each piece has.
+
 ## 0.24.1
 
 - **Fixed: swaps went into the wrong mods folder with VODKA.** VODKA can have two: one in AppData and one next to `vodka.exe`. JUNKYARD took the second, while the game took its mods from the first.

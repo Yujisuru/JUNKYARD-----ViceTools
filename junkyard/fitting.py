@@ -25,7 +25,7 @@ from .bake import closest_on_triangles
 from .body import Body, bone_map
 from .source import Outfit
 
-VERSION = 4  # of the fit: a swap that was installed with an older one is worth installing again
+VERSION = 5  # of the fit: a swap that was installed with an older one is worth installing again. 5: only what came from a .glb or .vrm
 HEAD_SLOTS = {"Hat", "Mask", "Glasses", "Earrings", "Hair"}
 TIGHT_SLOTS = {"Bra or bikini top", "Underwear", "Swimsuit", "Socks"}
 TRIANGLES = {"+hi": 32000, "": 14000, "+lo": 4000}  # close up, middle distance, far away
@@ -91,6 +91,15 @@ class Prepared:
     two_sided: np.ndarray  # (m,) faces whose inside shows
     info: dict = field(default_factory=dict)
     solid: np.ndarray | None = None  # (m,) faces that nothing shows through
+
+    def pictures(self) -> list[str]:
+        """What its pictures are, for the help report."""
+        out = []
+        for t in np.unique(self.face_tex):
+            img, look = self.textures[t], self.looks[t] if t < len(self.looks) else None
+            out.append(f"{img.shape[1]}x{img.shape[0]}" + (f", bumps {look.normal.shape[1]}x{look.normal.shape[0]}" if look and look.normal is not None else ", no bumps") + (", holes" if look and look.see_through else "")
+                       + (", one colour" if max(img.shape[:2]) <= 8 else ""))
+        return out[:24]
 
 
 class FitError(ValueError):

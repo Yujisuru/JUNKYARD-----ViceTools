@@ -84,11 +84,12 @@ def _sizes(parts: list[Part], density: float, side: int) -> list[tuple[int, int]
     out = []
     for p in parts:
         span = p.high - p.low
-        src = np.array([p.colour.shape[1], p.colour.shape[0]]) * span  # the texture's own pixels in it
+        bump = p.normal.shape if p.normal is not None else (1, 1)
+        src = np.array([max(p.colour.shape[1], bump[1]), max(p.colour.shape[0], bump[0])]) * span  # the texture's own pixels in it
         covered = max(_uv_area(p) / max(float(span.prod()), 1e-12), 0.02)
         want = np.sqrt(density ** 2 * p.area / covered / max(float(src.prod()), 1e-9))  # scale on the texture's pixels
         px = np.maximum(np.minimum(src * min(want, 1.0), side - 2 * PAD), 1)
-        flat = p.colour.shape[0] <= 8 and p.colour.shape[1] <= 8
+        flat = p.colour.shape[0] <= 8 and p.colour.shape[1] <= 8 and bump[0] <= 8 and bump[1] <= 8
         px = np.array([SMALLEST, SMALLEST]) if flat else np.maximum(px, SMALLEST)
         out.append((int(np.ceil(px[0])) + 2 * PAD, int(np.ceil(px[1])) + 2 * PAD))
     return out

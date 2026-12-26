@@ -599,6 +599,7 @@ const clock = t => new Date(t * 1000).toLocaleTimeString([], {hour: '2-digit', m
 const SEEN = {
   waiting: [() => 'Installed. Start GTA VI to see it.', ''],
   read: [x => `Your game read it at ${clock(x.when)}.`, ''],
+  part: [x => `Your game read it at ${clock(x.when)}, without the pictures.`, 'bad'],
   elsewhere: [x => `${x.name} ran at ${clock(x.when)} without it.`, 'bad'],
   ignored: [x => `Your game ran at ${clock(x.when)} without it.`, 'bad'],
   empty: [x => `Your game ran at ${clock(x.when)} without it.`, 'bad'],
@@ -612,6 +613,7 @@ function why() {
   const p = t => `<p>${t}</p>`, code = t => `<code>${esc(t || '')}</code>`, again = '<button type="button" class="soft" data-job="fix">Install again</button>';
   const [title, text, button] = {
     elsewhere: ['Your swaps are in the wrong folder', p(`You play with <b>${esc(x.name)}</b>, which takes its mods from ${code(x.mods)}`) + p(`Your swaps are in ${code(x.in)}. Nothing was loaded from there.`) + p('Close the game first. "Fix it" gets the mod loader into the right folder if it isn\'t there, installs your swaps there and takes the old copy out.'), '<button type="button" class="main" data-job="fix">Fix it</button>'],
+    part: ['The clothes are there, their pictures are not', p('Your game got the shapes of your swaps, but not the file with their colours. So they show the colours of something else.') + p('JUNKYARD\'s helper left that file out. This version of JUNKYARD has put a corrected one there. <b>Close the game and start it again.</b> You don\'t have to install again.') + p('Seeing this a second time? Send a help report: Setup, "Copy a help report".'), ''],
     ignored: ['The launcher left the mod loader out', p(`Your launcher used ${code(x.in)}, but it didn't load <b>vicerpf_mods.dll</b> from it.`) + '<ul><li>Installed while the game was open? Close it and start it once more.</li><li>larp and builds made from it start without mods after a crash (Safe Mode). Close the game the normal way, then start it again.</li><li>larp-more-better: "Clean Session" must be off.</li><li>Nerr: turn on "Load local DLL and ASI mods" on its Mods page. darner: Kerosene\'s installer turns its mods on.</li><li>Some launchers have a second mods folder that comes first, and leave out what is in both. If you keep your other mods in another folder than this one, choose that folder in Setup, under "What runs your game", and install again.</li><li>The first CNF larp and GIMZZY\'s build load no DLL mods, so swaps can\'t show there.</li></ul>', again],
     empty: ['The mod loader found nothing to load', p(`It ran, but there is no changed game archive in ${code(x.in)}. Close the game and install again.`), again],
     refused: ['The game could not open the changed clothes', p('The mod loader doesn\'t know this version of the game. Get the newest vicerpf, choose it in Setup, then get the mod loader and install again.'), '<button type="button" class="soft" data-do="open-setup">Setup</button>'],
@@ -638,7 +640,7 @@ function drawDock() {
   const hoods = say?.[1] ? [] : restless();
   if (hoods.length) note.innerHTML = `${icon('info')}<span>${esc(hoods.map(s => s.piece).join(', '))} ${hoods.length === 1 ? 'is' : 'are'} on a garment with a hood or loose cloth. The game may still move that, and the hair with it.</span><button type="button" class="soft" data-do="settle">Move ${hoods.length === 1 ? 'it' : 'them'}</button>`;
   else if (say) { note.innerHTML = `${icon(say[1] ? 'triangle-alert' : i.seen.state === 'read' ? 'circle-check' : 'info')}<span>${esc(say[0](i.seen))}</span>${i.seen.state === 'waiting' ? '' : `<button type="button" class="soft" data-do="why">${say[1] ? 'Fix it' : 'Don\'t see it?'}</button>`}`; }
-  else note.textContent = i ? (i.current ? `Installed: ${i.swaps.length === 1 ? '1 piece' : i.swaps.length + ' pieces'}.` : i.collection && i.collection !== collName() ? `"${i.collection}" is in your game. Install to switch to "${collName()}".` : i.refit ? 'Clothes fit and move better now. Press "Install again" to get that in the game.' : 'You changed something since the last install.') : on.length ? 'Not in your game yet.' : '';
+  else note.textContent = i ? (i.current ? `Installed: ${i.swaps.length === 1 ? '1 piece' : i.swaps.length + ' pieces'}.` : i.collection && i.collection !== collName() ? `"${i.collection}" is in your game. Install to switch to "${collName()}".` : i.refit ? 'Clothes fit, move and look better now. Press "Install again" to get that in the game.' : 'You changed something since the last install.') : on.length ? 'Not in your game yet.' : '';
   $('#undo').hidden = !there;
   $('#install').disabled = !on.length;
   $('#install').lastChild.textContent = i ? 'Install again' : 'Install in GTA VI';

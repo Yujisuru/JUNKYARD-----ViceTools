@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from PIL import Image
 
-from . import dbpf, fbx, gltf, simspart, skeleton, unitypkg
+from . import dbpf, dress, fbx, gltf, simspart, skeleton, unitypkg
 
 
 class SourceError(Exception):
@@ -345,8 +345,8 @@ def load(path: str, object_pattern: str | None = None, image: str | None = None,
         prims = gltf.read(path)
         names = [p.mesh_name for p in prims]
         sel = _pick_meshes(names, object_pattern, "mesh")
-        imgs = gltf.material_images(path)
-        textures, tex_names, idx, parts = [], [], {}, []
+        worn = dress.of(path, [prims[i] for i in sel])
+        textures, tex_names, idx, parts, looks = [], [], {}, [], []
         mat_names, face_mats = {}, []
         for i in sel:
             p = prims[i]
@@ -356,11 +356,14 @@ def load(path: str, object_pattern: str | None = None, image: str | None = None,
             key = "override" if override is not None else f"material {p.material}"
             if key not in idx:
                 idx[key] = len(textures)
-                arr = override if override is not None else (_rgba(imgs[p.material]) if p.material in imgs else _blank())
-                textures.append(arr)
+                d = worn.get(p.material)
+                textures.append(override if override is not None else d.colour if d else _blank())
+                # the inside of cut-outs shows (hair, lace). For the rest the file says nothing: Blender calls nearly everything double-sided
+                looks.append(MaterialLook(d.normal, d.normal_scale, d.holes, d.holes) if d and override is None and (d.normal is not None or d.holes) else None)
                 tex_names.append(key)
             parts.append((p.positions, p.faces, p.uvs[0], np.full(len(p.faces), idx[key], np.int32)))
-        out = _combine(os.path.basename(path), parts, textures, tex_names, [])
+        out = _combine(os.path.basename(path), parts, textures, tex_names, [n for d in worn.values() for n in d.notes] if override is None else [])
+        out.look = looks if any(looks) else []
         out.bones = gltf.read_skeleton(path)
         out.materials, out.face_material = list(mat_names), np.concatenate(face_mats)
         _from_vicetools(out, path, [prims[i] for i in sel], idx)
