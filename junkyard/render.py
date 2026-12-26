@@ -24,7 +24,7 @@ from . import __version__, game, gltf, people, project, six, studio, system
 
 FIRST = "cs_mandy"
 HOURS = 12.0
-MAKER = 5  # goes up when the pictures or models get better: what an earlier one made is made anew
+MAKER = 6  # goes up when the pictures or models get better: what an earlier one made is made anew
 CARDS = (0, 55)  # the first SixNG that joins the strands of a clump into one flat piece
 UPPER = re.compile(r"^(?:bra|bikini|swim|lingerie|basetop|crop|bandeau|corset|vest|apron)")
 LOWER = re.compile(r"^(?:bikinibottom|swim|underwear|pant|short|skirt|brief|boxer|thong|basebottom|trunk|legging|lingerie)")

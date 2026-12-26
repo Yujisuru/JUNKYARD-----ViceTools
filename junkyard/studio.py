@@ -347,7 +347,7 @@ def softer(strands: list[Mesh], skull: list[Mesh]) -> None:
         n = m.normals * np.where((m.normals * out).sum(1, keepdims=True) < 0, -1, 1)
         n = out * 0.7 + n * 0.45
         m.normals = (n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)).astype(np.float32)
-    _scalp([m for m in strands if "brows" not in m.part and "lashes" not in m.part], skull)
+    _scalp([m for m in strands if m.part.startswith("hair")], skull)  # not beards: the skin under them has its own shade already
 
 
 def _roots(m: Mesh) -> np.ndarray:
@@ -373,15 +373,34 @@ def _scalp(strands: list[Mesh], skull: list[Mesh]) -> None:
     at = [_roots(m) for m in strands]
     roots = np.concatenate([m.points[i] for m, i in zip(strands, at)])
     hair = np.concatenate([_strand(m, i) for m, i in zip(strands, at)]).mean(0)  # as dark as it is where it grows
+    points = np.concatenate([m.points for m in skull])
+    eyes = [m.points for m in skull if "eyes" in m.part]
+    eye = np.concatenate(eyes).mean(0) if eyes else np.array([0, points[:, 1].max() - 0.105, 0.09])
+    front = 1 if eye[2] >= np.median(points[:, 2]) else -1
+    tree = cKDTree(roots)
     for m in skull:
-        away = cKDTree(roots).query(m.points, k=min(3, len(roots)))[0].reshape(len(m.points), -1).mean(1)
-        w = np.clip((0.016 - away) / 0.009, 0, 1)[:, None]
+        if "eyes" in m.part:
+            continue
+        away = tree.query(m.points, k=min(2, len(roots)))[0].reshape(len(m.points), -1).mean(1)
+        high, back = m.points[:, 1] - eye[1], (eye[2] - m.points[:, 2]) * front
+        # only where a head of hair can be: above the brows, and behind the ears down to the neck. A stray hair on a cheek colours nothing
+        at = np.maximum(np.clip((high - 0.03) / 0.015, 0, 1), np.clip((back - 0.105) / 0.02, 0, 1) * np.clip((high + 0.095) / 0.02, 0, 1))
+        w = _even(m.faces, np.clip((0.019 - away) / 0.012, 0, 1) * at)[:, None]
         if not (w > 0.5).any():
             continue
         skin = np.maximum(_look(m)[w[:, 0] > 0.5].mean(0), 0.02)
         paint = (1 + (np.clip(hair * 0.8 / skin, 0, 1) - 1) * w).astype(np.float32)
         m.tint = (paint if m.tint is None else m.tint * paint).astype(np.float32)
         m.extra["scalp"] = paint
+
+
+def _even(faces: np.ndarray, w: np.ndarray, times: int = 6) -> np.ndarray:
+    """Values at the points of a mesh, each brought towards its neighbours'."""
+    a, b = faces[:, [0, 1, 2]].ravel(), faces[:, [1, 2, 0]].ravel()
+    n = np.maximum(np.bincount(a, minlength=len(w)) + np.bincount(b, minlength=len(w)), 1)
+    for _ in range(times):
+        w = (w + (np.bincount(a, w[b], len(w)) + np.bincount(b, w[a], len(w))) / n) / 2
+    return w
 
 
 def _look(m: Mesh) -> np.ndarray:
