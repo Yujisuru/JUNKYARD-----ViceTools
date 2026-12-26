@@ -1,6 +1,8 @@
 // ViceTools - GPL-3.0-or-later. The window: what to start from, the piece, and its details.
 import {shape} from './shapes.js';
 import {createStage} from './stage.js';
+import {say, moment} from './done.js';
+import {createLibrary} from './library.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -12,7 +14,7 @@ const DRAW = {top: 'tee', jacket: 'cardigan', dress: 'dress', trousers: 'trouser
 const TOOLS = [['look', 'Look around (1)', 'mouse-pointer-click'], null, ['grab', 'Pull (2)', 'hand'], ['push', 'Push out, Shift: in (3)', 'maximize-2'], ['smooth', 'Smooth (4)', 'waves'], ['erase', 'Cut away (5)', 'eraser'], ['line', 'Straight cut (6)', 'slice'], null,
   ['paint', 'Paint (7)', 'brush'], ['stamp', 'Put a picture on it (8)', 'stamp'], ['fill', 'Fill the whole part (9)', 'paint-bucket'], ['pick', 'Pick a colour (0)', 'pipette']];
 
-const S = {st: null, W: null, p: null, part: null, ltab: 'make', rtab: 'model', who: 'lucia', tool: 'look', q: '', slot: '', gopen: null, files: null, fq: '', shown: 60, pose: '', bones: null, bone: '', choose: null, move: {}, cut: null, asked: 0, blending: false, target: null,
+const S = {mode: 'library', st: null, W: null, p: null, part: null, ltab: 'make', rtab: 'model', who: 'lucia', tool: 'look', q: '', slot: '', gopen: null, files: null, fq: '', shown: 60, pose: '', bones: null, bone: '', choose: null, move: {}, cut: null, asked: 0, blending: false, target: null,
   brush: {radius: 0.05, strength: 0.5, soft: 0.5, colour: '#fd5d62', mirror: true, turn: 0, stamp: null, stampUrl: ''}, loaded: new Map(), who3d: '', model: 'plain', person: null, cast: null};
 let stage = null;
 
@@ -32,15 +34,7 @@ async function api(path, body, raw) {
   if (!r.ok || d?.error) throw new Error(d?.error || t || `Error ${r.status}`);
   return d;
 }
-function toast(text, kind = '') {
-  const el = document.createElement('div');
-  el.className = `toast ${kind}`;
-  el.innerHTML = icon(kind === 'bad' ? 'triangle-alert' : kind === 'good' ? 'circle-check' : 'info') + `<span>${esc(text)}</span>`;
-  $('#toasts').append(el);
-  try { if ($('#toasts').matches(':popover-open')) $('#toasts').hidePopover(); $('#toasts').showPopover(); } catch { /* shown in the page */ }
-  while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove();
-  setTimeout(() => el.remove(), kind === 'bad' ? 9000 : 4000);
-}
+const toast = say;
 const guard = f => async (...a) => { try { return await f(...a); } catch (e) { toast(e.message, 'bad'); busy(''); } };
 let busyLate = 0;
 function busy(t) { clearTimeout(busyLate); if (!t) { $('#busy').hidden = true; return; } busyLate = setTimeout(() => { $('#busy').hidden = false; $('#busy-x').textContent = t; }, 180); }
@@ -288,6 +282,7 @@ const words = (v, u) => u === '%' ? Math.round(v * 100) + '%' : u === 'mm' ? (v 
 const slider = (attr, k, n, lo, hi, st, v, u) => `<label class="row"><span>${n}</span><output>${words(v, u)}</output><input type="range" data-${attr}="${k}" data-u="${u}" min="${lo}" max="${hi}" step="${st}" value="${v}"></label>`;
 function setR(t) { S.rtab = t; drawRight(); }
 function drawRight() {
+  drawRail();
   for (const b of document.querySelectorAll('[data-rtab]')) b.setAttribute('aria-selected', b.dataset.rtab === S.rtab);
   if (S.rtab !== 'wear' && S.choose) endChoose();
   if (S.rtab !== 'model' && S.bone) { stage?.heat(now()?.id, null); S.bone = ''; }
@@ -611,12 +606,48 @@ const send = guard(async () => {
   busy('Packing it for JUNKYARD');
   const r = await api('/api/send', {id: S.p.id});
   busy('');
+  await moment('Sent', `"${S.p.name}" is on its way to JUNKYARD. ${S.p.garment ? `It takes the place of ${S.p.garment.gta}.` : 'Place it on a garment there.'}`, 2000);
   if (r.open) toast(S.p.garment ? `"${S.p.name}" is in JUNKYARD, in place of ${S.p.garment.gta}. Press Install there to get it into the game.` : `"${S.p.name}" is in JUNKYARD. Place it on a garment there, then install.`, 'good');
   else { toast('It is ready, and goes in when JUNKYARD opens. Opening it now.', 'good'); await api('/api/junkyard', {}); }
   if (r.unseen) toast('Your options decide how it looks there. How the piece looks now is none of them: press the camera beside an option to make it so.');
   state();
 });
 const undo = guard(async forward => { if (S.cut) dropCut(); S.move = {}; const r = await act('/api/undo', {forward}, {quiet: true}); drawOpts(); drawRight(); return r; });
+
+// ---- the three pages: the library, the workshop and what works; and the way from an idea to the game
+const lib = createLibrary({api, say, S, esc, icon, plural, shape, Who, everyone, work: {
+  make: guard(async (g, code) => { S.who = g.w === 'J' ? 'jason' : 'lucia'; S.gopen = g.k; setMode('workshop'); S.ltab = 'game'; await openGarment(code); }),
+  bring: () => { setMode('workshop'); S.ltab = 'make'; drawLeft(); $('#model-file').click(); },
+  wear: guard(async id => {
+    const p = (await everyone()).find(x => x.i === id), w = p.w === 'J' ? 'jason' : 'lucia';
+    if (S.p && S.p.who !== w) { toast(`${p.n} has ${Who(w)}'s body, and "${S.p.name}" is made for ${Who(S.p.who)}. Open or start a piece for ${Who(w)} first.`, 'bad'); return; }
+    S.who = w;
+    setMode('workshop');
+    drawLeft();
+    await lead();
+    await wear(id);
+  })}});
+function setMode(m) {
+  S.mode = m;
+  for (const b of document.querySelectorAll('#modes [data-mode]')) b.setAttribute('aria-current', b.dataset.mode === m);
+  $('#lib').hidden = m !== 'library';
+  $('#learn').hidden = m !== 'learn';
+  $('#desk').hidden = m !== 'workshop';
+  for (const id of ['undo', 'redo', 'proj', 'link-pill', 'blender', 'send-btn']) $('#' + id).hidden = m !== 'workshop';
+  try { sessionStorage.setItem('vt-page', m); } catch { /* not kept */ }
+  if (m !== 'workshop') lib.open(m);
+}
+const STEPS = [
+  ['start', 'Start', p => !!p?.parts.length, () => { S.ltab = 'make'; drawLeft(); }],
+  ['shape', 'Shape', p => !!p?.undo, () => setR('model')],
+  ['paint', 'Paint', p => !!p?.parts.some(x => x.painted || x.look.dye || x.fabric), () => setR('picture')],
+  ['wear', 'Wear', p => !!p?.garment, () => setR('wear')],
+  ['pack', 'Details', p => !!(p?.cover || p?.author), () => setR('pack')],
+  ['send', 'Send', p => !!p?.sent, () => $('#send-btn').click()]];
+function drawRail() {
+  const p = S.p, done = STEPS.map(x => x[2](p)), now = {model: 1, picture: 2, wear: 3, options: 4, pack: 4}[S.rtab];
+  $('#rail').innerHTML = STEPS.map(([k, n], i) => `<li class="${done[i] ? 'past' : ''} ${i === (p?.parts.length ? now : 0) ? 'now' : ''}"><button type="button" data-step="${k}" title="${n}"><i>${done[i] ? icon('check') : i + 1}</i><span>${n}</span></button></li>`).join('');
+}
 
 // ---- events
 let later = 0;
@@ -629,6 +660,11 @@ document.addEventListener('click', e => {
   if (b.tagName === 'A') { e.preventDefault(); guard(api)('/api/open', {link: b.getAttribute('href')}); return; }
   if ('close' in d) { b.closest('dialog').close(''); return; }
   if (d.answer !== undefined) { e.preventDefault(); b.closest('dialog').close(d.answer); return; }
+  if (d.copy) { navigator.clipboard.writeText(d.copy).then(() => toast(`Copied ${d.copy}`, 'good'), () => toast(`The key is ${d.copy}`)); return; }
+  if (d.link) { guard(api)('/api/open', {link: d.link}); return; }
+  if (d.mode) { setMode(d.mode); return; }
+  if (d.step) { STEPS.find(x => x[0] === d.step)[3](); return; }
+  if (S.mode !== 'workshop' && lib.click(b, d)) return;
   if (d.do) { DO[d.do]?.(); return; }
   if (d.ltab) { S.ltab = d.ltab; drawLeft(); }
   else if (d.rtab) setR(d.rtab);
@@ -678,6 +714,7 @@ document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   lastTouch = Date.now();
   if (t.type === 'range') { const o = t.closest('label')?.querySelector('output'); if (o) o.textContent = words(+t.value, d.u ?? ''); }
+  if (S.mode !== 'workshop' && lib.input(t)) return;
   if (t.id === 'q') { S.q = t.value; S.shown = 60; soon(drawLeft, 120); }
   else if (t.id === 'fq') { S.fq = t.value; soon(findFiles, 250); }
   else if (t.id === 'tq') { S.target = t.value; $('#trows').innerHTML = targetRows(S.p); }
@@ -742,6 +779,7 @@ addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); ov
 // ---- keeping up with JUNKYARD and Blender
 async function state(again) { S.st = await api('/api/state' + (again ? '?again' : '')); drawBar(); return S.st; }
 const wanted = guard(async w => {
+  if (w?.project || w?.item) setMode('workshop');
   if (w?.project) { await state(); await openProject(w.project); }
   else if (w?.item) {
     const g = S.W.garments.find(x => x.k === w.item.g) || S.W.garments.find(x => x.c.some(c => c[0] === w.item.code));
@@ -774,6 +812,9 @@ async function ping() {
   drawBar();
   drawLeft();
   drawRight();
+  let page = '';
+  try { page = sessionStorage.getItem('vt-page') || ''; } catch { /* not kept */ }
+  setMode(S.st.wanted?.project || S.st.wanted?.item ? 'workshop' : ['library', 'workshop', 'learn'].includes(page) ? page : 'library');
   await lead();
   S.asked = S.st.asked;
   if (S.st.wanted?.project || S.st.wanted?.item) { await wanted(S.st.wanted); return; }

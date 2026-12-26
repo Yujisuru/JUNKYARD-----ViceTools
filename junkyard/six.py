@@ -57,7 +57,7 @@ def find_six(path: str) -> str:
 
 
 class Six:
-    def __init__(self, folder: str, exe: str, data: str):
+    def __init__(self, folder: str, exe: str, data: str, tidy: bool = True):
         self.game, self.exe, self.data = folder, exe, data
         self.lock = threading.Lock()  # one character at a time
         self.lanes = threading.BoundedSemaphore(2)  # and two garments, on a computer that can
@@ -65,7 +65,7 @@ class Six:
         self.wanted = 0  # characters asked for so far: what was begun before the newest one gives way to it
         self._looks: dict[str, list] = {}
 
-        for n in os.listdir(data) if os.path.isdir(data) else ():  # left by an app that was cut off
+        for n in os.listdir(data) if tidy and os.path.isdir(data) else ():  # left by an app that was cut off
             if n.startswith("taking-"):
                 shutil.rmtree(os.path.join(data, n), ignore_errors=True)
 
@@ -138,10 +138,19 @@ class Six:
             got = json.loads(out)
         except ValueError:
             got = None
-        if isinstance(got, dict) and got.get("ok"):
+        if isinstance(got, dict) and got.get("ok") or got is not None and p.returncode == 0 and not (isinstance(got, dict) and got.get("ok") is False):  # some of its commands answer without "ok"
             return got
         text = str(got.get("error")) if isinstance(got, dict) and got.get("error") else next((s for s in said if s.lower().startswith("error")), said[-1] if said else "it stopped without saying why")
         raise SixError(plain(text))
+
+    def version(self) -> tuple[int, ...]:
+        """Which SixNG this is, as (0, 55, 3); () when it doesn't say."""
+        try:
+            said = subprocess.run([*([sys.executable, self.exe] if self.exe.endswith(".py") else [self.exe]), "--version"], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, **game._run_flags(False)).stdout.decode("utf-8", "replace")
+        except (OSError, subprocess.SubprocessError):
+            return ()
+        m = re.search(r"(\d+)\.(\d+)(?:\.(\d+))?", said)
+        return tuple(int(n or 0) for n in m.groups()) if m else ()
 
     def stop(self) -> None:
         for p in list(self.running):
@@ -226,14 +235,27 @@ class Six:
             return {"key": key, "hair": os.path.isfile(self.path(key, "-hair")), "parts": info, "tone": self._tone(key),
                     "same": bool(worn) and hits * 2 >= len([p for p in parts if not is_skin(p)])}
 
-    def _export(self, model: str, k: int, key: str, turn: int) -> None:
+    def wearing(self, model: str, code: str) -> dict:
+        """The character in their first outfit, with one item of the barber's or the tattoo parlour's on. -> {"key", "hair", "tone"}"""
+        ask = self.wanted = self.wanted + 1
+        self.stop()
+        with self.lock:
+            if ask != self.wanted:
+                raise SixError("Another character was picked.")
+            st = os.stat(self.exe)
+            key = hashlib.sha256(json.dumps([st.st_size, int(st.st_mtime), os.path.getsize(os.path.join(self.game, "packs.rpf")), model, code, 2]).encode()).hexdigest()[:20]
+            if not os.path.isfile(self.path(key)):
+                self._export(model, 0, key, ask, "--shop-item", code)
+            return {"key": key, "hair": os.path.isfile(self.path(key, "-hair")), "tone": self._tone(key)}
+
+    def _export(self, model: str, k: int, key: str, turn: int, *more) -> None:
         tmp = os.path.join(self.data, "taking")
         shutil.rmtree(tmp, ignore_errors=True)
         os.makedirs(tmp)
         os.makedirs(os.path.join(self.data, "people"), exist_ok=True)
         try:
             at = os.path.join(tmp, "one.glb")
-            self.run("outfit", model, "--look", k, "--out", at, "--bake-res", "1k", "--hair-mesh", "crossed", "--hair-max", 3500, "--hair-points", 10, turn=turn)
+            self.run("outfit", model, "--look", k, "--out", at, "--bake-res", "1k", "--hair-mesh", "crossed", "--hair-max", 3500, "--hair-points", 10, *more, turn=turn)
             if not os.path.isfile(at):
                 raise SixError("SixNG didn't write the character.")
             for a, b in ((os.path.join(tmp, "one.hair.glb"), self.path(key, "-hair")), (at, self.path(key))):  # the body last: it says that all is there

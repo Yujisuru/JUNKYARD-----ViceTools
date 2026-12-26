@@ -20,7 +20,7 @@ KITTYPE, CHARACTER = vicemod.joaat("kittype"), vicemod.joaat("character")
 SKIN = re.compile(r"^(?:player_story\d+_\d+_)?(?:head|hand|feet|hair|beard|brow|lash|eye|teeth|tooth|tongue|body|moustache|chesthair|scalp)")
 # another shape of the same skin or what hides in a mouth: not worth its time to show
 INSIDE = re.compile(r"^(?:player_story\d+_\d+_)?(?:teeth|tooth|tongue)")
-CHILD = re.compile(r"_[mf]k\d")  # a child's body in the game's names: none is in the app's list, and none is shown or dressed here
+CHILD = re.compile(r"_[mf][ki]\d")  # a child's or a baby's body in the game's names: none is in the app's list, and none is shown or dressed here
 GARMENT = re.compile(r"(?:player_story\d+_\d+_)?([a-z]+_[a-z]{1,2}\d_\d+)")  # a file's garment: the wardrobe's name for its model
 MODEL = re.compile(r"[a-z0-9_]{3,80}")
 

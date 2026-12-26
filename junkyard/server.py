@@ -22,12 +22,13 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 import numpy as np
 from PIL import Image
 
-from . import __version__, alert, body, build, cover, dialog, fbx, files, fitting, game, garments, gltf, kits, launchers, outfits, packs, part, people, poses, project, six, source, system, unitypkg
+from . import __version__, alert, body, build, cover, dialog, fbx, files, fitting, game, garments, gltf, kits, launchers, library, outfits, packs, part, people, poses, project, six, source, system, unitypkg
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 ROOT, UPDATER = os.path.abspath(os.path.join(WEB, "..", "..", "..")), "Update JUNKYARD.bat" if system.WINDOWS else "Update JUNKYARD"  # the unpacked download
 PAGE = "https://github.com/Yujisuru/JUNKYARD-----ViceTools"  # the source, the downloads, and where problems go
-LINKS = (PAGE, PAGE + "/releases", PAGE + "/issues/new/choose", "https://github.com/NotHGM/save-garage", "https://savegarage.dev/support", "https://github.com/0x000NULL/vicerpf",
+DISCORD = "https://discord.gg/FtReAqN5Nh"
+LINKS = (PAGE, PAGE + "/releases", PAGE + "/issues", PAGE + "/issues/new/choose", DISCORD, "https://github.com/NotHGM/save-garage", "https://savegarage.dev/support", "https://github.com/0x000NULL/vicerpf",
          "https://github.com/FrosttysBots/VicePeds", "https://github.com/xivdev/Penumbra", "https://github.com/TexTools/FFXIV_TexTools_UI",
          "https://github.com/jazzbuzz/astraxo-gta6-save-editor", "https://github.com/Loomirr/VIceStudio", "https://github.com/CmarNYC-Tools/TS4SimRipper", "https://github.com/s4ptacle/Sims4Tools", "https://github.com/ACDevkit/Kerosene", "https://github.com/0x000NULL/vicehook", "https://github.com/holdmysocks/SixNG/releases", "https://github.com/holdmysocks/SixNG")
 PLAIN = (ValueError, KeyError, OSError, outfits.OutfitError, source.SourceError, unitypkg.UnityPackageError, game.GameError,
@@ -69,6 +70,8 @@ class App:
         self.shelf: garments.Shelf | None = None  # takes the pictures of the game's own clothes
         self.cast: people.Cast | None = None  # and of its characters
         self.six: six.Six | None = None  # SixNG, for how they really look
+        self.library = library.Library(self)  # hair, tattoos, make-up and people, with their pictures and places
+        self.reading: Job | None = None  # its list, while it is made
         self.made: dict[str, bytes] = {}  # the garments it made last
         self.asked = 0  # questions from the page so far: it is open while this grows
         self.bye: str | bool = False  # the page that said it is closing
@@ -265,6 +268,23 @@ class App:
         elif self.six is None or (self.six.exe, self.six.game) != (s["six"], s["game"]):
             self.six = six.Six(s["game"], s["six"], os.path.join(self.folder, "sixng"))
         return self.six
+
+    def read_library(self) -> None:
+        """Lists the hair, make-up and tattoos of the player's game, aside of everything else."""
+        if self.reading is not None and not self.reading.done:
+            return
+        job = self.reading = Job("library")
+
+        def work():
+            try:
+                job.result = self.library.read(job.say)
+            except (*PLAIN, six.SixError) as e:
+                job.error = _words(e)
+            except Exception as e:  # noqa: BLE001
+                self.log(traceback.format_exc())
+                job.error = f"Something went wrong in the app itself: {e}"
+            job.done = True
+        threading.Thread(target=work, daemon=True).start()
 
     def real_garment(self, code: str, aside: bool = False) -> dict:
         """Have SixNG make the garment of an item code, for the window to photograph. The picture comes back through keep_picture.
@@ -764,7 +784,7 @@ class App:
         if was and not launchers.same(was, m):
             alert.take(was)
             files.take(was)
-        self.project.installed = {"when": int(time.time()), "signature": sig, "collection": self.project.collection["name"], "swaps": [s["label"] for s in out["swaps"]], "mods": m, "fitting": fitting.VERSION}
+        self.project.installed = {"when": int(time.time()), "signature": sig, "collection": self.project.collection["name"], "swaps": [s["label"] for s in out["swaps"]], "look": self.project.look(), "mods": m, "fitting": fitting.VERSION}
         self.project.save()
         out["warnings"] += self._tidy(m, job)
         out["alert"], out["menu"] = self.tell(), alert.menu(m)
@@ -845,6 +865,7 @@ class App:
             older = any(p.outfit(s["outfit"])["path"].lower().endswith((".glb", ".vrm")) for s in p.showing())
         return {"version": __version__, "settings": p.settings, "outfits": [{**o, "set": p.mod(o["id"]), "missing": not os.path.exists(o["path"])} for o in p.outfits], "swaps": p.swaps, "effective": p.effective(),
                 "collections": [{"id": c["id"], "name": c["name"], "swaps": len(c["swaps"])} for c in p.collections], "collection": p.current, "pack": p.collection.get("pack"), "data": self.folder, "own": sorted(own := garments.own_pictures(self.own_pictures)), "own_files": len(set(own.values())), "updater": not system.MAC and os.path.isfile(os.path.join(ROOT, UPDATER)),
+                "changes": p.changes(), "undo": len(p.past),
                 "job": self.job.row() if self.job else None, "system": system.NAME, "menu": system.NAME == "linux" and os.path.isfile(os.path.join(ROOT, "JUNKYARD")),
                 "installed": {**{k: inst[k] for k in ("when", "swaps", "collection") if k in inst}, "current": same and not older, "refit": same and older, "seen": self.seen()} if inst else None}
 
@@ -1075,8 +1096,40 @@ class Handler(BaseHTTPRequestHandler):
 
     do_HEAD = do_GET
 
+    def _library(self, path: str, q: dict) -> None:
+        """Questions about the library, in both windows."""
+        a = self.app
+        if path == "/api/lib":
+            return self._json({**a.library.state(), "job": a.reading.row() if a.reading else None})
+        if path in ("/api/lib/picture", "/api/lib/model.glb"):
+            data = a.library.picture(q["kind"], q["id"], q.get("view", "")) if path.endswith("picture") else a.library.model(q["kind"], q["id"])
+            return self._send(200, data, "image/webp" if path.endswith("picture") else "model/gltf-binary") if data else self._send(404, b"Not here", "text/plain")
+        return self._json({"error": "not here"}, 404)
+
+    def _library_do(self, path: str, d: dict) -> None:
+        a = self.app
+        if path == "/api/lib/where":
+            return self._json(a.library.where(d.get("names") or []))
+        if path == "/api/lib/on":
+            return self._json(a.library.on(str(d.get("kind")), str(d.get("code")), str(d.get("who"))))
+        if path == "/api/lib/keep":
+            kind, _, b64 = str(d.get("picture")).partition(";base64,")
+            if kind not in ("data:image/webp", "data:image/png"):
+                raise ValueError("not a picture")
+            a.library.keep(str(d.get("kind")), str(d.get("id")), base64.b64decode(b64, validate=True))
+            return self._json({"ok": True})
+        if path == "/api/lib/read":
+            a.read_library()
+            return self._json({"ok": True})
+        if path == "/api/lib/render":
+            library.start(str(d.get("what")))
+            return self._json({"ok": True})
+        return self._json({"error": "not here"}, 404)
+
     def _get(self, path: str, q: dict) -> None:
         a = self.app
+        if path.startswith("/api/lib"):
+            return self._library(path, q)
         if path == "/api/state":
             return self._json(a.state())
         if path == "/api/status":
@@ -1225,6 +1278,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _post(self, path: str, d: dict) -> None:
         a, p = self.app, self.app.project
+        if path.startswith("/api/lib/"):
+            return self._library_do(path, d)
         if path == "/api/settings":
             return self._json(a.set_settings(d))
         if path == "/api/pick":
@@ -1269,6 +1324,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/swap":
             s = p.put_swap(d)
             return self._json({"swap": s, "state": a.state()})
+        if path == "/api/undo":
+            done = p.undo_all() if d.get("all") else p.undo()
+            return self._json({"done": done, "state": a.state()})
         if path == "/api/swap/remove":
             p.remove_swap(d["id"])
             return self._json(a.state())

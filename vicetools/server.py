@@ -27,7 +27,7 @@ WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 LINKS = (*shared.LINKS, "https://www.blender.org/download/", "https://github.com/sentfromspacevr/robust-weight-transfer")
 PLAIN = (*shared.PLAIN, M.MeshError, store.StoreError, exchange.ExchangeError, items.ItemError, pack.PackError)
 # files of the window that are JUNKYARD's: the wardrobe, the look, the icons, the 3D library
-THEIRS = re.compile(r"(tokens\.css|app\.css|shapes\.css|shapes\.js|icons\.svg|icons-LICENSE\.txt|wardrobe\.json|wardrobe-others\.json|characters\.json|fonts/[\w.-]+|vendor/[\w./-]+)")
+THEIRS = re.compile(r"(tokens\.css|app\.css|look\.css|done\.js|viewer\.js|shapes\.css|shapes\.js|icons\.svg|icons-LICENSE\.txt|wardrobe\.json|wardrobe-others\.json|characters\.json|library\.json|fonts/[\w.-]+|vendor/[\w./-]+)")
 
 
 class Settings(project.Project):
@@ -701,6 +701,9 @@ class Handler(shared.Handler):
             if q.get("page") != a.bye:
                 a.bye = False
             return self._json({"ok": True, "asked": a.asked_for, "wanted": a.wanted})
+        if path.startswith("/api/lib"):
+            a.fresh()
+            return self._library(path, q)
         if path == "/api/state":
             return self._json(a.state("again" in q))
         if path == "/api/body.bin":
@@ -744,7 +747,7 @@ class Handler(shared.Handler):
                 return self._file(cloth.png(cloth.shown(img, p["look"]) if q.get("what") == "shown" else img, 6), "image/png", pack.file_name(f"{w.now['name']} {p['name']}{' relief' if q.get('what') == 'bump' else ''}", ".png"))
             if path == "/api/blender":  # has Blender sent something?
                 return self._json({"there": os.path.isfile(os.path.join(w.folder, exchange.FROM_BLENDER))})
-        if path in ("/api/garment.glb", "/api/person.glb"):  # a part of a person, as JUNKYARD makes them
+        if path in ("/api/garment.glb", "/api/person.glb", "/api/body.glb", "/api/real", "/api/real.glb", "/api/real.webp"):  # a part of a person, as JUNKYARD makes them
             return super()._get(path, q)
         name = unquote(path).lstrip("/") or "index.html"
         root = shared.WEB if THEIRS.fullmatch(name) else WEB
@@ -798,6 +801,9 @@ class Handler(shared.Handler):
 
     def _post(self, path: str, d: dict) -> None:
         a = self.app
+        if path.startswith("/api/lib/"):
+            a.fresh()
+            return self._library_do(path, d)
         if path == "/api/show":
             a.show(d)
             return self._json({"ok": True})
@@ -808,6 +814,9 @@ class Handler(shared.Handler):
             return self._json(a.look_into(d))
         if path in ("/api/person", "/api/person/real"):  # someone from the player's own game, to see the piece on
             return self._json(a.person(d) if path == "/api/person" else a.real_person(d))
+        if path in ("/api/garments", "/api/real/take", "/api/real/keep"):  # the library's models of clothes and their pictures, which JUNKYARD shows too
+            a.fresh()
+            return super()._post(path, d)
         if path == "/api/pick":
             return self._json({"path": shared.pick("picture" if d.get("what") == "picture" else "outfit")})
         if path == "/api/copy":

@@ -6,6 +6,7 @@
 <a href="../../actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/Yujisuru/JUNKYARD-----ViceTools/tests.yml?branch=main&label=tests" alt="Tests"></a>
 <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20Mac-2ec4c6" alt="Windows, Linux, Mac">
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-blue" alt="GPL-3.0-or-later"></a>
+<a href="https://discord.gg/FtReAqN5Nh"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Join the Discord"></a>
 </p>
 
 | Your system | Get this from the [newest release](../../releases/latest) | Then |
@@ -35,18 +36,20 @@ or Mac**, run on your own computer and are free software (GPL-3.0).
 4. [Guide: getting a good fit](#guide-getting-a-good-fit)
 5. [Guide: make your own clothes in ViceTools](#guide-make-your-own-clothes-in-vicetools)
 6. [Guide: change one of the game's own garments](#guide-change-one-of-the-games-own-garments)
-7. [Guide: Sims 4 clothes](#guide-sims-4-clothes)
-8. [Guide: Cyberpunk 2077 mods](#guide-cyberpunk-2077-mods)
-9. [Guide: dress other characters](#guide-dress-other-characters)
-10. [Guide: mods, collections and packs](#guide-mods-collections-and-packs)
-11. [Guide: wearing them in the game](#guide-wearing-them-in-the-game)
-12. [Guide: update, undo, remove](#guide-update-undo-remove)
-13. [How JUNKYARD works](#how-junkyard-works)
-14. [How ViceTools works](#how-vicetools-works)
-15. [It doesn't show: what to check](#it-doesnt-show-what-to-check)
-16. [Limits](#limits) and [questions](#questions)
-17. [For developers](#for-developers)
-18. [Credits and licence](#credits-and-licence)
+7. [Guide: look things up in the library](#guide-look-things-up-in-the-library)
+8. [Guide: every character and hairstyle in 3D](#guide-every-character-and-hairstyle-in-3d)
+9. [Guide: Sims 4 clothes](#guide-sims-4-clothes)
+10. [Guide: Cyberpunk 2077 mods](#guide-cyberpunk-2077-mods)
+11. [Guide: dress other characters](#guide-dress-other-characters)
+12. [Guide: mods, collections and packs](#guide-mods-collections-and-packs)
+13. [Guide: wearing them in the game](#guide-wearing-them-in-the-game)
+14. [Guide: update, undo, remove](#guide-update-undo-remove)
+15. [How JUNKYARD works](#how-junkyard-works)
+16. [How ViceTools works](#how-vicetools-works)
+17. [It doesn't show: what to check](#it-doesnt-show-what-to-check)
+18. [Limits](#limits) and [questions](#questions)
+19. [For developers](#for-developers)
+20. [Credits and licence](#credits-and-licence)
 
 ## What you need
 
@@ -112,8 +115,10 @@ whole bottle. GTA VI on a Mac is itself at an early stage. Making and fitting cl
 3. **Press "Place all for me".** Each piece goes to a fitting slot (top, trousers, shoes, hat ...) and onto a garment there. To choose yourself: click a
    piece, then click a garment in the wardrobe.
 4. **Look at it.** Turn Lucia or Jason with the mouse, and use **Pose** above the stage to bend the arms, walk, lean and sit.
-5. **Press "Install in GTA VI"** and wait for it to finish. Close the game first if it is open.
+5. **Press "Install in GTA VI"** and wait until it says "Installed". Close the game first if it is open.
 6. **Start the game and wear the garment you replaced**, or use [Kerosene's menu](#guide-wearing-them-in-the-game).
+
+**Changed your mind?** The bar at the bottom lists every change since your last install. **Undo** takes back the last one, **Undo all** all of them.
 
 **Which garment should I replace?**
 
@@ -181,6 +186,51 @@ Every button is explained in [docs/VICETOOLS.md](docs/VICETOOLS.md).
 4. In **Wear**, let it replace itself or another garment, then send it to JUNKYARD.
 
 Such a piece holds Rockstar's model. Keep it for your own game; don't share it.
+
+## Guide: look things up in the library
+
+Press **Library** at the top of ViceTools.
+
+| | |
+|---|---|
+| **Clothes, hair, beards, make-up, tattoos, characters** | Search by name or hash, for Lucia, Jason or both. |
+| **The hash** | Under each name. Click it to copy it, for Save Garage and other tools. |
+| **Where it is** | The file of the game that holds it, and where in it. |
+| **See it on Lucia** (or Jason) | Puts it on them, from your own game. |
+| **Read them** | Takes the newest list and the tattoos' pictures out of your game, once. |
+
+The names and hashes come with the app. Pictures and models are made from your own game, so they need it connected, and SixNG set up in JUNKYARD.
+
+**What works?** The page of that name says, for each kind of thing, whether you can mod it today:
+
+| | |
+|---|---|
+| Clothes, shoes, hats, bags, watches, jewellery | Yes: new models and pictures. |
+| Hair | An avatar's hair, in place of a full-head mask. The game's own hair is strands, which can't be replaced yet. |
+| What characters wear | Yes, piece by piece. |
+| Make-up, tattoos, faces | To look at and copy hashes. JUNKYARD can't replace them yet. |
+
+## Guide: every character and hairstyle in 3D
+
+Two files in JUNKYARD's folder make pictures and small 3D models of everybody in your game. They need [SixNG](https://github.com/holdmysocks/SixNG/releases),
+best 0.55 or newer, chosen in JUNKYARD's Setup.
+
+| Start | You get |
+|---|---|
+| `Render characters.bat` | Every story and street character: head to feet, face, and a `.glb` model |
+| `Render hairstyles.bat` | Every hairstyle: front, back, and a `.glb` of the hair alone, its strands joined into flat pieces |
+
+1. **Test runs first.** It finds Mandy, checks that she comes out right, then tries characters of other kinds.
+2. **It tells you how long everything takes** and how much room it needs. When that would be over 12 hours, it makes the rest lighter.
+3. **Leave it running.** You can use the computer. Close the window to stop, and start it again to go on from there.
+4. **Look at them:** `Renders`, then `characters`, then `characters.html`. Names, hashes and places are in `characters.csv` too. ViceTools' library and JUNKYARD's
+   Characters tab show the pictures by themselves.
+
+On Linux the files are `Render characters` and `Render hairstyles`. On a Mac, type in Terminal, with JUNKYARD in Applications:
+`/Applications/JUNKYARD.app/Contents/MacOS/JUNKYARD render characters`. Options such as `--only mandy`, `--hours 6` and `--quality high` are in
+[the commands](docs/COMMANDS.md#every-character-and-hairstyle-in-3d).
+
+These are models of your own copy of the game: keep them for yourself.
 
 ## Guide: Sims 4 clothes
 
@@ -254,7 +304,7 @@ Your save and wardrobe aren't changed. The game reads its clothes once, when it 
   pictures stay.
 - **Update on a Mac:** download the new zip and put its two apps in place of the old ones.
 - **Without the internet:** drag a zip you downloaded onto the .bat (on Linux, name it behind the command).
-- **Undo:** "Undo in game" takes everything of JUNKYARD out of the mods folder. The game has its own clothes again.
+- **Undo in the game:** "Undo in game" takes everything of JUNKYARD out of the mods folder. The game has its own clothes again.
 - **Remove:** press "Undo in game", then delete the folder (or the two apps). To delete your mods and settings too, delete
   [their folder](#how-junkyard-works).
 
@@ -369,7 +419,7 @@ Look at the bar at the bottom of JUNKYARD first.
 | "The game's files are in use" | Close GTA VI and other modding tools. |
 
 **Still stuck?** In Setup press **"Copy a help report"** and paste it in an [issue](../../issues/new/choose) with a picture. It holds versions, settings
-and the last steps, no outfit files.
+and the last steps, no outfit files. Or ask on the [Discord](https://discord.gg/FtReAqN5Nh). Both windows have a button for each.
 
 ## Limits
 

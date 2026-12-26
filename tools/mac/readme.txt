@@ -18,3 +18,8 @@ THE GAME ON A MAC
 - CrossOver and the like: JUNKYARD looks in their bottles. You can choose the whole bottle too.
 Get vicerpf and SixNG for macOS, not the Windows ones. They need the same step 2.
 
+EVERY CHARACTER AND HAIRSTYLE IN 3D
+In Terminal, with JUNKYARD in Applications (SixNG and the game chosen in its Setup):
+       /Applications/JUNKYARD.app/Contents/MacOS/JUNKYARD render characters
+       /Applications/JUNKYARD.app/Contents/MacOS/JUNKYARD render hairstyles
+

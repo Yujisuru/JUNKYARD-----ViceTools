@@ -8,42 +8,77 @@
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="shapes.css">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="look.css">
 </head>
-<body data-who="lucia">
+<body class="jy" data-who="lucia">
 <header class="bar">
   <h1 class="logo"><img src="logo.svg" alt="" width="34" height="34"><span>JUNK<b>YARD</b></span></h1>
-  <div class="who" role="group" aria-label="Who you dress">
-    <button type="button" data-who="lucia" aria-pressed="true"><i class="tube"></i>Lucia</button>
-    <button type="button" data-who="jason" aria-pressed="false"><i class="tube"></i>Jason</button>
-  </div>
-  <div class="coll" id="coll"></div>
-  <span class="grow"></span>
+  <ol class="rail" id="rail" aria-label="From an outfit to the game"></ol>
   <button type="button" class="pill" id="game-pill"><i class="dot"></i><span>Checking your game</span></button>
-  <button type="button" class="soft vt-open" data-do="vicetools" title="Make and change clothes: shape, cut, paint, options"><svg class="i"><use href="#pencil-ruler"/></svg><span>ViceTools</span></button>
+  <button type="button" class="round social" data-link="https://discord.gg/FtReAqN5Nh" title="Join the Discord" aria-label="Join the Discord"><svg class="i"><use href="#messages-square"/></svg></button>
+  <button type="button" class="round social" data-link="https://github.com/Yujisuru/JUNKYARD-----ViceTools/issues" title="Report a problem or ask for help on GitHub" aria-label="Report a problem or ask for help on GitHub"><svg class="i"><use href="#github"/></svg></button>
   <button type="button" class="round" id="setup-open" aria-label="Setup" title="Setup"><svg class="i"><use href="#settings"/></svg></button>
 </header>
 
 <main class="work">
-  <section class="left" aria-label="Your outfit">
-    <div class="stage" id="stage">
-      <canvas id="view" tabindex="0" aria-label="3D view: drag to turn, scroll to zoom"></canvas>
-      <p class="no3d" id="no3d" hidden>The 3D view can't start on this computer. Everything else works without it.</p>
-      <div class="stage-tools">
-        <button type="button" class="chip" id="v-front">Front</button>
-        <button type="button" class="chip" id="v-back">Back</button>
-        <select id="v-pose" class="chip" aria-label="Pose" title="See how the clothes move"><option value="">Pose: as made</option><option value="relaxed">Arms down</option><option value="bent">Arms bent</option><option value="hip">Hand on hip</option><option value="up">Arms up</option><option value="walk">Walking</option><option value="lean">Leaning forward</option><option value="sit">Sitting</option></select>
-        <button type="button" class="chip" id="v-lead" hidden></button>
-        <button type="button" class="chip" id="v-only" aria-pressed="false" hidden>Only this piece</button>
+  <aside class="side" id="side" aria-label="What to look at">
+    <div class="who" role="group" aria-label="Who you dress">
+      <button type="button" data-who="lucia" aria-pressed="true"><i class="tube"></i>Lucia</button>
+      <button type="button" data-who="jason" aria-pressed="false"><i class="tube"></i>Jason</button>
+    </div>
+    <div class="coll" id="coll"></div>
+    <section class="sec" data-sec="mine">
+      <button type="button" class="sec-h" data-fold="mine" aria-expanded="true"><svg class="i"><use href="#package"/></svg><span>Your mods</span><small id="n-mine"></small><svg class="i s"><use href="#chevron-down"/></svg></button>
+      <div class="sec-b">
+        <button type="button" class="nav " data-tab="mods"><svg class="i"><use href="#layers"/></svg><span>Mods and options</span><small id="n-mods"></small></button>
+        <button type="button" class="nav " data-tab="effective"><svg class="i"><use href="#arrow-right-left"/></svg><span>What changes</span><small id="n-eff"></small></button>
+        <button type="button" class="nav add" data-do="browse"><svg class="i"><use href="#plus"/></svg><span>Import an outfit</span></button>
       </div>
-      <div class="drop" id="empty">
-        <svg class="i big"><use href="#upload"/></svg>
-        <h2>Drop VRChat, Sims 4 or Cyberpunk 2077 clothes here</h2>
-        <p>VRChat: a <b>.unitypackage</b>, <b>.fbx</b> or <b>.glb</b>. The Sims 4: a <b>.package</b>. Cyberpunk 2077: the download from Nexus Mods, or its <b>.archive</b>. Also the <b>.zip</b>, <b>.7z</b> or <b>.rar</b> they came in, or a <b>.junkpack</b>. Each piece goes to its slot by itself.</p>
-        <button type="button" class="main" data-do="browse"><svg class="i"><use href="#folder-open"/></svg>Choose a file</button>
+    </section>
+    <section class="sec" data-sec="clothes">
+      <button type="button" class="sec-h" data-fold="clothes" aria-expanded="true"><svg class="i"><use href="#shirt"/></svg><span>Clothes</span><small id="n-clothes"></small><svg class="i s"><use href="#chevron-down"/></svg></button>
+      <div class="sec-b slots" id="slots-clothes"></div>
+    </section>
+    <section class="sec" data-sec="head">
+      <button type="button" class="sec-h" data-fold="head" aria-expanded="true"><svg class="i"><use href="#user-round"/></svg><span>Head and hair</span><small id="n-head"></small><svg class="i s"><use href="#chevron-down"/></svg></button>
+      <div class="sec-b slots" id="slots-head"></div>
+    </section>
+    <section class="sec" data-sec="extra">
+      <button type="button" class="sec-h" data-fold="extra" aria-expanded="true"><svg class="i"><use href="#gem"/></svg><span>Accessories</span><small id="n-extra"></small><svg class="i s"><use href="#chevron-down"/></svg></button>
+      <div class="sec-b slots" id="slots-extra"></div>
+    </section>
+    <section class="sec" data-sec="under">
+      <button type="button" class="sec-h" data-fold="under" aria-expanded="true"><svg class="i"><use href="#waves"/></svg><span>Underwear and swim</span><small id="n-under"></small><svg class="i s"><use href="#chevron-down"/></svg></button>
+      <div class="sec-b slots" id="slots-under"></div>
+    </section>
+    <section class="sec" data-sec="cast">
+      <button type="button" class="sec-h" data-fold="cast" aria-expanded="true"><svg class="i"><use href="#users"/></svg><span>Characters</span><small id="n-cast"></small><svg class="i s"><use href="#chevron-down"/></svg></button>
+      <div class="sec-b">
+        <button type="button" class="nav " data-go="cast"><svg class="i"><use href="#crown"/></svg><span>Story characters</span></button>
+        <button type="button" class="nav " data-go="people"><svg class="i"><use href="#users"/></svg><span>People of the city</span></button>
+        <button type="button" class="nav " data-go="looks"><svg class="i"><use href="#sparkles"/></svg><span>Ready-made outfits</span></button>
       </div>
-      <div class="stand-in" id="stand-in" hidden><b></b><button type="button" class="soft" data-do="setup">Setup</button></div>
-      <div class="busy" id="stage-busy" hidden><span class="spin"></span><span id="busy-x">Fitting</span></div>
-      <aside class="fit" id="fit" hidden aria-label="Adjust the fit"></aside>
+    </section>
+    <section class="sec" data-sec="shop">
+      <button type="button" class="sec-h" data-fold="shop" aria-expanded="true"><svg class="i"><use href="#wrench"/></svg><span>Workshop</span><small id="n-shop"></small><svg class="i s"><use href="#chevron-down"/></svg></button>
+      <div class="sec-b">
+        <button type="button" class="nav " data-do="vicetools"><svg class="i"><use href="#pencil-ruler"/></svg><span>Open ViceTools</span></button>
+        <button type="button" class="nav " data-do="render"><svg class="i"><use href="#camera"/></svg><span>3D pictures of everyone</span></button>
+      </div>
+    </section>
+    <div class="side-foot">
+      <button type="button" class="nav discord" data-link="https://discord.gg/FtReAqN5Nh"><svg class="i"><use href="#messages-square"/></svg><span>Join the Discord</span><svg class="i s"><use href="#external-link"/></svg></button>
+      <button type="button" class="nav" data-link="https://github.com/Yujisuru/JUNKYARD-----ViceTools/issues"><svg class="i"><use href="#github"/></svg><span>Problems and help</span><svg class="i s"><use href="#external-link"/></svg></button>
+    </div>
+  </aside>
+
+  <section class="mid" id="mid" aria-label="Wardrobe, characters and mods">
+    
+    <div class="drop" id="empty">
+      <svg class="i big"><use href="#upload"/></svg>
+      <h2>Drop VRChat, Sims 4 or Cyberpunk 2077 clothes here</h2>
+      <p>VRChat: a <b>.unitypackage</b>, <b>.fbx</b> or <b>.glb</b>. The Sims 4: a <b>.package</b>. Cyberpunk 2077: the download from Nexus Mods, or its <b>.archive</b>. Also the <b>.zip</b>, <b>.7z</b> or <b>.rar</b> they came in, or a <b>.junkpack</b>. Each piece goes to its slot by itself.</p>
+      <button type="button" class="main" data-do="browse"><svg class="i"><use href="#folder-open"/></svg>Choose a file</button>
     </div>
     <div class="tray" id="tray" hidden>
       <div class="tray-head">
@@ -53,45 +88,59 @@
       </div>
       <div class="pieces" id="pieces" role="list"></div>
     </div>
+    <div class="hand" id="hand" hidden></div>
+    <div class="board">
+      <div class="mods" id="mods" hidden></div>
+      <div class="mods cast" id="cast" hidden>
+        <div class="cast-side">
+          <label class="search"><svg class="i"><use href="#search"/></svg><input id="cq" type="search" placeholder="Name or look number" autocomplete="off" spellcheck="false" aria-label="Search characters by name or look number"></label>
+          <div class="chips" id="cast-kinds"></div>
+          <div class="m-list" id="cast-list"></div>
+        </div>
+        <div class="m-detail" id="cast-one"></div>
+      </div>
+      <div class="effective" id="effective" hidden></div>
+      <div class="w-head" data-wardrobe>
+        <div class="w-title"><h2 id="w-name">Wardrobe</h2><p id="w-count"></p></div>
+        <label class="search"><svg class="i"><use href="#search"/></svg><input id="q" type="search" placeholder="Search clothes, colours or item codes" autocomplete="off" spellcheck="false"></label>
+        <div class="chips filters" id="filters"></div>
+        <div class="w-checks"><label class="check"><input type="checkbox" id="others"><span>Also what only other characters wear</span></label>
+        <label class="check"><input type="checkbox" id="photos" checked disabled><span>Pictures from your game</span></label><span class="taking" id="taking" title="Taking pictures from your game" hidden><span class="spin"></span><span id="taking-text"></span></span></div>
+      </div>
+      <div class="grid-wrap" id="grid-wrap" data-wardrobe><div class="grid" id="grid" role="list"></div><button type="button" class="soft more" id="more" hidden>Show more</button></div>
+      <div class="sheet" id="sheet" hidden></div>
+    </div>
   </section>
 
-  <section class="right" aria-label="Wardrobe, characters and mods">
-    <div class="tabs" role="tablist" id="tabs">
-      <button type="button" role="tab" data-tab="wardrobe" aria-selected="true">Wardrobe</button>
-      <button type="button" role="tab" data-tab="people" aria-selected="false">Characters</button>
-      <button type="button" role="tab" data-tab="mods" aria-selected="false">Mods <small id="n-mods"></small></button>
-      <button type="button" role="tab" data-tab="effective" aria-selected="false">Effective changes <small id="n-eff"></small></button>
-    </div>
-    <div class="mods" id="mods" hidden></div>
-    <div class="mods cast" id="cast" hidden>
-      <div class="cast-side">
-        <label class="search"><svg class="i"><use href="#search"/></svg><input id="cq" type="search" placeholder="Name or look number" autocomplete="off" spellcheck="false" aria-label="Search characters by name or look number"></label>
-        <div class="chips" id="cast-kinds"></div>
-        <div class="m-list" id="cast-list"></div>
+  <section class="see" aria-label="The look in 3D">
+    <div class="stage" id="stage">
+      <canvas id="view" tabindex="0" aria-label="3D view: drag to turn, scroll to zoom"></canvas>
+      <p class="no3d" id="no3d" hidden>The 3D view can't start on this computer. Everything else works without it.</p>
+      <div class="stage-tools">
+        <select id="v-pose" class="chip" aria-label="Pose" title="See how the clothes move"><option value="">Pose: as made</option><option value="relaxed">Arms down</option><option value="bent">Arms bent</option><option value="hip">Hand on hip</option><option value="up">Arms up</option><option value="walk">Walking</option><option value="lean">Leaning forward</option><option value="sit">Sitting</option></select>
+        <button type="button" class="chip" id="v-lead" hidden></button>
+        <button type="button" class="chip" id="v-only" aria-pressed="false" hidden>Only this piece</button>
       </div>
-      <div class="m-detail" id="cast-one"></div>
+      <div class="stand-in" id="stand-in" hidden><b></b><button type="button" class="soft" data-do="setup">Setup</button></div>
+      <div class="busy" id="stage-busy" hidden><span class="spin"></span><span id="busy-x">Fitting</span></div>
+      <p class="tip">Drag to turn, scroll to zoom</p>
     </div>
-    <div class="effective" id="effective" hidden></div>
-    <div class="w-head" data-wardrobe>
-      <div class="w-title"><h2 id="w-name">Wardrobe</h2><p id="w-count"></p></div>
-      <label class="search"><svg class="i"><use href="#search"/></svg><input id="q" type="search" placeholder="Search clothes, colours or item codes" autocomplete="off" spellcheck="false"></label>
-      <div class="w-checks"><label class="check"><input type="checkbox" id="others"><span>Also show clothes only other characters wear</span></label>
-      <label class="check"><input type="checkbox" id="photos" checked disabled><span>Pictures from your game</span></label><span class="taking" id="taking" title="Taking pictures from your game" hidden><span class="spin"></span><span id="taking-text"></span></span></div>
+    <div class="cams" role="group" aria-label="Look at">
+      <button type="button" class="round" data-turn="-1" title="Turn left" aria-label="Turn left"><svg class="i"><use href="#rotate-ccw"/></svg></button>
+      <div class="cam-set"><button type="button" class="chip" data-cam="full" aria-pressed="true">Full body</button><button type="button" class="chip" data-cam="face">Face</button><button type="button" class="chip" data-cam="top">Top</button><button type="button" class="chip" data-cam="legs">Legs</button><button type="button" class="chip" data-cam="shoes">Shoes</button><button type="button" class="chip" data-cam="back">Back</button></div>
+      <button type="button" class="round" data-turn="1" title="Turn right" aria-label="Turn right"><svg class="i"><use href="#rotate-cw"/></svg></button>
     </div>
-    <div class="hand" id="hand" hidden></div>
-    <div class="w-body" data-wardrobe>
-      <nav class="slots" id="slots" aria-label="Outfit slots"></nav>
-      <div class="grid-wrap" id="grid-wrap"><div class="grid" id="grid" role="list"></div><button type="button" class="soft more" id="more" hidden>Show more</button></div>
-    </div>
-    <div class="sheet" id="sheet" hidden></div>
+    <aside class="fit" id="fit" hidden aria-label="Adjust the fit"></aside>
   </section>
 </main>
 
-<footer class="dock">
-  <button type="button" class="swaps-b" id="swaps-b" aria-expanded="false"><svg class="i"><use href="#arrow-right-left"/></svg><span id="swaps-n">No swaps yet</span><svg class="i s"><use href="#chevron-down"/></svg></button>
+<footer class="dock" id="dock">
+  <button type="button" class="swaps-b" id="swaps-b" aria-expanded="false" title="Show what will change"><svg class="i"><use href="#arrow-right-left"/></svg><span><b id="swaps-n">No swaps yet</b><small id="dock-sub"></small></span><svg class="i s"><use href="#chevron-down"/></svg></button>
   <p class="dock-note" id="dock-note"></p>
-  <button type="button" class="soft" id="undo" hidden><svg class="i"><use href="#undo-2"/></svg>Undo in game</button>
-  <button type="button" class="main" id="install"><svg class="i"><use href="#download"/></svg>Install in GTA VI</button>
+  <button type="button" class="soft" id="step-back" title="Take the last change back (Ctrl+Z)" hidden><svg class="i"><use href="#undo-2"/></svg>Undo</button>
+  <button type="button" class="soft" id="all-back" title="Back to how it was when you installed last" hidden>Undo all</button>
+  <button type="button" class="soft" id="undo" title="Take the swaps out of the game" hidden><svg class="i"><use href="#archive-restore"/></svg>Undo in game</button>
+  <button type="button" class="main" id="install"><svg class="i"><use href="#download"/></svg><span>Install in GTA VI</span></button>
   <div class="swaps-p" id="swaps-p" hidden></div>
 </footer>
 <p class="legal">
@@ -104,6 +153,7 @@
 <dialog id="job" aria-labelledby="job-t"></dialog>
 <dialog id="pack" class="wide" aria-labelledby="pack-t"></dialog>
 <dialog id="ask" aria-labelledby="ask-t"></dialog>
+<div class="passed" id="passed" role="status" hidden></div>
 <div class="over" id="over" hidden><p>Drop it to import</p></div>
 <div class="toasts" id="toasts" role="status" aria-live="polite" popover="manual"></div>
 <div class="gone" id="gone" popover="manual"><div><h2>JUNKYARD has stopped</h2><p>Everything you did is kept. Close this window and open JUNKYARD again from its icon.</p></div></div>

@@ -608,6 +608,9 @@ def main(argv=None) -> int:
     s.add_argument("--build", default="1.0.2.1")
     s.set_defaults(fn=cmd_swap, package=None, part=None, lod=None, mesh=None, texture=None, icp=False)
 
+    from . import render
+    render.command(sub)
+
     s = sub.add_parser("hash", help="name64 and joaat of names")
     s.add_argument("names", nargs="+")
     s.set_defaults(fn=cmd_hash)

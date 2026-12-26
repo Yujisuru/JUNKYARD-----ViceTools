@@ -8,21 +8,49 @@
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="shapes.css">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="look.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="vt">
 <header class="bar">
   <h1 class="logo"><img src="logo.svg" alt="" width="34" height="34"><span>Vice<b>Tools</b></span></h1>
+  <nav class="modes" id="modes" aria-label="Pages">
+    <button type="button" data-mode="library" aria-current="true"><svg class="i"><use href="#library"/></svg>Library</button>
+    <button type="button" data-mode="workshop"><svg class="i"><use href="#hammer"/></svg>Workshop</button>
+    <button type="button" data-mode="learn"><svg class="i"><use href="#graduation-cap"/></svg>What works</button>
+  </nav>
   <div class="proj" id="proj"></div>
   <button type="button" class="round" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg class="i"><use href="#undo-2"/></svg></button>
   <button type="button" class="round" id="redo" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><svg class="i"><use href="#redo-2"/></svg></button>
   <span class="grow"></span>
   <button type="button" class="pill" id="link-pill"><i class="dot"></i><span>JUNKYARD</span></button>
+  <button type="button" class="round social" data-link="https://discord.gg/FtReAqN5Nh" title="Join the Discord" aria-label="Join the Discord"><svg class="i"><use href="#messages-square"/></svg></button>
+  <button type="button" class="round social" data-link="https://github.com/Yujisuru/JUNKYARD-----ViceTools/issues" title="Report a problem or ask for help on GitHub" aria-label="Report a problem or ask for help on GitHub"><svg class="i"><use href="#github"/></svg></button>
   <button type="button" class="soft" id="blender" title="Work on it in Blender, on the lead's body"><svg class="i"><use href="#box"/></svg>Open in Blender</button>
   <button type="button" class="main" id="send-btn"><svg class="i"><use href="#send"/></svg>Send to JUNKYARD</button>
 </header>
-<main class="desk">
-  <section class="side" aria-label="Start with">
+<main class="lib" id="lib">
+  <aside class="side" id="lib-side" aria-label="What is in the library"></aside>
+  <section class="board" id="lib-mid" aria-label="The list"></section>
+  <section class="see" aria-label="The one you picked">
+    <div class="stage lib-stage">
+      <canvas id="lib-view" tabindex="0" aria-label="3D view: drag to turn, scroll to zoom"></canvas>
+      <p class="no3d" id="lib-no3d" hidden>The 3D view can't start on this computer.</p>
+      <div class="flat" id="lib-flat" hidden></div>
+      <div class="busy" id="lib-busy" hidden><span class="spin"></span><span id="lib-busy-x"></span></div>
+      <p class="tip">Drag to turn, scroll to zoom</p>
+    </div>
+    <div class="cams" role="group" aria-label="Look at">
+      <button type="button" class="round" data-turn="-1" title="Turn left" aria-label="Turn left"><svg class="i"><use href="#rotate-ccw"/></svg></button>
+      <div class="cam-set"><button type="button" class="chip" data-cam="full" aria-pressed="true">Full body</button><button type="button" class="chip" data-cam="face">Face</button><button type="button" class="chip" data-cam="top">Top</button><button type="button" class="chip" data-cam="legs">Legs</button><button type="button" class="chip" data-cam="shoes">Shoes</button><button type="button" class="chip" data-cam="back">Back</button></div>
+      <button type="button" class="round" data-turn="1" title="Turn right" aria-label="Turn right"><svg class="i"><use href="#rotate-cw"/></svg></button>
+    </div>
+    <div class="about" id="lib-about"></div>
+  </section>
+</main>
+<main class="learn" id="learn" hidden></main>
+<main class="desk" id="desk" hidden>
+  <section class="side pick" aria-label="Start with">
     <div class="tabs" role="tablist" id="ltabs">
       <button type="button" role="tab" data-ltab="make" aria-selected="true">Create</button>
       <button type="button" role="tab" data-ltab="game" aria-selected="false">Game clothes</button>
@@ -52,7 +80,8 @@
       <div class="busy" id="busy" hidden><span class="spin"></span><span id="busy-x">Working</span></div>
     </div>
   </section>
-  <section class="side" aria-label="Details">
+  <section class="side pick" aria-label="Details">
+    <ol class="rail" id="rail" aria-label="From an idea to the game"></ol>
     <div class="tabs" role="tablist" id="rtabs">
       <button type="button" role="tab" data-rtab="model" aria-selected="true">Model</button>
       <button type="button" role="tab" data-rtab="picture" aria-selected="false">Picture</button>
@@ -68,6 +97,7 @@
   A modified version, not the official one, and not made, checked or supported by NotHGM. <button type="button" id="credits-open">Credits</button>
 </p>
 <dialog id="dlg" aria-labelledby="dlg-t"></dialog>
+<div class="passed" id="passed" role="status" hidden></div>
 <div class="over" id="over" hidden><p>Drop it to bring it in</p></div>
 <div class="toasts" id="toasts" role="status" aria-live="polite" popover="manual"></div>
 <div class="gone" id="gone" popover="manual"><div><h2>ViceTools has stopped</h2><p>Everything you did is kept. Close this window and open ViceTools again from its icon.</p></div></div>

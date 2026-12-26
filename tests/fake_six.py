@@ -13,14 +13,20 @@ from PIL import Image  # noqa: E402
 from junkyard import body, gltf, part  # noqa: E402
 
 args = sys.argv[1:]
+if args == ["--version"]:
+    print("sixng 0.53.2" if os.environ.get("FAKE_SIX_OLD") or os.environ.get("FAKE_SIX_NO_CARDS") else "sixng 0.55.3")
+    sys.exit(0)
 opt = {}
-for k in ("--game", "--work", "--look", "--out", "--bake-res", "--hair-mesh", "--hair-max", "--hair-points", "--shop-item", "--lod", "--limit"):
+for k in ("--game", "--work", "--look", "--out", "--bake-res", "--hair-mesh", "--hair-max", "--hair-points", "--shop-item", "--lod", "--limit", "--hair-slots", "--kind", "--hash"):
     if k in args:
         i = args.index(k)
         opt[k] = args[i + 1]
         del args[i:i + 2]
-if args[:1] == ["shops"] and "--build" in args:
-    args.remove("--build")
+for k, of in (("--build", "shops"), ("--no-bake-detail", "outfit")):
+    if of == "outfit" and os.environ.get("FAKE_SIX_NO_CARDS"):
+        break
+    if args[:1] == [of] and k in args:
+        args.remove(k)
 
 
 def answer(d, code=0):
@@ -124,7 +130,10 @@ if args[0] == "index":
     os.makedirs(index, exist_ok=True)
     for i in range(3):
         sys.stderr.write(json.dumps({"event": "progress", "stage": f"{args[1]}:scan", "done": i, "total": 2, "pct": i * 50.0}) + "\n")
-    open(os.path.join(index, args[1] + ".json"), "w").close()
+    with open(os.path.join(index, args[1] + ".json"), "w") as f:  # where each thing lies: the same one twice, the first in less detail
+        json.dump({"archive": args[1] + ".rpf", "entries": [{"id": "packs.rpf@0x10", "off": 16, "usize": 5, "streams": [[16, 1, 5]], "name": "cs_vicki_head_fr1_cau_004_m_full", "rtype": "dr"},
+                                                            {"id": "packs.rpf@0x20", "off": 32, "usize": 9, "streams": []}, {"id": "packs.rpf@0x30", "off": 48, "usize": 50, "name": "cs_vicki_head_fr1_cau_004_m_full"},
+                                                            {"id": "packs.rpf@0x40", "off": 64, "usize": 7, "name": "hairlong_fr1_003"}]}, f, separators=(",", ":"))
     answer({"ok": True, "indexed": []})
 if args[0] == "texture-users":
     if not has("packs.json"):
@@ -137,7 +146,21 @@ COLOURS = {"head": (196, 138, 110), "hand": (190, 132, 104), "feet": (190, 132, 
 ITEMS = {c: n for o in VICKI for s, n, c, h in o if not h and s not in ("head", "eyes", "body upper", "body lower")}
 if args[0] == "shops":
     open(os.path.join(index, "shops_v1.json"), "w").close()
-    answer({"ok": True, "items": []})
+    answer({"ok": True, "items": {"barbershop": [{"id": "a187dec1", "label": "Wavy Lob", "slot": "Hair", "fit": "female", "drawable": "hairlob_fr1_016_wavy_l07", "grooms": [4660]}, {"id": "0badcafe", "label": "Smoky Eyes", "slot": "Makeup", "category": "eyeshadow", "fit": "female"},
+                                                 {"id": "not a code", "slot": "Hair"}, {"id": "11112222", "label": "A shelf", "slot": "Something"}],
+                                  "tattoo": [{"id": "009af4d0", "label": "Flower", "slot": "Upper", "fit": "female", "texture": "00000000000000aa"}, {"id": "33334444", "label": "New one", "slot": "Lower", "fit": "male", "textures": ["00000000000000bb"]}]}.get(opt.get("--kind"), [])})
+if args[0] == "info":
+    answer({"ok": True, "archives": [{"id": "packs.rpf", "container": "rpf9"}, {"id": "data/ttdb/a/other.ttpf", "container": "rds5"}, {"id": "data/ttdb/peds/ttdb_peddeco.ttpf", "container": "rds5"}]})
+if args[0] == "ttpf":
+    here = {"data/ttdb/peds/ttdb_peddeco.ttpf": [0xaa], "data/ttdb/a/other.ttpf": [0xbb, 0xcc]}[args[1]]
+    if "--hash" not in opt:
+        answer({"store": args[1], "textures": [{"hash": h} for h in here]})
+    os.makedirs(opt["--out"], exist_ok=True)
+    for h in opt["--hash"].split(","):
+        im = np.zeros((600, 400, 4), np.uint8)
+        im[100:300, 50:150] = (20, 20, 30, 255)
+        Image.fromarray(im).save(os.path.join(opt["--out"], f"{h}_m0.png"))
+    answer([{"hash": opt["--hash"]}])
 if args[0] == "extract":  # one garment; its pictures are in a folder that all exports share, as SixNG's are
     code, out = opt["--shop-item"], opt["--out"]
     if os.environ.get("FAKE_SIX_WAIT"):
@@ -161,12 +184,21 @@ if args[0] == "extract":  # one garment; its pictures are in a folder that all e
           [{"name": f"{name}/0", "doubleSided": True, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0, "texCoord": 1}, "metallicFactor": 0.0, "roughnessFactor": 0.6}}], [img], ["SKEL_ROOT", "SKEL_Head"])
     answer({"ok": True, "result": {"exported": 1}})
 model = args[1]
-if model not in ("cs_vicki", "cs_mandy", "cs_kid", "0x1154cd7a", "player_story000_00"):
+MODELS = {"cs_vicki": VICKI, "cs_mandy": VICKI, "cs_kid": [[("head", "head_fk1_000", "0", False)]], "0x1154cd7a": VICKI[:1], "player_story000_00": VICKI, "cs_abe_gonzales": VICKI[1:],
+          "a_f_y_bare": [SKIN + [("nipples", "bodynipples_fr1_000", "0", False)]], "cs_gone": VICKI, "0x00000bad": []}
+if args[0] == "ped-look" and model.startswith("^"):
+    answer({"ok": True, "count": len(MODELS), "characters": [r for r in [{"model": m.replace("0x", "ped_0x"), "outfits": len(o), "fit": "mr1" if m == "cs_abe_gonzales" else "fr1", "clothed": True} for m, o in MODELS.items()] + [{"model": "cs_none", "error": "x"}] if re.search(model, r["model"], re.I)]})
+if model not in MODELS:
     fail(f"{model} is not in the game's outfit list, and no wardrobe names its head")
-looks = VICKI if model != "cs_kid" else [[("head", "head_fk1_000", "0", False)]]
+looks = MODELS[model]
 if args[0] == "ped-look":
-    answer({"ok": True, "look": {"model": model, "resource": "x", "outfits": [{"id": "0", "label": "x", "parts": [{"slot": a, "drawable": b, "item": c, "strands": d} for a, b, c, d in o]} for o in looks]}})
+    answer({"ok": True, "look": {"model": model, "resource": "x", "outfits": [{"id": "0", "label": "x", "parts": [{"slot": a, "drawable": b, "item": c, "strands": d, **({"guid": "1a2b3c4d"} if d and i else {"guid": "9f8e7d6c"} if d else {})} for a, b, c, d in o]} for i, o in enumerate(looks)]}})
 if args[0] == "outfit":
+    if opt.get("--hair-mesh") == "cards" and os.environ.get("FAKE_SIX_NO_CARDS"):
+        sys.stderr.write("error: invalid value 'cards' for '--hair-mesh <STYLE>'\n")
+        sys.exit(2)
+    if model == "cs_gone":
+        fail("part 3 can't be read")
     if os.environ.get("FAKE_SIX_SLOW") == model:
         import time
         time.sleep(30)
@@ -177,7 +209,7 @@ if args[0] == "outfit":
     colours = COLOURS
     mats, imgs, groups = [], [], []
     for slot, name, _c, hair in looks[int(opt["--look"])]:
-        if hair:
+        if hair or slot == "nipples":
             continue
         kind = name.replace("cs_vicki_", "").split("_")[0]
         skin = kind in ("head", "hand", "feet")
@@ -188,6 +220,32 @@ if args[0] == "outfit":
         twin = name.replace("_full", "_undertshirt") if kind == "tanktopcropped" else name
         groups.append((twin, q, f[m[f].all(1)], np.c_[p[:, 0] * 2, p[:, 1] * 2], len(mats) - 1, None, 3 if kind == "head" else 0))
     write(out, groups, mats, imgs, ["SKEL_ROOT", "SKEL_Head"])
+    if opt.get("--hair-mesh") == "cards":  # strands merged into flat cards, with a picture of strands that is see-through between them
+        r = np.random.default_rng(3)
+        top = np.array([0, p[:, 1].max(), 0])
+        head = p[region("head", p, 1.71) & (p[:, 1] > top[1] - .3)]
+        mid = np.array([head[:, 0].mean(), top[1] - .1, head[:, 2].mean()])
+        n, k = min(int(opt.get("--hair-max", 600)), 600), 8
+        P, F, U = [], [], []
+        for _ in range(n):
+            turn = r.uniform(.62, 2 * np.pi - .62)
+            out_, start, t = np.array([np.sin(turn), 0, np.cos(turn)]), r.uniform(.05, 1.1), np.linspace(0, 1, k)[:, None]
+            a = start + t * (np.pi * .62 - start)
+            line = mid + (out_ * np.sin(a) * .088 + np.array([0, 1, 0]) * np.cos(a) * .115) * r.uniform(1, 1.12) + np.array([0, -1, 0]) * np.maximum(t - .55, 0) * r.uniform(.1, .4)
+            side = np.cross(out_, [0, 1, 0]) * r.uniform(.006, .011)
+            u, b = r.integers(4) / 4, len(P) * 2 * k
+            P.append(np.stack([line - side, line + side], 1).reshape(-1, 3))
+            U.append(np.stack([np.c_[np.full(k, u + .01), t], np.c_[np.full(k, u + .24), t]], 1).reshape(-1, 2))
+            i = np.arange(k - 1) * 2 + b
+            F += [np.c_[i, i + 1, i + 2], np.c_[i + 1, i + 3, i + 2]]
+        x, y = np.meshgrid(np.arange(512), np.arange(512))
+        im = np.full((512, 512, 4), 220, np.uint8)
+        im[..., :3] = (150 + 80 * r.random(512))[None, :, None]
+        im[..., 3] = np.where((r.random(512)[None, :] > .3 + .5 * (y / 512) ** 3) & (np.abs(x % 128 - 64) < 62), 255, 0)
+        Image.fromarray(im).save(os.path.join(folder, "textures", "cards.png"))
+        write(re.sub(r"\.glb$", ".hair.glb", out), [("hair_1a2b", np.concatenate(P), np.concatenate(F), np.concatenate(U), 0, (120, 60, 26, 255), 0)],
+              [{"name": "hair_cards", "doubleSided": True, "alphaMode": "MASK", "alphaCutoff": .35, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0, "texCoord": 1}, "metallicFactor": 0, "roughnessFactor": .55}}], ["textures/cards.png"], ["SKEL_ROOT", "SKEL_Head"])
+        answer({"ok": True, "result": {"name": model}})
     m = region("head", p, 1.71) & ((p[:, 1] + 1) / 1.71 > .9) & ((p[:, 2] < .04) | ((p[:, 1] + 1) / 1.71 > .965))
     write(re.sub(r"\.glb$", ".hair.glb", out), [("hair_1a2b", p + nr * .02 * (1 + .3 * np.sin(p[:, [0]] * 300)), f[m[f].all(1)], np.zeros((len(p), 2)), 0, (52, 24, 12, 255), 0)], [{"name": "hair_crossed", "doubleSided": True, "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0, "roughnessFactor": .55}}], [], ["SKEL_ROOT", "SKEL_Head"])
     answer({"ok": True, "result": {"name": model}})

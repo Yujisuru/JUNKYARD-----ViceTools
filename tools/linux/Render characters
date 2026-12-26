@@ -1,0 +1,14 @@
+#!/bin/sh
+# Every character of your game in 3D, with SixNG: models, pictures and a list, into the Renders folder here. It begins with a few
+# test runs, stops after 12 hours at the latest, and goes on where it was when you start it again. Options: --test, --only NAME, --hours N
+here=$(dirname "$(readlink -f "$0")")
+if [ ! -t 1 ] && [ -z "$JUNKYARD_NO_TERMINAL" ]; then  # double-clicked: it needs a window to talk in
+  for t in x-terminal-emulator gnome-terminal konsole xfce4-terminal xterm; do
+    command -v "$t" >/dev/null 2>&1 || continue
+    if [ "$t" = gnome-terminal ]; then exec "$t" -- "$0" "$@"; else exec "$t" -e "$0" "$@"; fi
+  done
+fi
+"$here/JUNKYARD" render characters --open "$@"
+echo
+printf 'Press Enter to close. '
+read -r _

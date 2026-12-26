@@ -43,8 +43,8 @@ def _run_flags(aside: bool = False) -> dict:
     return {"creationflags": 0x08000000 | (0x4000 if aside else 0)} if os.name == "nt" else {}
 
 
-def lanes() -> int:
-    """How many garments SixNG may make at once: two where the processor and the free memory are plenty."""
+def free_memory() -> int:
+    """In bytes; 0 when it can't be told."""
     free = 0
     try:
         if os.name == "nt":
@@ -58,7 +58,12 @@ def lanes() -> int:
             free = os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
     except (OSError, ValueError, AttributeError):
         pass
-    return 2 if (os.cpu_count() or 1) >= 8 and free >= 8 << 30 else 1
+    return free
+
+
+def lanes() -> int:
+    """How many garments SixNG may make at once: two where the processor and the free memory are plenty."""
+    return 2 if (os.cpu_count() or 1) >= 8 and free_memory() >= 8 << 30 else 1
 
 
 class Game:

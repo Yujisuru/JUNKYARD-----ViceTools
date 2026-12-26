@@ -59,7 +59,7 @@ for p in ("junkyard", "vicetools"):
     shutil.copytree(os.path.join(root, p), os.path.join(app, p), ignore=ignore)
 for f in ("start.pyw", "vicetools.pyw", "update.py"):
     shutil.copy(os.path.join(here, f), app)
-for f in ("Start JUNKYARD.cmd", "Start ViceTools.cmd", "Update JUNKYARD.bat", "READ ME FIRST.txt"):
+for f in ("Start JUNKYARD.cmd", "Start ViceTools.cmd", "Update JUNKYARD.bat", "Render characters.bat", "Render hairstyles.bat", "READ ME FIRST.txt"):
     shutil.copy(os.path.join(here, f), out)
 for f in ("LICENSE", "NOTICE-SaveGarage.txt", "NOTICE-AstraXO.txt", "CREDITS.md", "README.md", "CHANGELOG.md"):
     shutil.copy(os.path.join(root, f), out)

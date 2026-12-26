@@ -18,6 +18,22 @@ piece's fit and under Mods, Edit; "Open it in ViceTools" on a garment.
 
 Change something and send it again: the same mod is updated, and the choices you made for it in JUNKYARD stay.
 
+## Three pages
+
+- **Library:** the game's clothes, hair, beards, brows, lashes, make-up, tattoos and characters, with their pictures, hashes and places.
+- **Workshop:** where you make and change clothes.
+- **What works:** what can be modded today and what can't, your first mod in six steps, and what to do when it goes wrong.
+
+### The library
+
+- **Search** takes names, hashes and models. **Lucia**, **Jason** or both chooses for whom.
+- **A click on something** shows it large, with its hash and model (click one to copy it) and where it lies: the archive and the place in it.
+- **See it on Lucia** or **Jason** puts it on them. Characters show from head to feet and can be turned.
+- **Make a mod from it** opens a garment in the workshop.
+- **Read them** takes the newest lists out of your own game, and the tattoos' drawings with them (some minutes, once). Until then you see the lists that come with the app.
+- Everything shown comes from your game, so it needs the game connected in JUNKYARD's Setup, and SixNG. The pictures of characters and hairstyles come from
+  [the two batch files](../README.md#guide-every-character-and-hairstyle-in-3d).
+
 ## Where a piece comes from
 
 - **Create.** Top, open jacket, dress, trousers, leggings, skirt, swimsuit or bodysuit, briefs, bandeau or crop top, socks or stockings, gloves. The

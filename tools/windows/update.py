@@ -27,12 +27,12 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LINUX = os.path.isfile(os.path.join(HERE, "JUNKYARD")) and not os.path.isfile(os.path.join(HERE, "JUNKYARD.exe"))
 START, PYTHON, DOWNLOAD = ("JUNKYARD", "app/python/bin/python3.12", "JUNKYARD-...-Linux-x86_64.tar.xz") if LINUX else ("JUNKYARD.exe", "app/python/python.exe", "JUNKYARD-...-Windows.zip")
 # what belongs to JUNKYARD in its folder; anything else there is the player's and stays
-OURS = (*(("JUNKYARD", "ViceTools", "Update JUNKYARD", "app/icons") if LINUX else ("JUNKYARD.exe", "ViceTools.exe", "Start JUNKYARD.cmd", "Start ViceTools.cmd", "Update JUNKYARD.bat")), "READ ME FIRST.txt", "README.md", "CREDITS.md", "CHANGELOG.md", "LICENSE", "NOTICE-SaveGarage.txt", "NOTICE-AstraXO.txt",
+OURS = (*(("JUNKYARD", "ViceTools", "Update JUNKYARD", "Render characters", "Render hairstyles", "app/icons") if LINUX else ("JUNKYARD.exe", "ViceTools.exe", "Start JUNKYARD.cmd", "Start ViceTools.cmd", "Update JUNKYARD.bat", "Render characters.bat", "Render hairstyles.bat")), "READ ME FIRST.txt", "README.md", "CREDITS.md", "CHANGELOG.md", "LICENSE", "NOTICE-SaveGarage.txt", "NOTICE-AstraXO.txt",
         "docs", "app/licenses", "app/python", "app/junkyard", "app/vicetools", "app/start.pyw", "app/vicetools.pyw", "app/update.py", "app/files.txt")
 INIT = "app/junkyard/__init__.py"
 BACKUP, MARK, BAT = "JUNKYARD-backup", "unfinished.txt", "Update JUNKYARD" if LINUX else "Update JUNKYARD.bat"
-# up to 0.19
-FORMER = () if LINUX else ("VRC2GTAVI.exe", "Start VRC2GTAVI.cmd", "app/vrc2gtavi")
+# up to 0.19, and the files of the two batches before they came with the app
+FORMER = () if LINUX else ("VRC2GTAVI.exe", "Start VRC2GTAVI.cmd", "app/vrc2gtavi", "Render files")
 FORMER_INIT, FORMER_BACKUP, FORMER_BAT = "app/vrc2gtavi/__init__.py", "VRC2GTAVI-backup", "Update VRC2GTAVI.bat"
 NAME = re.compile(r"JUNKYARD.*Linux.*\.tar\.(?:xz|gz)$" if LINUX else r"JUNKYARD.*\.zip$", re.I)
 OPTIONS = ("/y", "/check", "/nopause", "/nostart")

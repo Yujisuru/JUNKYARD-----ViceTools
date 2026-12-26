@@ -524,6 +524,136 @@ def slim(path: str, side: int = 1024, root: str | None = None) -> bytes:
     return _pack(out, bytes(data))
 
 
+def join(files: list[bytes], only=None, lean: bool = False, paint: dict | None = None) -> bytes:
+    """Several light .glb files (slim's) as one. only: of the first one, the parts for which this says yes (it gets something with .part).
+    lean: without what no material uses: other UV sets, and tangents, which every program works out itself.
+    paint: of the first one, a colour for each point of a part, by the part's name; its picture is multiplied by it."""
+    from types import SimpleNamespace
+    out: dict = {"asset": {"version": "2.0", "generator": "JUNKYARD"}, "nodes": [], "meshes": [], "materials": [], "textures": [], "images": [], "skins": [], "accessors": [], "bufferViews": []}
+    data, tops, moved = bytearray(), [], {}
+    for k, raw in enumerate(files):
+        doc, blob = _read_glb(raw)
+        while len(data) % 4:
+            data.append(0)
+        at = {n: len(out[n]) for n in out if n != "asset"}
+        move = lambda d, key, to: {**d, key: d[key] + at[to]} if key in d else d  # noqa: E731
+        out["bufferViews"] += [{**v, "byteOffset": v.get("byteOffset", 0) + len(data)} for v in doc.get("bufferViews", [])]
+        data += blob
+        out["accessors"] += [move(a, "bufferView", "bufferViews") for a in doc["accessors"]]
+        out["images"] += [move(i, "bufferView", "bufferViews") for i in doc.get("images", [])]
+        out["textures"] += [move(t, "source", "images") for t in doc.get("textures", [])]
+        for m in doc.get("materials", []):
+            m, pbr = dict(m), dict(m.get("pbrMetallicRoughness", {}))
+            for d, n in ((pbr, "baseColorTexture"), (pbr, "metallicRoughnessTexture"), (m, "normalTexture")):
+                if n in d:
+                    d[n] = move(d[n], "index", "textures")
+            out["materials"].append({**m, "pbrMetallicRoughness": pbr})
+        for me in doc["meshes"]:
+            out["meshes"].append({**me, "primitives": [move(move({**p, "attributes": {a: i + at["accessors"] for a, i in p["attributes"].items()}}, "indices", "accessors"), "material", "materials") for p in me["primitives"]]})
+        out["skins"] += [move({**s, "joints": [j + at["nodes"] for j in s["joints"]]}, "inverseBindMatrices", "accessors") for s in doc.get("skins", [])]
+        for n in doc["nodes"]:
+            n = move(move(dict(n), "mesh", "meshes"), "skin", "skins")
+            if "children" in n:
+                n["children"] = [c + at["nodes"] for c in n["children"]]
+            if k == 0 and only and "mesh" in n and not only(SimpleNamespace(part=str(n.get("extras", {}).get("part", "")))):
+                n = {a: b for a, b in n.items() if a not in ("mesh", "skin")}
+            colour = (paint or {}).get(str(n.get("extras", {}).get("part", ""))) if k == 0 and "mesh" in n else None
+            for p in out["meshes"][n["mesh"]]["primitives"] if colour is not None else ():
+                if out["accessors"][p["attributes"]["POSITION"]]["count"] == len(colour) and "COLOR_0" not in p["attributes"]:
+                    while len(data) % 4:
+                        data.append(0)
+                    p["attributes"]["COLOR_0"] = len(out["accessors"])
+                    out["accessors"].append({"bufferView": len(out["bufferViews"]), "componentType": 5121, "normalized": True, "count": len(colour), "type": "VEC4"})
+                    out["bufferViews"].append({"buffer": 0, "byteOffset": len(data), "byteLength": len(colour) * 4})
+                    data += np.concatenate([np.round(np.clip(colour, 0, 1) * 255), np.full((len(colour), 1), 255)], 1).astype(np.uint8).tobytes()
+            out["nodes"].append(n)
+        tops += [i + at["nodes"] for i in doc["scenes"][doc.get("scene", 0)].get("nodes", [])]
+    out = {k: v for k, v in out.items() if v}
+    out.update(scenes=[{"nodes": tops}], scene=0, buffers=[{"byteLength": len(data)}])
+    if lean:
+        for me in out["meshes"]:
+            for p in me["primitives"]:
+                m = out["materials"][p["material"]] if "material" in p else {}
+                uv = {f"TEXCOORD_{t.get('texCoord', 0)}" for t in (m.get("normalTexture"), *(m.get("pbrMetallicRoughness", {}).get(k) for k in ("baseColorTexture", "metallicRoughnessTexture"))) if t}
+                p["attributes"] = {k: i for k, i in p["attributes"].items() if k != "TANGENT" and (not k.startswith("TEXCOORD") or k in uv)}
+                a = out["accessors"][p["indices"]] if "indices" in p else {}
+                if a.get("componentType") == 5125 and out["accessors"][p["attributes"]["POSITION"]]["count"] < 65535:  # half the room for the triangles
+                    f = _accessor(out, bytes(data), p["indices"]).astype(np.uint16)
+                    while len(data) % 4:
+                        data.append(0)
+                    p["indices"] = len(out["accessors"])
+                    out["accessors"].append({"bufferView": len(out["bufferViews"]), "componentType": 5123, "count": int(f.size), "type": "SCALAR"})
+                    out["bufferViews"].append({"buffer": 0, "byteOffset": len(data), "byteLength": f.nbytes})
+                    data += f.tobytes()
+                # a material asks for its sets by number, and they are counted from 0
+                new = {k: f"TEXCOORD_{n}" for n, k in enumerate(sorted(k for k in p["attributes"] if k.startswith("TEXCOORD")))}
+                if any(a != b for a, b in new.items()):
+                    p["attributes"] = {new.get(k, k): i for k, i in p["attributes"].items()}
+                    key = (p["material"], tuple(sorted(new.items())))
+                    if key not in moved:
+                        c = json.loads(json.dumps(m))
+                        for d, k in ((c.get("pbrMetallicRoughness", {}), "baseColorTexture"), (c.get("pbrMetallicRoughness", {}), "metallicRoughnessTexture"), (c, "normalTexture")):
+                            if k in d:
+                                d[k]["texCoord"] = int(new[f"TEXCOORD_{d[k].get('texCoord', 0)}"][9:])
+                        out["materials"].append(c)
+                        moved[key] = len(out["materials"]) - 1
+                    p["material"] = moved[key]
+    return _bare(out, bytes(data)) if only or lean else _pack(out, bytes(data))
+
+
+def _bare(doc: dict, data: bytes) -> bytes:
+    """Without the meshes that no node shows, and their numbers and pictures."""
+    used = sorted({n["mesh"] for n in doc["nodes"] if "mesh" in n})
+    if not used:
+        raise GltfError("there is nothing to show in it")
+    new = {m: i for i, m in enumerate(used)}
+    doc["meshes"] = [doc["meshes"][m] for m in used]
+    for n in doc["nodes"]:
+        if "mesh" in n:
+            n["mesh"] = new[n["mesh"]]
+    prims = [p for m in doc["meshes"] for p in m["primitives"]]
+
+    def keep(name: str, wanted: set) -> dict:
+        rows = sorted(wanted)
+        doc[name] = [doc[name][i] for i in rows]
+        if not rows:
+            del doc[name]
+        return {i: k for k, i in enumerate(rows)}
+
+    mats = keep("materials", {p["material"] for p in prims if "material" in p}) if doc.get("materials") else {}
+    refs = [d[n] for m in doc.get("materials", []) for d, n in ((m["pbrMetallicRoughness"], "baseColorTexture"), (m["pbrMetallicRoughness"], "metallicRoughnessTexture"), (m, "normalTexture")) if n in d]
+    tex = keep("textures", {r["index"] for r in refs}) if doc.get("textures") else {}
+    for r in refs:
+        r["index"] = tex[r["index"]]
+    img = keep("images", {t["source"] for t in doc.get("textures", [])}) if doc.get("images") else {}
+    for t in doc.get("textures", []):
+        t["source"] = img[t["source"]]
+    skins = keep("skins", {n["skin"] for n in doc["nodes"] if "skin" in n}) if doc.get("skins") else {}
+    for n in doc["nodes"]:
+        if "skin" in n:
+            n["skin"] = skins[n["skin"]]
+    acc = keep("accessors", {i for p in prims for i in (*p["attributes"].values(), *([p["indices"]] if "indices" in p else []))} | {s["inverseBindMatrices"] for s in doc.get("skins", []) if "inverseBindMatrices" in s})
+    for p in prims:
+        p["attributes"] = {k: acc[i] for k, i in p["attributes"].items()}
+        if "indices" in p:
+            p["indices"] = acc[p["indices"]]
+        if "material" in p:
+            p["material"] = mats[p["material"]]
+    for s in doc.get("skins", []):
+        if "inverseBindMatrices" in s:
+            s["inverseBindMatrices"] = acc[s["inverseBindMatrices"]]
+    out, views = bytearray(), []
+    for d in (*doc["accessors"], *doc.get("images", [])):
+        v = doc["bufferViews"][d["bufferView"]]
+        while len(out) % 4:
+            out.append(0)
+        d["bufferView"] = len(views)
+        views.append({**v, "byteOffset": len(out)})
+        out += data[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]]
+    doc["bufferViews"], doc["buffers"] = views, [{"byteLength": len(out)}]
+    return _pack(doc, bytes(out))
+
+
 def _raw(doc: dict, bin_: bytes, i: int) -> np.ndarray:
     """An accessor's numbers as they are stored."""
     a = dict(doc["accessors"][i])

@@ -6,6 +6,7 @@ import os
 import re
 import sys
 import threading
+import time
 import uuid
 
 from . import fitting, people
@@ -65,6 +66,8 @@ class Project:
             self.collections = [{"id": "first", "name": "My look", "mods": {}, "swaps": []}]
         self.current = p.get("current") if any(c["id"] == p.get("current") for c in self.collections) else self.collections[0]["id"]
         self.installed = p.get("installed") or None  # what the last install held
+        self.past: list[str] = []  # the collections before each change since the app was opened, for Undo
+        self.kept, self.changed_at = self._text(), 0.0
 
     def _read(self, name: str) -> dict:
         try:
@@ -86,9 +89,94 @@ class Project:
             json.dump(data, f, ensure_ascii=False, indent=1)
         os.replace(at + ".new", at)
 
+    # --- taking changes back ------------------------------------------------------------------------------------------
+
+    def _text(self) -> str:
+        return json.dumps({"outfits": sorted(o["id"] for o in self.outfits), "current": self.current, "collections": self.collections}, sort_keys=True)
+
+    def _remember(self) -> None:
+        """Keeps what was before this change. Changes that follow each other at once (a slider, "Place all") are one."""
+        now = self._text()
+        if now == self.kept:
+            return
+        was, new = json.loads(self.kept), json.loads(now)
+        if was["outfits"] != new["outfits"]:
+            self.past.clear()  # there is no way back to a mod that isn't here any more
+        elif was["collections"] != new["collections"] and (time.monotonic() - self.changed_at > 1.2 or not self.past):
+            self.past = [*self.past[-39:], self.kept]
+        if was["collections"] != new["collections"]:
+            self.changed_at = time.monotonic()
+        self.kept = now
+
+    def undo(self) -> bool:
+        """The collections as they were before the last change."""
+        with self.lock:
+            if not self.past:
+                return False
+            was = json.loads(self.past.pop())
+            self.collections, self.current = was["collections"], was["current"]
+            self.kept, self.changed_at = self._text(), 0.0
+            self.save()
+            return True
+
+    def undo_all(self) -> bool:
+        """The collection as it was installed last; without an install, with none of its swaps."""
+        with self.lock:
+            look = (self.installed or {}).get("look")
+            ids = {o["id"] for o in self.outfits}
+            if look:
+                if any(c["id"] == look["id"] for c in self.collections):
+                    self.current = look["id"]
+                self.collection["mods"].update({k: clean_settings(v) for k, v in look["mods"].items() if k in ids})
+                self.swaps = [s for s in json.loads(json.dumps(look["swaps"])) if s["outfit"] in ids]
+            else:
+                self.swaps = []
+            self.changed_at = 0.0
+            n = len(self.past)
+            self.save()
+            return len(self.past) > n
+
+    def look(self) -> dict:
+        """The collection in use, to be kept with an install."""
+        c = self.collection
+        return json.loads(json.dumps({"id": c["id"], "name": c["name"], "mods": {o["id"]: self.mod(o["id"]) for o in self.outfits}, "swaps": c["swaps"]}))
+
+    def changes(self) -> list[dict]:
+        """What is different from the last install, for the player to read: [{"do", "piece", "to", "who", "id" or "mod"}]."""
+        look = (self.installed or {}).get("look") or {"id": self.current, "mods": {}, "swaps": []}
+        key = lambda s: (s["outfit"], s.get("model") or "", s["mesh"], s["who"])  # noqa: E731
+        was, now, out = {key(s): s for s in look["swaps"]}, {key(s): s for s in self.swaps}, []
+        row = lambda do, s, **k: out.append({"do": do, "piece": s.get("piece") or s["mesh"], "to": s.get("gta") or "", "who": s["who"], **k})  # noqa: E731
+        for k, s in now.items():
+            o = was.get(k)
+            if o is None:
+                row("on", s, id=s["id"])
+            elif (o.get("gta_model") or o["garment"]) != (s.get("gta_model") or s["garment"]):
+                row("moved", s, id=s["id"])
+            elif bool(o.get("on")) != bool(s.get("on")):
+                row("switched on" if s.get("on") else "switched off", s, id=s["id"])
+            elif any((o.get(x) or None) != (s.get(x) or None) for x in ("fit", "adjust", "items", "wearers")):
+                row("changed", s, id=s["id"])
+        for k, s in was.items():
+            if k not in now:
+                row("off", s)
+        used = {s["outfit"] for s in self.swaps}
+        for o in self.outfits:
+            if self.installed and look.get("mods") and o["id"] in used and o["id"] in look["mods"] and clean_settings(look["mods"][o["id"]]) != clean_settings(self.mod(o["id"])):
+                out.append({"do": "settings", "piece": o["name"], "to": "", "who": "", "mod": o["id"]})
+        return out
+
     def save(self) -> None:
         with self.lock:
+            self._remember()
             self._write("project.json", {"version": 2, "outfits": self.outfits, "collections": self.collections, "current": self.current, "installed": self.installed})
+
+    def note_renders(self, folder: str) -> None:
+        """Where the 3D pictures of the game's characters and hair are (render.py)."""
+        self._write("renders.json", {"folder": folder})
+
+    def renders(self) -> str:
+        return str(self._read("renders.json").get("folder") or "")
 
     def save_settings(self) -> None:
         with self.lock:

@@ -338,6 +338,30 @@ You can also open `junkyard/fit_to_avatar.py` in Blender's Scripting tab, fill i
   loose may need hand work in the .blend (proportional editing), and so may outfits on very stylised avatars.
 - The Sims model has a fixed number of polygons, so it can look low-detail next to VRChat clothing.
 
+## Every character and hairstyle in 3D
+
+What `Render characters.bat` and `Render hairstyles.bat` start. SixNG and your game are taken from JUNKYARD's Setup; without them it asks.
+
+```
+junkyard render characters
+junkyard render hairstyles --hours 6 --quality high
+junkyard render characters --only "mandy|cal" --test
+```
+
+| | |
+|---|---|
+| `--out FOLDER` | Where they go. Usually `Renders` in JUNKYARD's folder. |
+| `--hours N` | The longest it may take. 12 when you don't say. |
+| `--quality low, medium, high` | medium when you don't say. When the time wouldn't be enough, the rest is made lighter. |
+| `--only WORDS` | Only those whose name or model fits (a regular expression). |
+| `--test` | Only the test runs. |
+| `--workers N` | How many at once. It picks what your computer can do. |
+| `--again` | Makes them anew. |
+| `--open` | Opens the page with the pictures at the end. |
+
+Each run writes, next to the pictures and models, `list.json`, a `.csv` for a spreadsheet and a page (`.html`) to look through. Child characters are left out,
+and those who wear nothing get a picture of the face only.
+
 ## Permission
 
 Sims 4 custom content belongs to its creators, and many of them don't allow conversions. Ask before you share

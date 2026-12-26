@@ -37,6 +37,8 @@ To keep it off the internet, write `off` in a text file `update-from.txt` beside
 5. **Wear the garment you replaced.** If you don't own it, copy its item code and wear it with Save Garage.
    **Undo in game** puts the game's own clothes back. Your game's files are never changed: vicerpf puts rebuilt
    copies in the mods folder.
+6. **Changed your mind?** The bar at the bottom lists every change since your last install. **Undo** takes back the last one,
+   **Undo all** goes back to what is in your game now. It works up to 40 steps back while JUNKYARD is open.
 
 ## How any outfit is made to fit (ideas from FFXIV modding)
 
@@ -105,6 +107,9 @@ outfits for Lucia and Jason (the story's, modded looks, costumes).
 - **The real face, skin and hair** come through [SixNG](https://github.com/holdmysocks/SixNG/releases), a free tool that works out what
   the game does to a person while it runs. In Setup, choose its `sixng.exe` and press "Read the game for SixNG" (several minutes, once,
   up to 3 GB). Without it a character has the right clothes on a plain face, mostly without hair, because that is all vicerpf can read.
+- **Pictures of everybody:** `Render characters.bat` in the app's folder makes a picture and a small 3D model of every character, and `Render hairstyles.bat`
+  one of every hairstyle ([how](../README.md#guide-every-character-and-hairstyle-in-3d)). Setup starts them too. Their pictures then show in this tab and in
+  ViceTools' library.
 
 ## Mods and collections (as in Penumbra and TexTools)
 

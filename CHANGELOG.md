@@ -1,7 +1,15 @@
 # What changed
 
-## 0.24.3
+## 0.25.0
 
+- **A new look for both windows.** Your mods in sections at the left, the model on a stage in the middle, the wardrobe at the right, and one bar at the bottom that counts your changes.
+- **It says when something is done.** Installed, saved, sent and undone each get a clear message, with what to do next.
+- **Undo and Undo all.** The bar lists every change since your last install. Take back the last one, or all of them.
+- **ViceTools has a library.** Clothes, hair, beards, make-up, tattoos and every character: pictures, the hash to copy, and where each one lies in the game's files. "See it on Lucia" puts it on her. The pictures are made from your own game.
+- **ViceTools says what works.** "What works" shows, for each kind of thing, whether it can be modded today, and how.
+- **`Render characters.bat` and `Render hairstyles.bat`** make a small 3D model and pictures of every character and every hairstyle of your game, with SixNG. They start with Mandy and a few test runs, stop after 12 hours at the latest, and go on
+  where they were when you start them again. With SixNG 0.55 or newer, hair strands are joined into flat pieces: smaller files, quicker, and better to look at.
+- **Buttons for the Discord and for reporting a problem on GitHub** in both windows.
 - **larp-more-better 0.9.0 works.** It turns the game into a program of its own and opens the archives with Microsoft's DirectStorage library, past vicerpf's mod loader and past JUNKYARD's helper. The helper now also looks where every opening of a file ends up.
 - Its mods folder is `mods` next to `larp.exe`; JUNKYARD finds it.
 

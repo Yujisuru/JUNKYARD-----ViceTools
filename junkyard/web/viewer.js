@@ -256,6 +256,17 @@ export function createViewer(canvas) {
     pad(x, y) { if (x !== padX || y !== padY) { padX = x; padY = y; resize(); } },
     keep(keys) { for (const [k, g] of on) if (!keys.has(k)) { free(g); on.delete(k); } dirty = true; },
     show(visible) { for (const [k, g] of on) g.visible = visible(k); dirty = true; },
+    // a part of the body, from the front ('back': all of it from behind); the way the camera stands is kept
+    spot(name) {
+      if (name === 'full' || name === 'back') { look(name === 'back'); return; }
+      const [a, b] = {face: [0.86, 1.01], top: [0.52, 0.86], legs: [0.05, 0.56], shoes: [0, 0.13]}[name], w = size * (name === 'shoes' ? 0.13 : 0.09);
+      look(false, new THREE.Box3(new THREE.Vector3(-w, foot + size * a, -w), new THREE.Vector3(w, foot + size * b, w)));
+    },
+    turn(way) {                                                                // an eighth of a turn round what is looked at
+      const s = new THREE.Spherical().setFromVector3(cam.position.clone().sub(orbit.target));
+      s.theta += way * Math.PI / 4;
+      tween = {t: 0, p0: cam.position.clone(), p1: new THREE.Vector3().setFromSpherical(s).add(orbit.target), c0: orbit.target.clone(), c1: orbit.target.clone(), r0: s.radius};
+    },
     look, focus(key, back) { const g = on.get(key); look(back, g ? new THREE.Box3().setFromObject(g) : null); },
   };
 }

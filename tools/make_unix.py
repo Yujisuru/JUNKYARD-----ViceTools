@@ -220,7 +220,7 @@ def main() -> None:
         os.makedirs(os.path.join(app, "icons"))
         for n in ("JUNKYARD", "ViceTools"):
             icon(n).save(os.path.join(app, "icons", n.lower() + ".png"))
-        for n in ("JUNKYARD", "ViceTools", "Update JUNKYARD"):
+        for n in ("JUNKYARD", "ViceTools", "Update JUNKYARD", "Render characters", "Render hairstyles"):
             shutil.copy(os.path.join(root, "tools", "linux", n), folder)
             os.chmod(os.path.join(folder, n), 0o755)
         papers(folder, "linux")

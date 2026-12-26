@@ -2,6 +2,7 @@
 import {shape} from './shapes.js';
 import {createViewer} from './viewer.js';
 import {createPacks} from './packs.js';
+import {say, moment} from './done.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -15,7 +16,7 @@ const SLIDERS = [['size', 'Size', 0.5, 1.6, 0.01, 1, '%'], ['width', 'Width', 0.
   ['up', 'Up / down', -0.3, 0.3, 0.005, 0, 'cm'], ['forward', 'Forward / back', -0.2, 0.2, 0.005, 0, 'cm'], ['side', 'Left / right', -0.2, 0.2, 0.005, 0, 'cm'], ['turn', 'Turn', -45, 45, 1, 0, '°'],
   ['loosen', 'Looser / tighter', -0.01, 0.04, 0.001, 0, 'mm']];
 
-const S = {tab: 'wardrobe', sub: 'settings', editPiece: null, who: 'lucia', st: null, game: null, W: null, others: null, slot: 0, q: '', showOthers: false, shown: PAGE, garment: null,
+const S = {show: 'all', lib: null, folds: new Set(), favs: new Set(), fitSeen: false, tab: 'wardrobe', sub: 'settings', editPiece: null, who: 'lucia', st: null, game: null, W: null, others: null, slot: 0, q: '', showOthers: false, shown: PAGE, garment: null,
   outfit: null, info: new Map(), piece: null, only: false, hidden: new Set(), draft: new Map(), pics: new Map(), faces: new Map(), fits: new Map(), hue: new Map(), photos: true,
   cast: null, castKind: 'cast', cq: '', castShown: 100, person: null, worn: 0, dressed: new Map(), stage: null};
 let view = null;
@@ -39,16 +40,10 @@ async function api(path, body, raw) {
   if (!r.ok || d?.error && !('done' in d)) throw new Error(d?.error || t || `Error ${r.status}`);
   return d;
 }
-function toast(text, kind = '') {
-  const el = document.createElement('div');
-  el.className = `toast ${kind}`;
-  el.innerHTML = icon(kind === 'bad' ? 'triangle-alert' : kind === 'good' ? 'circle-check' : 'info') + `<span>${esc(text)}</span>`;
-  $('#toasts').append(el);
-  try { if ($('#toasts').matches(':popover-open')) $('#toasts').hidePopover(); $('#toasts').showPopover(); } catch { /* shown in the page */ }   // above any open dialog
-  while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove();
-  setTimeout(() => el.remove(), kind === 'bad' ? 9000 : 4000);
-}
+const toast = say;
 const guard = f => async (...a) => { try { return await f(...a); } catch (e) { toast(e.message, 'bad'); } };
+const undoLast = guard(async () => { const r = await api('/api/undo', {}); S.st = r.state; S.draft.clear(); S.garment = null; draw(); dress(); toast(r.done ? 'Taken back.' : 'There is nothing more to take back.', r.done ? 'good' : ''); });
+const done = text => toast(text, 'good', S.st.undo ? ['Undo', undoLast] : null);              // a change that was made, with the way back
 
 // ---- the wardrobe
 const W = () => S.W;
@@ -60,6 +55,8 @@ const furry = g => /cyborg|robot|demon|alien|skull/i.test(g.n) ? 0 : /zombie|mon
 const inSlot = (g, i) => slotName(i) === 'Hair' ? holdsHair(g) : g.s === i;
 const slotOf = s => slotIndex(s.fit === 'Hair' ? 'Hair' : s.slot);              // of a swap
 const letter = () => S.who === 'jason' ? 'J' : 'L';
+const GROUPS = {clothes: ['Top', 'Shirt', 'Jacket', 'Gilet', 'Sweater or hoodie', 'Trousers, shorts or skirt', 'Leggings', 'Full body', 'Shoes', 'Socks', 'Costume pieces'], head: ['Hair', 'Hat', 'Helmet', 'Headphones', 'Mask', 'Glasses'],
+  extra: ['Watch', 'Bracelet', 'Rings', 'Necklace', 'Earrings', 'Neckwear', 'Gloves', 'Belts and straps', 'Bag', 'Body armour'], under: ['Bra or bikini top', 'Underwear', 'Swimsuit']};
 function prep(list, other) {
   for (const g of list) {
     g.id = g.k || 'x:' + g.c[0];
@@ -259,9 +256,10 @@ function shownColour(g) {                                                     //
 function tile(g, i, badge = '', under) {
   const s = swapOn(g), pic = s && S.pics.get(fitKey(s)), small = t => `<span class="mute" style="font-size:.8125rem">${esc(t)}</span>`;
   const at = i ?? shownColour(g);
-  return `<button type="button" class="g" role="listitem" data-g="${esc(g.id)}" ${i === undefined && !at ? '' : `data-hue="${at}"`} aria-pressed="${S.garment === g.id}"><span class="pic">${pic ? `<img alt="" src="${pic}">` : drawing(g, at)}`
+  const p = S.piece && pieceOf(S.piece), put_ = p && !p.body && !(s && s.outfit === p.outfit && s.mesh === p.mesh), fav = S.favs.has(g.id);
+  return `<div class="g ${S.garment === g.id ? 'on' : ''}" role="listitem"><button type="button" class="face" data-g="${esc(g.id)}" ${i === undefined && !at ? '' : `data-hue="${at}"`} aria-pressed="${S.garment === g.id}"><span class="pic">${pic ? `<img alt="" src="${pic}">` : drawing(g, at)}`
     + (s && eff(s.id).over.length + (eff(s.id).by ? 1 : 0) ? '<span class="badge clash">Conflict</span>' : s ? `<span class="badge ${eff(s.id).shows ? '' : 'idle'}">${eff(s.id).shows ? 'Swapped' : 'Off'}</span>` : badge)
-    + `</span><span class="cap"><span><b>${esc(s ? s.piece : g.n)}</b>${s ? small(`on ${g.n}`) : ''}${hash(g, at, !!(s || under || g.o))}</span>${s ? '' : under ? small(under) : g.o ? small(g.o) : swatches(g)}</span></button>`;
+    + `</span><span class="cap"><span><b>${esc(s ? s.piece : g.n)}</b>${s ? small(`on ${g.n}`) : ''}${hash(g, at, !!(s || under || g.o))}</span>${s ? '' : under ? small(under) : g.o ? small(g.o) : swatches(g)}</span></button>${put_ ? `<button type="button" class="add" data-quick="${esc(g.id)}" title="Put ${esc(p.name)} in its place">${icon('plus')}Put it here</button>` : ''}<button type="button" class="fav" data-fav="${esc(g.id)}" aria-pressed="${fav}" aria-label="${fav ? 'Not a favourite any more' : 'Keep as a favourite'}">${icon('heart')}</button></div>`;
 }
 function drawWardrobe() {
   const found = matches(), n = new Map();
@@ -272,14 +270,24 @@ function drawWardrobe() {
   const SHAPES = {Top: 'tee', Shirt: 'shirt', Jacket: 'jacket', Gilet: 'gilet', 'Sweater or hoodie': 'hoodie', 'Trousers, shorts or skirt': 'trousers', Leggings: 'leggings', 'Full body': 'bodysuit',
     Shoes: 'sneakers', Socks: 'socks', Hat: 'cap', Helmet: 'helmet', Headphones: 'headphones', Mask: 'mask', Glasses: 'sunglasses', Watch: 'watch', Bracelet: 'bracelet', Rings: 'ring', Necklace: 'necklace',
     Earrings: 'earrings', 'Bra or bikini top': 'bikini', Underwear: 'briefs', Swimsuit: 'swimsuit', 'Body armour': 'armour', Bag: 'bag', Gloves: 'gloves', Neckwear: 'tie', 'Belts and straps': 'belt', 'Costume pieces': 'costume', Hair: 'hair'};
-  $('#slots').innerHTML = (searching ? `<button type="button" data-slot="-1" aria-current="${S.slot === -1}">${icon('search')}<span>All found</span><small>${found.length}</small></button>` : '')
-    + [...W().slots.keys()].sort((a, b) => (at => at(a) - at(b))(i => slotName(i) === 'Hair' ? slotIndex('Hat') - .5 : i)).map(i => [slotName(i), i]).map(([s, i]) => n.has(i) ? `<button type="button" data-slot="${i}" aria-current="${S.slot === i}">${shape(SHAPES[s])}<span>${esc(s)}</span>${taken.has(i) ? '<i class="has" title="You have a swap here"></i>' : ''}<small>${n.get(i)}</small></button>` : '').join('');
-  const rows = ranked(S.slot === -1 ? found : found.filter(g => inSlot(g, S.slot)));
+  for (const [k, names] of Object.entries(GROUPS)) {
+    const rows = names.map(s => [s, slotIndex(s)]).filter(([, i]) => n.has(i)), sum = rows.reduce((a, [, i]) => a + n.get(i), 0);
+    $('#slots-' + k).innerHTML = (k === 'clothes' && searching ? `<button type="button" data-slot="-1" aria-current="${S.tab === 'wardrobe' && S.slot === -1}">${icon('search')}<span>All found</span><small>${found.length}</small></button>` : '')
+      + rows.map(([s, i]) => `<button type="button" data-slot="${i}" aria-current="${S.tab === 'wardrobe' && S.slot === i}">${shape(SHAPES[s])}<span>${esc(s)}</span>${taken.has(i) ? '<i class="has" title="You have a swap here"></i>' : ''}<small>${n.get(i)}</small></button>`).join('');
+    $('#n-' + k).textContent = sum || '';
+    $(`[data-sec="${k}"]`).hidden = !rows.length;
+  }
+  const here = ranked(S.slot === -1 ? found : found.filter(g => inSlot(g, S.slot)));
+  const hand = S.piece && pieceOf(S.piece), close = hand && hand.slot !== 'Hair' && slotName(S.slot) === hand.slot ? hand.types?.[0] : null;
+  const FILTERS = [['all', 'All', () => true], ...(close ? [['match', 'Close match', g => (g.m || '').startsWith(close)]] : []), ['mine', 'With your swaps', g => !!swapOn(g)], ['free', 'Free', g => !swapOn(g)], ['fav', 'Favourites', g => S.favs.has(g.id)]];
+  if (!FILTERS.some(f => f[0] === S.show)) S.show = 'all';
+  $('#filters').innerHTML = FILTERS.map(([k, t, f]) => `<button type="button" class="chip" data-show="${k}" aria-pressed="${S.show === k}">${k === 'fav' ? icon('heart', 's') : ''}${t} <small>${here.filter(f).length}</small></button>`).join('');
+  const rows = here.filter(FILTERS.find(f => f[0] === S.show)[2]);
   const total = found.reduce((a, g) => a + g.c.length, 0);
-  $('#w-name').textContent = `${Who(S.who)}'s wardrobe`;
-  $('#w-count').textContent = searching ? `${plural(found.length, 'garment')} found` : `${plural(found.length, 'garment')}, ${plural(total, 'colour')}`;
+  $('#w-name').textContent = S.slot === -1 ? 'Found' : slotName(S.slot);
+  $('#w-count').textContent = searching ? `${plural(found.length, 'garment')} found` : `${plural(here.length, 'garment')} of ${Who(S.who)}'s ${found.length.toLocaleString()}, ${plural(total, 'colour')} in all`;
   const p = S.piece && pieceOf(S.piece), best = p && p.slot !== 'Hair' && slotName(S.slot) === p.slot ? p.types?.[0] : null;
-  $('#grid').innerHTML = rows.slice(0, S.shown).map((g, i) => tile(g, undefined, best && i < 6 && (g.m || '').startsWith(best) ? '<span class="badge best">Close match</span>' : '')).join('') || `<p class="none">Nothing found for "${esc(S.q)}".${S.showOthers ? '' : ' Turn on "Also show clothes only other characters wear" to search those too.'}</p>`;
+  $('#grid').innerHTML = rows.slice(0, S.shown).map((g, i) => tile(g, undefined, best && i < 6 && (g.m || '').startsWith(best) ? '<span class="badge best">Close match</span>' : '')).join('') || `<p class="none">${S.show === 'fav' ? 'No favourites here yet. Press the heart on a garment to keep it.' : S.show === 'mine' ? 'None of your pieces is in this slot yet.' : searching ? `Nothing found for "${esc(S.q)}".${S.showOthers ? '' : ' Turn on "Also what only other characters wear" to search those too.'}` : 'Nothing here.'}</p>`;
   $('#more').hidden = rows.length <= S.shown;
   $('#more').textContent = `Show ${Math.min(PAGE, rows.length - S.shown)} more of ${(rows.length - S.shown).toLocaleString()}`;
   drawHand();
@@ -509,18 +517,17 @@ function selectPiece(key, go = true) {
 function drawFit() {
   const p = S.piece && pieceOf(S.piece), el = $('#fit');
   el.hidden = !p;
-  if (!p) { view?.pad(0, 0); return; }
+  if (!p) return;
+  S.fitSeen ||= !!swapFor(p);
   const s = setting(p), a = s.adjust, words = (v, u) => u === '%' ? Math.round(v * 100) + '%' : u === 'cm' ? (v * 100).toFixed(1) + ' cm' : u === 'mm' ? (v * 1000).toFixed(0) + ' mm' : v + '°';
   el.innerHTML = `<header><h3>${esc(p.name)}</h3><button type="button" class="round small" data-do="drop-hand" aria-label="Done">${icon('check')}</button></header>
     <label class="field">Fit it like<select data-fit><option value="">Just place it</option>${FITS.map(f => `<option ${f === s.fit ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
     <label class="field" title="Which bones move it. Automatic keeps the weights of a file that is on the game's own bones, such as one you weighted in Blender, and takes the body's for everything else.">Moves with<select data-weights>${[['', 'Automatic'], ['file', 'The weights in the file'], ['body', 'The body under it']].map(([v, n]) => `<option value="${v}" ${v === (a.weights === 'auto' ? '' : a.weights || '') ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
-    + SLIDERS.map(([k, n, lo, hi, st, d, u]) => `<label class="row"><span>${n}</span><output>${words(a[k] ?? d, u)}</output><input type="range" data-a="${k}" min="${lo}" max="${hi}" step="${st}" value="${a[k] ?? d}"></label>`).join('')
-    + `<div class="foot"><label class="check"><input type="checkbox" data-a="follow_body" ${a.follow_body === false ? '' : 'checked'}><span>Keep it out of the skin</span></label><label class="check" title="As the game does under its own clothes: skin that isn't drawn can't poke through"><input type="checkbox" data-a="hide_skin" ${a.hide_skin === false ? '' : 'checked'}><span>Hide the skin under it</span></label>
+    + '<div class="rows2">' + SLIDERS.map(([k, n, lo, hi, st, d, u]) => `<label class="row"><span>${n}</span><output>${words(a[k] ?? d, u)}</output><input type="range" data-a="${k}" min="${lo}" max="${hi}" step="${st}" value="${a[k] ?? d}"></label>`).join('')
+    + `</div><div class="foot"><label class="check"><input type="checkbox" data-a="follow_body" ${a.follow_body === false ? '' : 'checked'}><span>Keep it out of the skin</span></label><label class="check" title="As the game does under its own clothes: skin that isn't drawn can't poke through"><input type="checkbox" data-a="hide_skin" ${a.hide_skin === false ? '' : 'checked'}><span>Hide the skin under it</span></label>
     <label class="check"><input type="checkbox" data-a="inside" ${a.inside === 'yes' ? 'checked' : ''}><span>Always show the inside</span></label>
     <button type="button" class="soft" data-do="reset-fit">${icon('rotate-ccw')}Reset the fit</button><button type="button" class="soft" data-do="vt-piece" data-key="${esc(p.key)}">${icon('pencil-ruler')}Edit in ViceTools</button></div>`;
   el._words = words;
-  const low = matchMedia('(max-width: 40rem)').matches;
-  view?.pad(low ? 0 : el.offsetWidth + 12, low ? el.offsetHeight + 8 : 0);
 }
 let wait = 0;
 function changeFit(change) {
@@ -542,7 +549,7 @@ const put = guard(async (key, garment, quiet) => {
   const r = await api('/api/swap', {...(old ? {id: old.id} : {}), ...d, wearers: [...on], garment: g.id, items: g.c.map(c => c[0]), gta: g.n, gta_model: g.m || '', slot: slotName(g.s), piece: p.name});
   S.st = r.state;
   const e = eff(r.swap.id), other = S.st.swaps.find(x => x.id === (e.by || e.over[0]));
-  if (!quiet) { toast(!other ? `${p.name} takes the place of ${g.n}.` : e.by ? `${other.piece} of ${modOf(other.outfit)?.name} is on ${g.n} too and wins. Raise this mod's priority to change that.` : `${p.name} takes the place of ${g.n}, over ${other.piece} of ${modOf(other.outfit)?.name}.`, other ? '' : 'good'); S.garment = g.id; draw(); dress(); }
+  if (!quiet) { (other && e.by ? toast : done)(!other ? `${p.name} takes the place of ${g.n}.` : e.by ? `${other.piece} of ${modOf(other.outfit)?.name} is on ${g.n} too and wins. Raise this mod's priority to change that.` : `${p.name} takes the place of ${g.n}, over ${other.piece} of ${modOf(other.outfit)?.name}.`); S.garment = g.id; draw(); dress(); }
 });
 // A garment with a hood, or with loose cloth: the game goes on moving that by itself, whatever model has its place, and the hair rests on it.
 const movesItself = g => !!g && /hood|poncho|cape|robe|gown|coatturnout|scarf/.test(`${g.m || g.gta_model || ''} ${g.n || g.gta || ''}`.toLowerCase());
@@ -561,7 +568,7 @@ const settle = guard(async () => {                                             /
   S.garment = null;
   draw();
   dress();
-  toast(names.length ? `${names.join('. ')}. Install again to get it in the game.` : 'There is no plain garment left in that slot. Pick one yourself in the wardrobe.', names.length ? 'good' : 'bad');
+  if (names.length) done(`${names.join('. ')}. Install again to get it in the game.`); else toast('There is no plain garment left in that slot. Pick one yourself in the wardrobe.', 'bad');
 });
 function suggestion(p, used) {
   const i = slotIndex(p.slot), w = letter();
@@ -582,17 +589,36 @@ const autoPlace = guard(async () => {
   }
   draw();
   dress();
-  toast(n ? `${plural(n, 'piece')} placed on ${Who(S.who)}. Change any of them in the wardrobe.` : `There is no garment left to use in those slots for ${Who(S.who)}.`, n ? 'good' : 'bad');
+  if (n) done(`${plural(n, 'piece')} placed on ${Who(S.who)}. Change any of them in the wardrobe.`); else toast(`There is no garment left to use in those slots for ${Who(S.who)}.`, 'bad');
 });
 function drawSwaps() {
   const el = $('#swaps-p');
   if (el.hidden) return;
-  const rows = S.st.swaps;
-  el.innerHTML = rows.length ? rows.map(s => {
+  const rows = S.st.swaps, ch = S.st.changes || [], DID = {on: ['plus', ''], moved: ['arrow-right-left', ''], changed: ['sliders-horizontal', ''], off: ['x', 'off'], 'switched off': ['eye-off', 'off'], 'switched on': ['eye', ''], settings: ['settings', '']};
+  const what = c => `<div class="what ${DID[c.do][1]}">${icon(DID[c.do][0])}<b>${esc(c.piece)}</b><span>${c.do === 'on' ? `takes the place of ${esc(c.to)}` : c.do === 'moved' ? `goes to ${esc(c.to)}` : c.do === 'changed' ? 'fits or looks different' : c.do === 'off' ? `comes off ${esc(c.to)}` : c.do === 'settings' ? 'has other settings' : c.do}</span></div>`;
+  el.innerHTML = (ch.length ? `<h4>${S.st.installed ? 'New since you installed' : 'Ready to install'}</h4>${ch.map(what).join('')}` : '') + (ch.length && rows.length ? '<h4>All swaps</h4>' : '') + (rows.length ? rows.map(s => {
     const pic = S.pics.get(fitKey(s)), g = byId(s.garment);
     return `<div class="swap ${eff(s.id).shows ? '' : 'offed'}"><span class="pic">${pic ? `<img alt="" src="${pic}">` : g ? drawing(g) : icon('shirt')}</span><div style="min-inline-size:0"><b>${esc(s.piece)}</b><span>${Who(s.who)}, ${esc(s.slot)}: in place of ${esc(s.gta)}</span>${codes(s)}${eff(s.id).by ? `<span class="lost">${esc(modOf(S.st.swaps.find(x => x.id === eff(s.id).by)?.outfit)?.name)} wins here</span>` : !setOf(s.outfit).on ? '<span class="lost">Its mod is off</span>' : ''}</div>
       <label class="check" title="Use this swap"><input type="checkbox" data-on="${s.id}" ${s.on ? 'checked' : ''} aria-label="Use ${esc(s.piece)}"></label><button type="button" class="round small" data-remove="${s.id}" aria-label="Remove ${esc(s.piece)}">${icon('trash-2')}</button></div>`;
-  }).join('') : '<p class="none">Your swaps show here. Pick a piece of your outfit, then the GTA garment it replaces.</p>';
+  }).join('') : '<p class="none">Your swaps show here. Pick a piece of your outfit, then the GTA garment it replaces.</p>');
+}
+// ---- the way from an outfit to the game, along the top
+let railWas = '';
+function drawRail() {
+  const st = S.st, i = st.installed, on = st.swaps.length, list = pieceList().filter(p => !p.body && p.slot), left = list.filter(p => !swapFor(p)).length;
+  const STEPS = [['setup', 'Connect', !!(S.game?.ready && S.game.loader)], ['outfit', 'Outfit', !!st.outfits.length], ['place', left && on ? `Place (${left} left)` : 'Place', on > 0 && !left], ['fit', 'Fit', on > 0 && (S.fitSeen || !!i)], ['install', 'Install', !!i?.current && !(st.changes || []).length], ['play', 'Play', i?.seen?.state === 'read']];
+  const now = STEPS.findIndex(x => !x[2]), key = STEPS.map(x => +x[2]).join('');
+  $('#rail').innerHTML = STEPS.map(([k, n, ok], j) => `<li class="${ok ? 'past' : j === now ? 'now' : ''} ${railWas && ok && railWas[j] === '0' ? 'fresh' : ''}"><button type="button" data-step="${k}" ${j === now ? 'aria-current="step"' : ''}><i>${ok ? icon('check') : j + 1}</i><span>${n}</span></button></li>`).join('');
+  railWas = key;
+}
+function goStep(k) {
+  const list = pieceList().filter(p => !p.body), first = f => list.find(f);
+  if (k === 'setup') openSetup();
+  else if (k === 'outfit') browse();
+  else if (k === 'place') { const p = first(x => x.slot && !swapFor(x)) || list[0]; if (!p) { toast('Bring an outfit in first.'); return; } setTab('wardrobe'); selectPiece(p.key); }
+  else if (k === 'fit') { const p = first(swapFor) || list[0]; if (!p) { toast('Bring an outfit in first.'); return; } setTab('wardrobe'); if (S.piece !== p.key) selectPiece(p.key, false); view?.focus(spot(p), false); }
+  else if (k === 'install') { if (S.st.swaps.length) install(); else toast('Place a piece on a garment first.'); }
+  else if (S.st.installed) why(); else toast('Install first, then start GTA VI the way you always do.');
 }
 // ---- did the game read it? From the logs that the launcher and vicerpf's loader leave in the mods folder
 const clock = t => new Date(t * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
@@ -633,7 +659,14 @@ addEventListener('focus', look);
 setInterval(look, 20000);
 function drawDock() {
   const on = S.st.swaps.filter(s => eff(s.id).shows), who = ['lucia', 'jason'].map(w => [w, on.filter(s => s.who === w).length]).filter(x => x[1]);
-  $('#swaps-n').textContent = on.length ? `${plural(on.length, 'swap')}: ${who.map(([w, n]) => `${Who(w)} ${n}`).join(', ')}` : 'No swaps yet';
+  const ch = S.st.changes || [], fresh_ = ch.length && !(S.st.installed?.current && !ch.length);
+  $('#swaps-n').textContent = fresh_ ? `${plural(ch.length, 'change')} ready` : on.length ? plural(on.length, 'swap') : 'No swaps yet';
+  $('#dock-sub').textContent = on.length ? who.map(([w, n]) => `${Who(w)} ${n}`).join(', ') + (fresh_ ? ` · ${plural(on.length, 'swap')} in all` : S.st.installed?.current ? ' · all in the game' : '') : 'Pick a piece, then a garment';
+  if (S.changesWere !== undefined && ch.length > S.changesWere) { const d = $('#dock'); d.classList.remove('bump'); void d.offsetWidth; d.classList.add('bump'); }
+  S.changesWere = ch.length;
+  $('#dock').classList.toggle('pending', !!fresh_);
+  $('#step-back').hidden = !S.st.undo;
+  $('#all-back').hidden = ch.length < 2;
   const i = S.st.installed, there = i || S.game?.installed;
   const say = i?.current && SEEN[i.seen?.state], note = $('#dock-note');
   note.className = `dock-note ${say?.[1] || ''}`;
@@ -643,7 +676,8 @@ function drawDock() {
   else note.textContent = i ? (i.current ? `Installed: ${i.swaps.length === 1 ? '1 piece' : i.swaps.length + ' pieces'}.` : i.collection && i.collection !== collName() ? `"${i.collection}" is in your game. Install to switch to "${collName()}".` : i.refit ? 'Clothes fit, move and look better now. Press "Install again" to get that in the game.' : 'You changed something since the last install.') : on.length ? 'Not in your game yet.' : '';
   $('#undo').hidden = !there;
   $('#install').disabled = !on.length;
-  $('#install').lastChild.textContent = i ? 'Install again' : 'Install in GTA VI';
+  $('#install').lastChild.textContent = !i ? 'Install in GTA VI' : fresh_ ? 'Install the changes' : 'Install again';
+  drawRail();
 }
 // ---- ViceTools, the workshop beside this window
 const toViceTools = guard(async what => {
@@ -671,6 +705,7 @@ const removeSwap = guard(async id => {
   S.st = await api('/api/swap/remove', {id});
   draw();
   dress();
+  if (s) done(`${s.piece} is off ${s.gta}.`);
 });
 
 // ---- the game's characters: what each one wears, shown from the player's own game, and swaps that show on them
@@ -836,10 +871,19 @@ function drawCastList() {
   const about = p => isLook(p) ? (q ? `Outfit for ${Who(LEAD[p.w])}, ${p.g}` : '') : num !== null && p.x?.includes(num) ? `${Who(LEAD[p.w])}'s look ${num}` : p.k === 'monster' ? 'Creature' : q ? `On ${Who(LEAD[p.w])}'s body` : '';
   $('#cast-list').innerHTML = rows.slice(0, S.castShown).map(p => {
     const head = !q && isLook(p) && p.g !== group ? `<h4>${esc(group = p.g)}</h4>` : '';
-    return `${head}<div class="m-row ${p.i === S.person ? 'on' : ''}"><button type="button" data-person="${esc(p.i)}" aria-current="${p.i === S.person}"><b>${esc(p.n)}</b>${about(p) ? `<span>${esc(about(p))}</span>` : ''}</button></div>`;
+    return `${head}<div class="m-row ${p.i === S.person ? 'on' : ''}"><button type="button" data-person="${esc(p.i)}" aria-current="${p.i === S.person}">${avatar(p)}<span><b>${esc(p.n)}</b>${about(p) ? `<span>${esc(about(p))}</span>` : ''}</span></button></div>`;
   }).join('') + (rows.length > S.castShown ? `<button type="button" class="soft" id="cast-more">Show more of ${rows.length.toLocaleString()}</button>` : '')
     || `<p class="none">Nobody found for "${esc(q)}".</p>`;
 }
+const avatar = p => `<span class="avatar">${p.m && S.lib?.people[p.m] ? `<img loading="lazy" alt="" src="/api/lib/picture?${new URLSearchParams({kind: 'people', id: p.m})}">` : esc(p.n.replace(/[^\p{L} ]/gu, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?')}</span>`;
+const library = async () => { try { S.lib = await api('/api/lib'); if (S.tab === 'people' && S.cast) drawCastList(); } catch { /* the initials do */ } };                       // the pictures that "Render characters" made
+const renders = guard(async () => {
+  await library();
+  const r = S.lib?.renders || {}, bat = S.st.system === 'windows' ? '"Render characters.bat" and "Render hairstyles.bat"' : '"Render characters" and "Render hairstyles"';
+  const a = await askFor({title: '3D pictures of everyone', text: `${r.characters || 0} characters and ${r.hairstyles || 0} hairstyles are done. ${bat} in the JUNKYARD folder make the rest: each one a 3D model and a picture, out of your own game with SixNG. They begin with Mandy and a few tests, stop after 12 hours at most, and go on where they were. You can use your PC meanwhile.`, ok: 'OK',
+    buttons: r.can ? '<button class="soft" value="characters">Start the characters</button><button class="soft" value="hairstyles">Start the hairstyles</button>' : ''});
+  if (a.did === 'characters' || a.did === 'hairstyles') { await api('/api/lib/render', {what: a.did}); toast('It runs in a window of its own.', 'good'); }
+});
 function drawCast() {
   if (S.tab !== 'people') return;
   if (!S.cast) { $('#cast-list').innerHTML = '<p class="none"><span class="spin"></span></p>'; return; }
@@ -865,9 +909,12 @@ function drawCast() {
 }
 
 // ---- collections, mods, effective changes
+const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* not kept */ } }, kept = k => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 const collName = () => S.st.collections.find(c => c.id === S.st.collection)?.name || '';
 function drawTabs() {
-  for (const b of document.querySelectorAll('#tabs button')) b.setAttribute('aria-selected', b.dataset.tab === S.tab);
+  for (const b of document.querySelectorAll('#side [data-tab]')) b.setAttribute('aria-current', b.dataset.tab === S.tab);
+  for (const b of document.querySelectorAll('[data-go]')) b.setAttribute('aria-current', S.tab === 'people' && !S.cq && S.castKind === b.dataset.go);
+  for (const b of document.querySelectorAll('[data-fold]')) b.setAttribute('aria-expanded', !S.folds.has(b.dataset.fold));
   for (const el of document.querySelectorAll('[data-wardrobe]')) el.hidden = S.tab !== 'wardrobe';
   $('#mods').hidden = S.tab !== 'mods';
   $('#cast').hidden = S.tab !== 'people';
@@ -1168,12 +1215,19 @@ async function follow(what, back) {
   try { S.st = await api('/api/state'); } catch { /* said below */ }
   await loadStatus(true);
   if ((what === 'names' || what === 'loader' || what === 'six') && !j?.error) { d.close(); if (back) openSetup(); toast(JOBS[what][1] + '.' + (what === 'six' && real.all ? ' The real pictures now come by themselves.' : ''), 'good'); loadBody(); draw(); return; }
+  if (!j?.error && (what === 'install' || what === 'fix' || what === 'uninstall')) {
+    d.close();
+    const n = (j?.result?.swaps || []).length;
+    draw();
+    await moment(what === 'uninstall' ? 'Taken out' : 'Installed', what === 'uninstall' ? 'Your game has its own clothes again.' : `${plural(n, 'swap')} in GTA VI. Start the game the way you always do.`);
+  }
   const r = j?.result || {}, notes = [...(r.warnings || []), ...(r.swaps || []).flatMap(s => (s.notes || []).map(n => `${s.label}: ${n}.`))];
   d.innerHTML = `<div class="dlg"><header><h2 id="job-t">${j?.error ? (what === 'install' || what === 'fix' ? 'It was not installed' : 'That did not work') : JOBS[what][1]}</h2></header>
     ${j?.error ? `<div class="note bad">${icon('triangle-alert')}<p>${esc(j.error)}</p></div>` : what === 'install' || what === 'fix' ? `<p>${r.launcher ? `Installed for ${esc(r.launcher)}. ` : ''}Start GTA VI the way you always do. ${r.alert === 'on' && r.menu === 'yes' ? 'Then open Kerosene\'s menu, <b>Addons</b>, <b>JUNKYARD</b>, and press <b>Wear</b>.</p>' : `Then wear one of these.${r.alert === 'on' ? ' A few seconds after you are in the game, a message says whether they are on.' : ''}${r.menu === 'old' ? ' With Kerosene 0.14.5 or newer you can put them on from its menu.' : ''} If you don't own the garment, find it in Kerosene's Wardrobe, or copy its hash and add it with Save Garage.</p>`}<p class="mute" style="margin-block-start:.5rem;font-size:.875rem">Come back here afterwards: the bar below says whether your game read it. If something looks wrong, close the game and press "Undo in game": your own game files are never changed.</p>
       <ul class="done-list">${(r.swaps || []).map(s => `<li>${icon('check', 's')} ${esc(s.label)}</li>`).join('')}</ul>` : '<p>Start GTA VI again to see it.</p>'}
     ${notes.length ? `<div class="note">${icon('info')}<p>${notes.map(esc).join('<br>')}</p></div>` : ''}
     <div class="foot">${j?.error ? '<button type="button" class="soft" data-do="open-setup">Setup</button>' : ''}<button type="button" class="main" data-close>OK</button></div></div>`;
+  if (!d.open) d.showModal();
   draw();
 }
 const install = guard(async () => {
@@ -1305,11 +1359,19 @@ document.addEventListener('click', e => {
   if (b.tagName === 'A') { e.preventDefault(); guard(api)('/api/open', {link: b.getAttribute('href')}); }
   else if (d.who) { leaveCharacter(); setWho(d.who); }
   else if (modClick(b, d)) { /* done there */ }
-  else if (d.slot) { S.slot = +d.slot; S.shown = PAGE; S.garment = null; drawWardrobe(); $('#grid-wrap').scrollTop = 0; }
+  else if (d.slot) { S.slot = +d.slot; S.show = 'all'; S.shown = PAGE; S.garment = null; if (S.tab !== 'wardrobe') setTab('wardrobe'); else { drawTabs(); drawWardrobe(); } $('#grid-wrap').scrollTop = 0; }
+  else if (d.fold) { if (S.folds.has(d.fold)) S.folds.delete(d.fold); else S.folds.add(d.fold); keep('v2g-folds', [...S.folds]); drawTabs(); }
+  else if (d.go) { S.castKind = d.go; S.cq = $('#cq').value = ''; S.castShown = 100; if (S.tab !== 'people') setTab('people'); else { drawTabs(); if (S.cast) drawCastList(); } $('#cast-list').scrollTop = 0; }
+  else if (d.show) { S.show = d.show; S.shown = PAGE; drawWardrobe(); $('#grid-wrap').scrollTop = 0; }
+  else if (d.fav) { if (S.favs.has(d.fav)) S.favs.delete(d.fav); else S.favs.add(d.fav); keep('v2g-favourites', [...S.favs]); drawWardrobe(); }
+  else if (d.quick) put(S.piece, d.quick);
+  else if (d.step) goStep(d.step);
+  else if (d.cam) { for (const x of document.querySelectorAll('[data-cam]')) x.setAttribute('aria-pressed', x === b); view?.spot(d.cam); }
+  else if (d.turn) view?.turn(+d.turn);
   else if (d.person) showCharacter(d.person);
   else if (d.worn) showCharacter(S.person, +d.worn);
-  else if (d.kind) { S.castKind = d.kind; S.castShown = 100; drawCastList(); $('#cast-list').scrollTop = 0; }
-  else if (d.too) guard(async () => { const s = S.st.swaps.find(x => x.id === d.too), p = who(); S.st = (await api('/api/swap', {id: s.id, wearers: [...(s.wearers || []), [p.m, p.n]]})).state; draw(); toast(`${s.piece} shows on ${p.n} too, after you install.`, 'good'); })();
+  else if (d.kind) { S.castKind = d.kind; S.castShown = 100; drawTabs(); drawCastList(); $('#cast-list').scrollTop = 0; }
+  else if (d.too) guard(async () => { const s = S.st.swaps.find(x => x.id === d.too), p = who(); S.st = (await api('/api/swap', {id: s.id, wearers: [...(s.wearers || []), [p.m, p.n]]})).state; draw(); done(`${s.piece} shows on ${p.n} too, after you install.`); })();
   else if (d.g) { S.garment = S.garment === d.g ? null : d.g; if (d.hue) S.hue.set(d.g, +d.hue); drawWardrobe(); $(`#grid [data-g="${CSS.escape(d.g)}"]`)?.scrollIntoView({block: 'nearest'}); }
   else if (d.code) { S.hue.set(S.garment, +d.n); drawWardrobe(); copy(d.code.toUpperCase()); }
   else if (d.piece) selectPiece(d.piece);
@@ -1324,6 +1386,7 @@ document.addEventListener('click', e => {
   else if ('close' in d) b.closest('dialog').close();
   else if (d.do === 'browse') browse();
   else if (d.do === 'vicetools') toViceTools({});
+  else if (d.do === 'render') renders();
   else if (d.do === 'on-bones') {
     const p = pieceOf(d.key), r = p && row(p);
     if (r) Object.assign(document.createElement('a'), {download: '', href: '/api/weights.glb?' + new URLSearchParams({...r, adjust: JSON.stringify(r.adjust)})}).click();
@@ -1357,8 +1420,6 @@ document.addEventListener('click', e => {
     case 'setup-open': case 'game-pill': openSetup(); break;
     case 'auto': autoPlace(); break;
     case 'more': S.shown += PAGE; drawWardrobe(); break;
-    case 'v-front': view?.look(false, null); if (S.piece) view?.focus(spot(pieceOf(S.piece)), false); break;
-    case 'v-back': view?.look(true, null); if (S.piece) view?.focus(spot(pieceOf(S.piece)), true); break;
     case 'v-lead':
       if (who()) { leaveCharacter(); draw(); dress(); view?.look(); break; }
       guard(async () => { if (!S.cast) await loadCast(); await showCharacter(S.cast.all.find(p => p.w === letter() && isLook(p)).i); })();   // the lead as they really look, from the player's game
@@ -1368,6 +1429,8 @@ document.addEventListener('click', e => {
     case 'v-only': S.only = !S.only; showPieces(); break;
     case 'install': install(); break;
     case 'undo': startJob('uninstall'); break;
+    case 'step-back': undoLast(); break;
+    case 'all-back': guard(async () => { const r = await api('/api/undo', {all: true}); S.st = r.state; S.draft.clear(); S.garment = null; draw(); dress(); done(S.st.installed ? 'Back to what is in your game.' : 'All swaps are off.'); })(); break;
     case 'swaps-b': { const p = $('#swaps-p'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); drawSwaps(); break; }
     case 'credits-open': $('#credits').innerHTML = CREDITS; $('#credits').showModal(); break;
   }
@@ -1391,7 +1454,7 @@ document.addEventListener('change', e => {
   else if ('weights' in t.dataset) changeFit(d => { d.adjust.weights = t.value || undefined; return d; });
   else if ('fit' in t.dataset) changeFit(d => ({...d, fit: t.value || null}));
   else if (t.dataset.a && t.type === 'checkbox') changeFit(d => { if (t.dataset.a === 'inside') d.adjust.inside = t.checked ? 'yes' : undefined; else d.adjust[t.dataset.a] = t.checked ? undefined : false; return d; });
-  else if (t.dataset.on) guard(async () => { S.st = (await api('/api/swap', {id: t.dataset.on, on: t.checked})).state; draw(); dress(); })();
+  else if (t.dataset.on) guard(async () => { const r = await api('/api/swap', {id: t.dataset.on, on: t.checked}); S.st = r.state; draw(); dress(); done(`${r.swap.piece} is ${t.checked ? 'on' : 'off'}.`); })();
   else if (t.dataset.set) saveSetting(t.dataset.set, t.value);
   else if ('layer' in t.dataset) saveSetting('layer', t.value);
   else if (modChange(t)) { /* done there */ }
@@ -1408,6 +1471,7 @@ document.addEventListener('input', e => {
     changeFit(d => { d.adjust[row[0]] = v === row[5] ? undefined : v; return d; });
   }
 });
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.matches('input:not([type=range], [type=checkbox]), textarea') && !document.querySelector('dialog[open]')) { e.preventDefault(); if (S.st?.undo) undoLast(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (!$('#swaps-p').hidden) { $('#swaps-p').hidden = true; } else if (S.garment) { S.garment = null; drawWardrobe(); } else if (S.piece) { S.piece = null; S.only = false; draw(); view?.look(); } } });
 $('#job').addEventListener('cancel', e => { if (polling) e.preventDefault(); });
 let over = 0;
@@ -1449,6 +1513,9 @@ const CREDITS = `<div class="dlg"><header><h2 id="credits-t">Credits</h2><button
   S.st = st;
   try { S.who = localStorage.getItem('v2g-who') === 'jason' ? 'jason' : 'lucia'; S.photos = localStorage.getItem('v2g-photos') !== 'off'; real.all = localStorage.getItem('v2g-all-pictures') !== 'off'; } catch { /* not kept */ }
   $('#photos').checked = S.photos;
+  S.folds = new Set(kept('v2g-folds'));
+  S.favs = new Set(kept('v2g-favourites'));
+  library();
   $('#grid-wrap').addEventListener('scroll', () => wantPhotos(), {passive: true});
   view = createViewer($('#view'));
   if (!view) $('#no3d').hidden = false;

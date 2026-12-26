@@ -67,6 +67,16 @@ MODS TAB
 Switch outfits on and off, set priorities, change colours and shapes, dye or hide materials, and save
 packs. Collections at the top keep several full looks.
 
+LIBRARY (IN VICETOOLS)
+Clothes, hair, make-up, tattoos and characters of the game, with their hash and the place in the game's files. Click a
+hash to copy it. "What works" says what can be modded today.
+
+EVERY CHARACTER AND HAIRSTYLE IN 3D
+"Render characters.bat" makes a picture and a small 3D model of every character of your game, "Render hairstyles.bat" one
+of every hairstyle. They need SixNG (best 0.55 or newer), start with some test runs, tell you how long it takes, and stop
+after 12 hours at the latest. Close the window to stop; start it again to go on. The results are in the Renders folder:
+open characters.html or hairstyles.html there. Keep them for yourself: they are models of your game.
+
 PICTURES OF THE CLOTHES
 Once your game is connected, the wardrobe shows its real clothes, photographed from your own game as you
 look through them. With SixNG set up (see above) each one has its real colours and prints. Setup, "Your own"
@@ -86,7 +96,9 @@ CYBERPUNK 2077 MODS
 GOOD TO KNOW
 - See-through cloth and lace come out solid in the game, and the shine is that of the garment you replace.
 - Clothes move with the body, and skirts go with the legs. Chains and ribbons don't swing yet.
-- If something goes wrong: Setup, "Copy a help report", and send that text.
+- If something goes wrong: Setup, "Copy a help report", and send that text: https://discord.gg/FtReAqN5Nh or
+  https://github.com/Yujisuru/JUNKYARD-----ViceTools/issues
+- The bar at the bottom lists your changes since the last install. "Undo" takes back the last one, "Undo all" all of them.
 - PC only. A PS5 can't load mods.
 - Every colour of the garment changes. People in the city who wear it get the new shape too,
   and can look odd.
