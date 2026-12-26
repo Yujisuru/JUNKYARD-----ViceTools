@@ -332,6 +332,19 @@ class _Reader:
         self.at = r.at
         return out
 
+    def count(self) -> int:
+        """A number of one to five bytes, as lists after an object's fields begin."""
+        b = self.num("B")
+        n, more, shift = b & 0x3F, bool(b & 0x40), 6
+        while more and shift < 40:
+            c = self.num("B")
+            n |= (c & 0x7F) << shift
+            more, shift = bool(c & 0x80), shift + 7
+        return 0 if b & 0x80 else n
+
+    def string(self) -> str:
+        return self._string()
+
     def _string(self) -> str:
         b = self.num("B")
         utf8, n, more, shift = bool(b & 0x80), b & 0x3F, bool(b & 0x40), 6
@@ -343,6 +356,9 @@ class _Reader:
         v = self.d[self.at:self.at + size]
         self.at += size
         return v.decode("utf-8" if utf8 else "utf-16-le", "replace")
+
+
+Reader = _Reader
 
 
 # --- textures ------------------------------------------------------------------------------------------------------------

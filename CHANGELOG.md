@@ -1,7 +1,16 @@
 # What changed
 
-## 0.25.0
+## 0.26.0
 
+- **ViceTools works in layers.** Put colours, fabrics, trims, fades, pictures and tints on top of each other, and recolour, hide, move or swap each one whenever you like. The brush paints on a layer of its own, or says where a layer shows.
+- **Clothes from Cyberpunk 2077 mods open with the layers their maker painted them in**: base cloth, trim, metal, print. Turn the trim into denim, or hide the metal. From JUNKYARD too, with the paints and the dye that you chose there.
+- **"Find its colours"** takes any picture apart: change one colour of a print, and the rest stays, with its folds.
+- **"Trim on the edges"** follows hems, cuffs and necklines, also after you cut the piece anew.
+- **Real names and pictures.** Drop the whole download of a Cyberpunk 2077 mod in, and its clothes have the names and icons that its maker wrote for the game's inventory, for each colour, instead of names guessed from the files.
+- Bringing in a Sims 4 or Cyberpunk 2077 mod, ViceTools asks which colour you want, takes the version for men when you work on Jason, and picks the slot by itself.
+- **"Check my mod"** looks a piece over before it goes to JUNKYARD: parts that hang on no bone, cloth that tears in a pose, skin that pokes through, small holes, loose bits, a piece that is inside out, pictures that are missing, coarse or
+  clear, too many triangles, no slot, options that look the same. Each comes with what to do, most with a button that does it. "Send to JUNKYARD" checks first.
+- Two new tools in ViceTools: close small holes, and take loose bits away.
 - **A new look for both windows.** Your mods in sections at the left, the model on a stage in the middle, the wardrobe at the right, and one bar at the bottom that counts your changes.
 - **It says when something is done.** Installed, saved, sent and undone each get a clear message, with what to do next.
 - **Undo and Undo all.** The bar lists every change since your last install. Take back the last one, or all of them.
@@ -15,6 +24,7 @@
 - Fixed: a mod couldn't be removed when its file lay on another drive than JUNKYARD's own folder.
 - **larp-more-better 0.9.0 works.** It turns the game into a program of its own and opens the archives with Microsoft's DirectStorage library, past vicerpf's mod loader and past JUNKYARD's helper. The helper now also looks where every opening of a file ends up.
 - Its mods folder is `mods` next to `larp.exe`; JUNKYARD finds it.
+- Fixed: a tiny tear in some of ViceTools' own patterns for Jason. "Check my mod" found it.
 
 ## 0.24.2
 

@@ -21,11 +21,11 @@ import numpy as np
 
 from junkyard import __version__, body as bodies, cover, fitting, game, gltf, outfits, packs, poses, project, server as shared, six, slots, system
 
-from . import cloth, exchange, items, link, mesh as M, pack, patterns, store
+from . import check, cloth, exchange, items, layers, link, mesh as M, pack, patterns, store
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 LINKS = (*shared.LINKS, "https://www.blender.org/download/", "https://github.com/sentfromspacevr/robust-weight-transfer")
-PLAIN = (*shared.PLAIN, M.MeshError, store.StoreError, exchange.ExchangeError, items.ItemError, pack.PackError)
+PLAIN = (*shared.PLAIN, M.MeshError, store.StoreError, exchange.ExchangeError, items.ItemError, pack.PackError, layers.LayerError)
 # files of the window that are JUNKYARD's: the wardrobe, the look, the icons, the 3D library
 THEIRS = re.compile(r"(tokens\.css|app\.css|look\.css|done\.js|viewer\.js|shapes\.css|shapes\.js|icons\.svg|icons-LICENSE\.txt|wardrobe\.json|wardrobe-others\.json|characters\.json|library\.json|fonts/[\w.-]+|vendor/[\w./-]+)")
 
@@ -272,13 +272,15 @@ class App(shared.App):
             old = w.add(patterns.KINDS[kind]["n"], m, None, None, {"inside": True})
             if not w.now["slot"]:
                 w.now["slot"] = slot
-            old["fabric"] = clean_fabric(f or {"kind": "jersey" if kind not in ("jacket", "trousers") else "denim"})
+            old["fabric"] = layers.clean_fabric(f or {"kind": "jersey" if kind not in ("jacket", "trousers") else "denim"})
         else:
             old = w.part(old["id"])
             old["mesh"] = w.put_mesh(m)
         old["wide"], old["pattern"] = round(wide, 4), {"kind": kind, "sliders": sliders}
         if old.get("fabric") and not old.get("painted"):
             self._weave(w, old)
+        elif old.get("layers"):  # hems and fabrics are laid out anew
+            layers.paint(w, old)
         else:  # its own picture stays; it lies on the new layout as it did on the old one
             old["painted"] = True
         w.save()
@@ -290,12 +292,13 @@ class App(shared.App):
         p["picture"], p["bump_map"] = w.put_picture(pic), w.put_picture(cloth.relief(high))
         p["look"] = {**p["look"], "bump": p["look"]["bump"] or 0.8, "holes": False}
         p["painted"] = False
+        _one_picture(p)
 
     def fabric(self, w: store.Work, d: dict) -> None:
         w.part(d["part"])
         w.step("the fabric", f"fabric {d['part']}")
         p = w.part(d["part"])
-        p["fabric"] = clean_fabric({**(p.get("fabric") or {}), **(d.get("fabric") or {})})
+        p["fabric"] = layers.clean_fabric({**(p.get("fabric") or {}), **(d.get("fabric") or {})})
         self._weave(w, p)
         w.save()
 
@@ -307,9 +310,43 @@ class App(shared.App):
             w.step("the relief")
             p = w.part(d["part"])
             p["bump_map"], p["look"] = w.put_picture(data), {**p["look"], "bump": p["look"]["bump"] or 1.0}
+            if p.get("layers"):
+                p["under"] = p["bump_map"]
+                layers.paint(w, p)
+        elif what in ("layer", "mask"):  # a picture for a layer, or for where it shows
+            w.step("the layer's picture")
+            p = w.part(d["part"])
+            rows = layers.begin(w, p)
+            name = w.put_picture(data)
+            x = next((x for x in rows if x["id"] == d.get("layer")), None)
+            if x is None:
+                layers.full(rows)
+                x = layers.new("picture", str(d.get("name") or ""), picture=name)
+                rows.append(x)
+            elif what == "layer":
+                x["kind"], x["picture"] = "picture", name
+                x.pop("brush", None)
+            else:
+                a = w.picture(name)  # white on black, or what is not see-through
+                g = a[..., 3] if a[..., 3].min() < 250 else (a[..., :3] @ np.array([0.299, 0.587, 0.114])).round().astype(np.uint8)
+                x["mask"], x["where"] = layers.put_mask(w, g), "shape"
+            layers.paint(w, p)
+            d["made"] = x["id"]
+        elif what == "paint" and w.part(d["part"]).get("layers"):
+            w.step("painting")
+            p = w.part(d["part"])
+            now, brush = w.picture(w.put_picture(data)), d.get("colour") if re.fullmatch(r"#[0-9a-fA-F]{6}", d.get("colour") or "") else None
+            x = next((x for x in p["layers"] if x["id"] == d.get("to")), None)
+            if d.get("baked"):
+                now_look, p["look"] = p["look"], {**p["look"], "dye": "", "light": 0.0}
+            if x is not None and brush:
+                layers.mask_on(w, p, x, now, brush, d.get("way") == "take")
+            else:
+                layers.painted_on(w, p, now, brush, now_look if d.get("baked") else None)
         else:
             w.step("painting" if what == "paint" else "the picture")
             p = w.part(d["part"])
+            _one_picture(p)
             p["picture"] = w.put_picture(data)
             p["painted"] = True
             a = w.picture(p["picture"])[..., 3]
@@ -385,6 +422,17 @@ class App(shared.App):
         elif do == "out":
             m, was = M.out_of_the_skin(m, b)
             said = f"{was:.0%} of it was in the body. It is out now." if was > 0.004 else "It isn't in the body anywhere."
+        elif do == "close":
+            o = check.openings(m)
+            n = int(((o > 0.02) & (o < 0.09)).sum())
+            m = M.closed(m)
+            said = f"{check.count(n, 'hole')} closed." if n else "There are no small holes in it."
+        elif do == "bits":
+            off = check.loose(m)
+            if not off.any():
+                raise M.MeshError("There are no loose bits beside it.")
+            m = M.pick(m, ~off)
+            said = "The loose bits are gone."
         elif do == "split":
             lab = M.pieces(m)
             n = int(lab.max()) + 1
@@ -400,7 +448,7 @@ class App(shared.App):
             m = M.join([m, w.mesh(other["mesh"])])
         else:
             raise ValueError("not a tool")
-        w.step({"faces": "cutting", "cut": "cutting", "skin_weights": "the weights"}.get(do, do.replace("_", " ")), f"{do} {pid}" if do in ("move",) else "")
+        w.step({"faces": "cutting", "cut": "cutting", "skin_weights": "the weights", "close": "closing holes", "bits": "the loose bits"}.get(do, do.replace("_", " ")), f"{do} {pid}" if do in ("move",) else "")
         p = w.part(pid)
         p["mesh"] = w.put_mesh(m)
         if do not in ("skin_weights",):
@@ -428,7 +476,73 @@ class App(shared.App):
         if d.get("relief"):
             p["bump_map"] = w.put_picture(cloth.relief_of(w.picture(p["picture"])))
             p["look"]["bump"] = p["look"]["bump"] or 1.0
+            if p.get("layers"):
+                p["under"] = p["bump_map"]
         w.save()
+
+    def layers(self, w: store.Work, d: dict) -> dict:
+        """What the window's list of layers does. -> {"layer": the one to show}"""
+        do, pid = d["do"], d["part"]
+        w.part(pid)
+        same = f"layer {d.get('layer')} {sorted(d['set'])}" if do == "set" and isinstance(d.get("set"), dict) else ""
+        w.step({"begin": "the layers", "colours": "taking it apart by its colours", "flat": "making one picture of the layers", "add": "a new layer", "remove": "taking a layer away", "move": "the order of the layers", "copy": "copying a layer"}.get(do, "a layer"), same)
+        p = w.part(pid)
+        try:
+            return self._layers(w, p, do, d)
+        except Exception:
+            w.back()  # nothing half done stays
+            w.next = []
+            raise
+
+    def _layers(self, w: store.Work, p: dict, do: str, d: dict) -> dict:
+        if do == "colours":
+            layers.by_colours(w, p)
+            layers.paint(w, p)
+            w.save()
+            return {"layer": p["layers"][-1]["id"], "said": f"{len(p['layers']) - 1} colours found. Change one, and only that one changes."}
+        if do == "flat":
+            _one_picture(p)
+            w.save()
+            return {}
+        rows = layers.begin(w, p)
+        at = next((i for i, x in enumerate(rows) if x["id"] == d.get("layer")), None)
+        out = rows[at if at is not None else -1]["id"]
+        if do == "add":
+            layers.full(rows)
+            x = layers.new(d["kind"] if d.get("kind") in ("colour", "fabric", "tint") else "colour", str(d.get("name") or ""))
+            x = layers.clean(d.get("set") or {}, x)
+            rows.append(x)
+            out = x["id"]
+        elif at is None and do != "begin":
+            raise layers.LayerError("That layer isn't there any more.")
+        elif do == "set":
+            more = d.get("set") or {}
+            was = rows[at]
+            rows[at] = layers.clean(more, was)
+            if d.get("together") and was["paint"] and "colour" in more:  # every layer of the same paint
+                for i, x in enumerate(rows):
+                    if x["paint"] == was["paint"]:
+                        rows[i] = layers.clean({"colour": more["colour"]}, x)
+        elif do == "first":  # the colour it came with
+            for i, x in enumerate(rows):
+                if x["first"] and (i == at or d.get("together") and x["paint"] and x["paint"] == rows[at]["paint"]):
+                    rows[i] = {**x, "colour": x["first"], "light": 0.0}
+        elif do == "remove":
+            if len(rows) < 2:
+                raise layers.LayerError("This is the only layer. Hide it, or give it another colour.")
+            rows.pop(at)
+            out = rows[min(max(at - 1, 0), len(rows) - 1)]["id"]
+        elif do == "copy":
+            layers.full(rows)
+            rows.insert(at + 1, {**json.loads(json.dumps(rows[at])), "id": secrets.token_hex(3), "name": store.clean(rows[at]["name"] + " copy", 60)})
+            out = rows[at + 1]["id"]
+        elif do == "move":
+            rows.insert(int(np.clip(at + (1 if d.get("up") else -1), 0, len(rows) - 1)), rows.pop(at))
+        elif do != "begin":
+            raise ValueError("not something a layer can do")
+        layers.paint(w, p)
+        w.save()
+        return {"layer": out}
 
     def about(self, w: store.Work, d: dict) -> None:
         w.step("the details", "about")
@@ -482,7 +596,8 @@ class App(shared.App):
         elif do == "type":
             g["type"], g["start"] = "many" if d.get("type") == "many" else "one", []
         elif do in ("add", "again"):
-            now = {p["id"]: {"on": p["on"], "picture": p["picture"], "look": dict(p["look"]), "fabric": p.get("fabric"), "painted": p.get("painted", False), "mesh": p["mesh"]} for p in w.now["parts"]}
+            now = {p["id"]: {"on": p["on"], "picture": p["picture"], "look": dict(p["look"]), "fabric": p.get("fabric"), "painted": p.get("painted", False), "mesh": p["mesh"],
+                             **({"layers": json.loads(json.dumps(p["layers"])), "under": p.get("under", "")} if p.get("layers") else {})} for p in w.now["parts"]}
             if do == "add":
                 n, k, base = name or f"Option {len(g['options']) + 1}", 2, name or "Option"
                 while any(x["name"] == n for x in g["options"]):
@@ -507,6 +622,10 @@ class App(shared.App):
                 y = x["parts"].get(p["id"])
                 if y:
                     p["on"], p["picture"], p["look"], p["painted"] = y["on"], y["picture"], dict(y["look"]), y.get("painted", True)
+                    _one_picture(p)
+                    if y.get("layers"):
+                        p["layers"], p["under"] = json.loads(json.dumps(y["layers"])), y.get("under", "")
+                        layers.paint(w, p)
                     if y.get("fabric"):
                         p["fabric"] = dict(y["fabric"])
                         if not p["painted"] and y.get("mesh") != p["mesh"]:
@@ -550,19 +669,27 @@ class App(shared.App):
 
     def look_into(self, d: dict) -> dict:
         at = self.files_in(d)[0]
-        return {"path": at, "name": outfits.tidy(os.path.splitext(os.path.basename(at))[0]), "meshes": exchange.meshes_in(at)}
+        up = self._upload_at(d["batch"]) if d.get("batch") else [str(d.get("path") or "")]
+        src = up[0] if len(up) == 1 and up[0].lower().endswith(outfits.PACKED) else at  # what a download is called says more than the file in it
+        return {"path": at, "name": outfits.tidy(outfits.plain_name(os.path.splitext(os.path.basename(src))[0])), "meshes": exchange.meshes_in(at, d.get("who") or "")}
 
     def bring_in(self, w: store.Work, d: dict) -> list[str]:
         at = str(d.get("path") or "")
         if not os.path.isfile(at):
             at = self.files_in(d)[0]
-        meshes = [m for m in d.get("meshes") or [] if isinstance(m, str)] or [m["mesh"] for m in exchange.meshes_in(at) if not m["body"]]
-        rows = exchange.load(at, meshes, self.body(w.now["who"]), d.get("how") or "auto", w.now["slot"] or d.get("slot") or None)
+        meshes = [m for m in d.get("meshes") or [] if isinstance(m, str)] or [m["mesh"] for m in exchange.meshes_in(at, w.now["who"]) if not m["body"]]
+        rows = exchange.load(at, meshes, self.body(w.now["who"]), d.get("how") or "auto", w.now["slot"] or d.get("slot") or None, d.get("colours") if isinstance(d.get("colours"), dict) else {})
         w.step("bringing in " + os.path.basename(at))
-        if d.get("slot") in slots.ALL and not w.now["slot"]:
-            w.now["slot"] = d["slot"]
+        slot = d.get("slot")
+        if slot not in slots.ALL and not w.now["slot"]:  # what its own names and shape say, where they agree
+            said = {m["slot"] for m in exchange.meshes_in(at, w.now["who"]) if m["mesh"] in meshes}
+            slot = said.pop() if len(said) == 1 else ""
+        if slot in slots.ALL and not w.now["slot"]:
+            w.now["slot"] = slot
         for r in rows:
-            w.add(r["name"], r["mesh"], r["picture"], r["bump"], r["look"])
+            p = w.add(r["name"], r["mesh"], r["picture"], r["bump"], r["look"])
+            if r.get("layers"):
+                layers.from_rows(w, p, r["layers"])
         w.save()
         return sorted({r["how"] for r in rows})
 
@@ -592,7 +719,12 @@ class App(shared.App):
                 p.pop("pattern", None)
                 was = w.picture(p["picture"])
                 if not np.array_equal(cloth.shown(was, p["look"]).shape, r["picture"].shape) or np.abs(cloth.shown(was, p["look"]).astype(int) - r["picture"]).mean() > 2:  # painted in Blender
-                    p["picture"], p["look"], p["painted"] = w.put_picture(r["picture"]), {**p["look"], "dye": "", "light": 0.0}, True
+                    if p.get("layers") and r["picture"].shape == was.shape:  # as a layer on top of the others
+                        layers.painted_on(w, p, r["picture"], None, p["look"])
+                    else:
+                        _one_picture(p)
+                        p["picture"] = w.put_picture(r["picture"])
+                    p["look"], p["painted"] = {**p["look"], "dye": "", "light": 0.0}, True
             n += 1
         w.save()
         return {"got": n}
@@ -637,6 +769,10 @@ class App(shared.App):
             m = exchange.other_lead(w.mesh(p["mesh"]), pic, here, there, w.now["slot"] or None, p["name"])
             q = n.add(p["name"], m, pic, w.picture(p["bump_map"])[..., :3] if p["bump_map"] else None, p["look"])
             q["on"], q["painted"] = p["on"], True
+            if p.get("layers"):
+                for name in {x[k] for x in p["layers"] for k in ("mask", "picture") if x[k]} | ({p["under"]} if p.get("under") else set()):
+                    shutil.copyfile(w.picture_path(name), n.picture_path(name))
+                q["layers"], q["under"], q["wide"] = json.loads(json.dumps(p["layers"])), p.get("under", ""), p.get("wide") or round(cloth.scale_of(w.mesh(p["mesh"])), 3)
         n.save()
         return n
 
@@ -674,11 +810,10 @@ def free_name(w: store.Work, name: str) -> str:
     return name
 
 
-def clean_fabric(d: dict) -> dict:
-    f = next((f for f in cloth.FABRICS if f[0] == d.get("kind")), cloth.FABRICS[1])
-    hexa = lambda v, or_: v.lower() if isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v) else or_  # noqa: E731
-    return {"kind": f[0], "a": hexa(d.get("a"), f[2]), "b": hexa(d.get("b"), f[3]), "scale": float(np.clip(float(d.get("scale", 1.0)), 0.2, 5)), "seams": bool(d.get("seams", True)),
-            "side": int(d["side"]) if d.get("side") in (512, 1024, 2048) else 1024}
+def _one_picture(p: dict) -> None:
+    """From here on the part has one picture and no layers."""
+    p.pop("layers", None)
+    p.pop("under", None)
 
 
 class Handler(shared.Handler):
@@ -727,6 +862,12 @@ class Handler(shared.Handler):
                 m = w.mesh(w.part(q["part"])["mesh"])
                 c = m.columns().sum(0)
                 return self._json([{"name": m.names[i], "share": round(float(c[i] / max(c.sum(), 1e-9)), 4)} for i in np.argsort(-c)])
+            if path in ("/api/layer.png", "/api/found.png"):  # one layer by itself, small; or where it is on the whole
+                p = w.part(q["part"])
+                x = next((x for x in p.get("layers") or [] if x["id"] == q.get("layer")), None)
+                if x is None:
+                    return self._send(404, b"Not here", "text/plain")
+                return self._send(200, cloth.png(layers.seen(w, p, x) if path == "/api/layer.png" else layers.found(w, p, x)), "image/png", {"Cache-Control": "max-age=3600" if q.get("v") else "no-store"})
             if path == "/api/picture.png":
                 with open(w.picture_path(q["name"]), "rb") as f:
                     return self._send(200, f.read(), "image/png", {"Cache-Control": "max-age=31536000, immutable"})
@@ -794,7 +935,7 @@ class Handler(shared.Handler):
                             raise ValueError("not a picture")
                         im.convert("RGBA").save(os.path.join(w.folder, "picture.webp"), "WEBP", quality=86)
                     return self._json({"ok": True})
-                self._json({"project": a.page(w)})
+                self._json({"project": a.page(w), **({"layer": q["made"]} if q.get("made") else {})})
 
         self._try(work)
         return None
@@ -865,6 +1006,8 @@ class Handler(shared.Handler):
                 more["said"] = a.change(w, d)
             elif path == "/api/material":
                 a.look(w, d)
+            elif path == "/api/layers":
+                more.update(a.layers(w, d))
             elif path == "/api/about":
                 a.about(w, d)
             elif path == "/api/options":
@@ -875,6 +1018,8 @@ class Handler(shared.Handler):
                 more["how"] = a.bring_in(w, d)
             elif path == "/api/from-blender":
                 more.update(a.from_blender(w))
+            elif path == "/api/check":
+                return self._json(check.look(w, a.body(w.now["who"])))
             elif path == "/api/blender":
                 return self._json(a.blender(w))
             elif path == "/api/send":

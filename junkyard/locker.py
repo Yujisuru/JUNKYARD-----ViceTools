@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from PIL import Image
 
-from . import body, red, skeleton, slots
+from . import body, labels, red, skeleton, slots
 from .source import MaterialLook, Outfit
 
 BROKEN = (red.RedError, struct.error, IndexError, KeyError, ValueError, TypeError, AttributeError, ArithmeticError, MemoryError, RecursionError, SyntaxError, OSError, Image.DecompressionBombError)  # what a damaged file can come to
@@ -200,6 +200,7 @@ class Swatch:
     id: str
     name: str
     colour: str = ""
+    icon: tuple | None = None  # (atlas, part): the mod's own picture of it
 
 
 @dataclass
@@ -216,6 +217,8 @@ class Item:
     problem: str = ""
     placed: object = None
     extra: list = field(default_factory=list)  # what each of its meshes adds: "", "zip", "decals"
+    title: str = ""  # what the mod calls it in the game, where it says so (labels.py)
+    icon: tuple | None = None
     labels: dict | None = None  # (which mesh, which part) -> its material's name in the app
 
 
@@ -262,10 +265,18 @@ class Locker:
         self._setups: dict = {}
         self._facts: dict = {}
         self._masks: OrderedDict = OrderedDict()
+        self._made: dict = {}  # which material each picture of the piece loaded last shows
         self.missing: set[str] = set()  # pictures and paints that are only in the game
         self._side = SIDE
         self._lock = threading.RLock()
+        self._kinds: dict | None = None
         self._read()
+        self.named = 0
+        if self.items:
+            try:
+                self.named = labels.put_on(self)
+            except BROKEN:  # names are a nicety: without them the files' own do
+                pass
 
     # --- finding things --------------------------------------------------------------------------------------------------
 
@@ -278,6 +289,44 @@ class Locker:
             if h in a:
                 return a, h
         return None
+
+    def by_path(self, path: str, near=None) -> red.File | None:
+        """A file of the mod by its path; None where only the game has it."""
+        got = self._find(path, near)
+        try:
+            return self.file(*got) if got else None
+        except BROKEN:
+            return None
+
+    def of_kind(self, kind: str, tell: bool = False):
+        """The mod's files of one class: (archive, file), or with their keys too."""
+        if self._kinds is None:
+            self._kinds = {}
+            ends = {".csv": "C2dArray", ".json": "JsonResource"}
+            for a in self.archives:
+                for h in a.files:
+                    p = a.names.get(h, "")
+                    k = ends.get(os.path.splitext(p)[1]) if p else a.kind(h) if sum(s[2] for s in a.files[h]) < 32 << 20 else ""
+                    if k:
+                        self._kinds.setdefault(k, []).append((a, h))
+        for a, h in self._kinds.get(kind, []):
+            try:
+                f = self.file(a, h)
+            except BROKEN:
+                continue
+            if f.root_name == kind:
+                yield (a, f, h) if tell else (a, f)
+
+    def icon(self, iid: str, swatch: str | None = None) -> np.ndarray | None:
+        """The mod's own picture of a garment (in one colour), as RGBA."""
+        with self._lock:
+            it = self.item(iid)
+            at = next((s.icon for s in it.swatches if s.id == swatch), None) if swatch else None
+            at = at or (None if swatch else it.icon)
+            try:
+                return labels.icon(self, *at) if at else None
+            except BROKEN:
+                return None
 
     def file(self, a, h) -> red.File:
         k = (a.path, h)
@@ -561,8 +610,8 @@ class Locker:
             return img, True
         return img, False
 
-    def paints(self, mat: Material, near=None, colours: dict | None = None) -> tuple[np.ndarray, list[Paint]]:
-        """A layered material -> (its picture, its paints). colours: the player's, by a paint's id."""
+    def _stack(self, mat: Material, near=None, colours: dict | None = None):
+        """A layered material -> (masks, [one row for each layer, from the cloth up], its paints). colours: the player's, by a paint's id."""
         key = (mat.path("MultilayerSetup"), mat.path("MultilayerMask"))
         setup, mask, spot = self._setup(key[0], near), None, (key[1], self._side)
         if spot in self._masks:
@@ -595,7 +644,7 @@ class Locker:
         groups: OrderedDict = OrderedDict()
         for i, r in enumerate(rows):
             groups.setdefault((str(r.get("material") or ""), str(r.get("colorScale") or "")), []).append(i)
-        out, hexes = [], {}
+        out, stack = [], [None] * n
         told = colours_in(mat.look if mat.look != "default" else "", mat.name, key[0].rsplit("\\", 1)[-1].rsplit(".", 1)[0])
         for (path, scale), at in sorted(groups.items(), key=lambda g: -share[g[1]].sum()):
             word, usual = cloth_of(path) if path else ("cloth", "6f6f71")
@@ -608,19 +657,36 @@ class Locker:
             if share[at].sum() > 0.004:
                 out.append(Paint(pid, word, "#" + c, round(float(share[at].sum()), 3), exact is not None))
             for k, i in enumerate(at):  # a second layer of one paint is usually worn edges and folds: a shade lighter
-                hexes[i] = np.clip(_hex(mine or c) * (1 + 0.09 * min(k, 2)) + 3 * min(k, 2), 0, 255)
+                stack[i] = {"name": paint_name(path) or word.capitalize(), "paint": pid, "colour": (mine or "#" + c).lower(), "first": "#" + c.lower(), "shade": min(k, 2), "opacity": float(np.clip(rows[i].get("opacity", 1.0), 0, 1)) if i else 1.0,
+                            "share": float(share[i]), "known": exact is not None}
+        return mask, stack, out
+
+    def paints(self, mat: Material, near=None, colours: dict | None = None) -> tuple[np.ndarray, list[Paint]]:
+        """A layered material -> (its picture, its paints)."""
+        mask, stack, out = self._stack(mat, near, colours)
         h, w = mask.shape[1:]
         img = np.empty((h, w, 3), np.float32)
-        img[:] = hexes[0]
-        for i in range(1, n):
-            op = float(np.clip(rows[i].get("opacity", 1.0), 0, 1))
-            if op <= 0 or not share[i]:
-                continue
-            a = mask[i].astype(np.float32)[..., None] * (op / 255)
-            img += (hexes[i].astype(np.float32) - img) * a
+        for i, r in enumerate(stack):
+            c = shaded(_hex(r["colour"]), r["shade"]).astype(np.float32)
+            if not i:
+                img[:] = c
+            elif r["opacity"] > 0 and r["share"]:
+                img += (c - img) * (mask[i].astype(np.float32)[..., None] * (r["opacity"] / 255))
         rgba = np.full((h, w, 4), 255, np.uint8)
         rgba[..., :3] = img.round().clip(0, 255)
         return rgba, out
+
+    def layers(self, iid: str, swatch: str | None = None, colours: dict | None = None) -> dict[str, list[dict]]:
+        """The layers of a garment's layered pictures, from the cloth up, by the names that load() gives the pictures. Each says its colour, where it is
+        ("mask", None: everywhere) and how much of what lies under it it covers ("opacity")."""
+        with self._lock:
+            self.load(iid, swatch, colours)
+            out: dict[str, list[dict]] = {}
+            for name, (a, mat, label) in self._made.items():
+                if mat is not None and (mat.path("MultilayerSetup") or mat.path("MultilayerMask")):
+                    mask, stack, _p = self._stack(mat, a, (colours or {}).get(label))
+                    out[name] = [{**r, "mask": mask[i] if i else None} for i, r in enumerate(stack) if not i or r["opacity"] > 0 and r["share"] > 0.0004]
+            return out
 
     def _setup(self, path: str, near=None) -> list[dict]:
         if path not in self._setups:
@@ -802,7 +868,7 @@ class Locker:
         spots = {b.name: np.asarray(b.head, float) for b in bones}
         pos, uvs, faces, mats, names, skins = [], [], [], [], [], []
         textures, tex_names, looks, tex_of = [], [], [], []
-        off, game, skipped, pictures = 0, 0, 0, {}
+        off, game, skipped, pictures, self._made = 0, 0, 0, {}, {}
         paints: dict[str, list[Paint]] = {}
         labels = self._labels(it)
         for k, a, c, own, mat in self._parts(it, look):
@@ -826,6 +892,7 @@ class Locker:
                 textures.append(rgba)
                 tex_names.append(f"{it.id}/{look}/{label}/{len(textures)}" + ("" if not colours.get(label) else f"/{sorted(colours[label].items())}"))
                 looks.append(lk)
+                self._made[tex_names[-1]] = (a, mat, label)
                 game += "game" in notes
             t = next(i for k, i in tex_of if k == key)
             pos.append(c.positions)
@@ -895,6 +962,19 @@ class Locker:
 
 def archives(folder: str) -> list[str]:
     return sorted(glob.glob(os.path.join(glob.escape(folder), "**", "*.archive"), recursive=True))
+
+
+def shaded(c: np.ndarray, k: int) -> np.ndarray:
+    """A paint's colour where a later layer of it lies: a shade lighter each time."""
+    return np.clip(c * (1 + 0.09 * k) + 3 * k, 0, 255)
+
+
+def paint_name(path: str) -> str:
+    """"...\\fabric\\cotton\\cotton_oxford_01_100.mltemplate" -> "Cotton oxford"."""
+    s = path.replace("/", "\\").rsplit("\\", 1)[-1].rsplit(".", 1)[0]
+    words = [w for w in _tokens(s) if not re.fullmatch(r"\d+|x\d*|ml|template|mltemplate|default|base|new", w)]
+    words = [w for i, w in enumerate(words) if w not in words[:i]][:4]
+    return (" ".join(words)[:1].upper() + " ".join(words)[1:])[:40]
 
 
 def tidy(name: str) -> str:

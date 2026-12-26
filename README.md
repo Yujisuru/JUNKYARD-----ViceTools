@@ -151,9 +151,11 @@ Check it in all the poses before you install. A stiff hem can still sink into th
    top, socks or stockings, gloves. It is cut to the body.
 2. **Model:** drag the sliders for length, neckline, sleeves, looseness and flare.
 3. **Shape it by hand** with the tools below. "Both sides" does the same on the other half of the body.
-4. **Picture:** choose one of 17 fabrics, its two colours and the pattern's size. Then paint, or put a print on it.
+4. **Picture:** choose one of 17 fabrics, its two colours and the pattern's size. Then paint, or put a print on it. "Work in layers" keeps every colour,
+   trim and picture apart, so that you can change one later.
 5. **Wear:** choose the slot and the garment it takes the place of.
-6. **Press "Send to JUNKYARD"**, and "Install in GTA VI" there.
+6. **Press "Check my mod".** It says what would go wrong in the game, and fixes most of it.
+7. **Press "Send to JUNKYARD"**, and "Install in GTA VI" there.
 
 Change it later and send it again: the same mod is updated, with the choices you made for it in JUNKYARD.
 
@@ -170,6 +172,8 @@ Change it later and send it again: the same mod is updated, with the choices you
 **More it can do**
 
 - **Whole part at once:** smooth, looser, tighter, finer or lighter mesh, mirror, turned-in edges, an inside, split loose parts.
+- **Layers:** colours, fabrics, trims along the edges, fades, pictures and tints. Hide, move or change each one, and paint where it shows. "Find its colours" takes
+  a print apart, so that you can change one colour of it. Clothes from Cyberpunk 2077 mods come with their maker's layers.
 - **Material:** dye, brightness, relief from the picture or a normal map.
 - **Options:** make the piece look one way, press "Add how it looks now", make it look another way, add that too. Whoever uses the mod then picks one in JUNKYARD.
 - **Who wears it:** a plain body, the real Lucia or Jason, any other character of your game, or nobody.
@@ -247,8 +251,10 @@ There is also a command that fits Sims 4 clothes to a **VRChat avatar**: see [do
 1. **Get a clothing mod** from Nexus Mods. It has to bring its own clothes: one that only recolours the game's own has no shapes in it.
 2. **Drop the download on the window**, as it is. Nothing has to be installed in Cyberpunk 2077, and you don't need that game.
 3. **Choose** the version for V as a woman or a man, and a colour for each garment. Then place and install it like any other outfit.
+   With the whole download, not only its `.archive`, clothes and colours have the mod's own names and icons.
 4. **Set the paints** under Mods, Edit. Most clothes there are painted in layers: JUNKYARD knows where each paint goes, and guesses its colour from
    the names in the mod. A picture that isn't in the mod shows as a plain colour.
+5. **For more than colours,** press "Edit in ViceTools": there each layer can be hidden, moved, or made into denim or leather.
 
 JUNKYARD reads the mod and nothing else: no file of Cyberpunk 2077 itself is opened or included. A mod stays its maker's. Look at its permissions on Nexus
 Mods, and at [CD Projekt Red's fan content guidelines](https://www.cdprojektred.com/en/fan-content), which ask for their permission before their content

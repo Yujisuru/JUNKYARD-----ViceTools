@@ -57,7 +57,10 @@ Penumbra.
    Or open one of the game's own clothes, or drop a model in (.glb, .fbx, .obj, VRChat, Sims 4, Cyberpunk 2077).
 2. Change it with the tools beside the stage: pull, push, smooth, cut, paint, put a picture on it.
 3. "Wear": pick the garment of the game that it takes the place of.
-4. "Send to JUNKYARD", then press Install there. Send again after a change: the same mod is updated.
+4. "Check my mod" says what would go wrong in the game, and puts most of it right for you.
+5. "Send to JUNKYARD", then press Install there. Send again after a change: the same mod is updated.
+"Work in layers" (under Picture) puts colours, fabrics, trims and pictures on top of each other. "Find its colours" takes a
+print apart, so that you can change one colour of it.
 The list above the stage chooses who wears it: a plain body, or the real Lucia, Jason or an NPC from your own game. For
 their real face, skin and hair, set up SixNG in JUNKYARD (see CHARACTERS TAB). JUNKYARD has a "Real Lucia" button too.
 "Options" lets whoever uses your mod choose between colours or parts. "Open in Blender" and back works too.
@@ -89,8 +92,10 @@ SIMS 4 CLOTHES
 - Clothes for children and pets, hair, make-up, tattoos and painted-on tights are left out.
 
 CYBERPUNK 2077 MODS
-- Drop the download from Nexus Mods in as it is. You don't need Cyberpunk 2077.
+- Drop the download from Nexus Mods in as it is. You don't need Cyberpunk 2077. The whole download has the clothes' real names
+  and pictures; the .archive alone doesn't.
 - Most of these clothes are painted in layers. Where each paint goes is exact, its colour is a guess: change it under Mods, Edit.
+- "Edit in ViceTools" opens the garment layer by layer: hide one, or make it denim.
 - Check the mod's permissions, and CD PROJEKT RED's rules, before you share anything made from it.
 
 GOOD TO KNOW

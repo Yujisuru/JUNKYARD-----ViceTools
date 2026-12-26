@@ -25,11 +25,27 @@ class Ref(str):
     pass
 
 
+def many(n: int) -> bytes:
+    """A number in as few bytes as it needs."""
+    out = [n & 0x3F | (0x40 if n > 0x3F else 0)]
+    n >>= 6
+    while n:
+        out.append(n & 0x7F | (0x80 if n > 0x7F else 0))
+        n >>= 7
+    return bytes(out)
+
+
+def text(s: str) -> bytes:
+    d = s.encode()
+    n = many(len(d))
+    return bytes([n[0] | 0x80]) + n[1:] + d
+
+
 class Cr2w:
     """Objects are (class, [(name, type, value), ...]); a handle is a number of `objects`, a buffer a number of `buffers`."""
 
     def __init__(self):
-        self.names, self.imports, self.objects, self.rest = [""], [], [], {}
+        self.names, self.imports, self.objects, self.after = [""], [], [], {}  # after: bytes that follow an object's fields
 
     def n(self, s: str) -> int:
         if s not in self.names:
@@ -65,6 +81,8 @@ class Cr2w:
             return struct.pack("<I", len(v)) + b"".join(self.value(kind.split(",", 1)[1], x) for x in v)
         if kind == "[3]Float":
             return struct.pack("<I3f", 3, *v)
+        if kind == "String":
+            return text(v)
         if kind == "DataBuffer":
             return struct.pack("<I", (v + 1) ^ 0x80000000)
         if kind == "serializationDeferredDataBuffer":
@@ -80,8 +98,8 @@ class Cr2w:
 
     def bytes(self) -> bytes:
         body = []
-        for cls, rows, values in self.objects:
-            d = self.fields(rows)
+        for i, (cls, rows, values) in enumerate(self.objects):
+            d = self.fields(rows) + self.after.get(i, b"")
             if values is not None:
                 d += struct.pack("<I", len(values))
                 for name, kind, v in values:
@@ -356,6 +374,138 @@ def zones(h=128, w=128) -> np.ndarray:
     m[1, :h // 4] = 255
     m[2, :, w // 2:w // 2 + 16] = 255
     return m
+
+
+def table(rows: list[list[str]], cooked: bool) -> tuple[bytes, list[bytes]]:
+    """A .csv: as a mod's maker saves it, or as the game keeps it (the rows after the object's fields)."""
+    c = Cr2w()
+    c.add("C2dArray", [("headers", "array:String", ["name", "path", "preload"]), ("data", "array:array:String", [] if cooked else rows)])
+    if cooked:
+        c.after[0] = many(3) + b"".join(text(x) for x in ("name", "path", "preload")) + many(len(rows)) + b"".join(many(len(r)) + b"".join(text(x) for x in r) for r in rows)
+    return c.bytes(), []
+
+
+def words(rows: dict[str, str]) -> tuple[bytes, list[bytes]]:
+    """A mod's texts: key -> text."""
+    c = Cr2w()
+    c.add("JsonResource", [("root", "handle:ISerializable", 1)])
+    c.add("localizationPersistenceOnScreenEntries", [("entries", "array:localizationPersistenceOnScreenEntry", [[("primaryKey", "Uint64", 0), ("secondaryKey", "String", k), ("femaleVariant", "String", v), ("maleVariant", "String", "")] for k, v in rows.items()])])
+    return c.bytes(), []
+
+
+def atlas(picture_: str, parts: dict[str, tuple]) -> tuple[bytes, list[bytes]]:
+    """parts: name -> (left, top, right, bottom), 0 to 1"""
+    c = Cr2w()
+    rows = [[("partName", "CName", n), ("clippingRectInUVCoords", "RectF", [(k, "Float", v) for k, v in zip(("Left", "Top", "Right", "Bottom"), r)])] for n, r in parts.items()]
+    c.add("inkTextureAtlas", [("activeTexture", "inkTextureType", "StaticTexture"), ("slots", "static:3,inkTextureSlot", [[("texture", "raRef:CBitmapTexture", picture_), ("parts", "array:inkTextureAtlasMapper", rows)], [], []])])
+    return c.bytes(), []
+
+
+def package(names: list[str], paths: list[str], hashed: bool) -> bytes:
+    """The game's other way to keep objects, as far as names and paths go: (.ent and .app have their components in it)."""
+    refs, texts = [struct.pack("<Q", red.path_hash(p)) if hashed else p.encode() for p in paths], [n.encode() + b"\0" for n in names]
+    at, ref_rows, name_rows, pool = 4 * len(refs), [], [], b""
+    for r in refs:
+        ref_rows.append(at + len(pool) | len(r) << 23)
+        pool += r
+    names_at = at + len(pool)
+    at, more = names_at + 4 * len(texts), b""
+    for t in texts:
+        name_rows.append(at + len(more) | min(len(t), 255) << 24)
+        more += t
+    end = at + len(more)
+    head = struct.pack("<BBHIIIIIII", 4, 0, 7, 1, 0, 4 * len(refs), names_at, at, end, end) + struct.pack("<hH", -1, 0)
+    return head + struct.pack(f"<{len(ref_rows)}I", *ref_rows) + pool + struct.pack(f"<{len(name_rows)}I", *name_rows) + more
+
+
+def entity(looks: list[tuple], names=(), meshes=(), hashed=True, app="") -> tuple[bytes, list[bytes]]:
+    """An .ent. looks: (name, appearance's name) in the file `app`."""
+    c = Cr2w()
+    c.add("entEntityTemplate", [("appearances", "array:entTemplateAppearance", [[("name", "CName", n), ("appearanceResource", "raRef:appearanceAppearanceResource", app), ("appearanceName", "CName", a)] for n, a in looks]), ("compiledData", "DataBuffer", 0)])
+    return c.bytes(), [kark(package(list(names) or ["entEntity"], list(meshes), hashed))]
+
+
+def appearance(looks: dict[str, tuple]) -> tuple[bytes, list[bytes]]:
+    """An .app. looks: name -> (the entities it is made of, {a component: the mesh's appearance})"""
+    c = Cr2w()
+    c.add("appearanceAppearanceResource", [("appearances", "array:handle:appearanceAppearanceDefinition", list(range(1, len(looks) + 1)))])
+    for n, (parts, over) in looks.items():
+        c.add("appearanceAppearanceDefinition", [("name", "CName", n), ("partsValues", "array:appearanceAppearancePart", [[("resource", "raRef:entEntityTemplate", p)] for p in parts]),
+                                                 ("partsOverrides", "array:appearanceAppearancePartOverrides", [[("partResource", "raRef:entEntityTemplate", ""), ("componentsOverrides", "array:appearancePartComponentOverrides",
+                                                                                                                [[("componentName", "CName", k), ("meshAppearance", "CName", v)] for k, v in over.items()])]] if over else [])])
+    return c.bytes(), []
+
+
+TWEAKS = """
+# the jacket: one item for each colour, with the names in the mod's texts
+Items.neon_jacket_black_red:
+  $base: Items.GenericOuterChestClothing
+  entityName: neon_jacket
+  appearanceName: neon_jacket_black_red
+  displayName: neon_jacket_name_black_red
+  appearanceSuffixes: [ itemsFactoryAppearanceSuffix.Gender ]
+  icon:
+    atlasResourcePath: someone\\neon_set\\icons\\icons.inkatlas
+    atlasPartName: slot_01
+  statModifiers:
+  - !append Quality.IconicItem
+
+Items.neon_jacket_white:
+  $base: Items.neon_jacket_black_red
+  appearanceName: neon_jacket_white
+  displayName: LocKey#neon_jacket_name_white
+  icon:
+    atlasResourcePath: someone\\neon_set\\icons\\icons.inkatlas
+    atlasPartName: slot_02
+
+# the trousers: ArchiveXL's dynamic way, one entry for many
+Items.neon_cargo_$(color):
+  $base: Items.GenericLegClothing
+  $instances: &colours
+    - { color: grey, part: slot_03 }
+    - { color: khaki, part: not_there }
+  entityName: neon_cargo
+  appearanceName: neon_cargo_!$(color)
+  displayName: LocKey#neon_cargo_$(color)
+  icon: { atlasResourcePath: 'someone\\neon_set\\icons\\icons.inkatlas', atlasPartName: $(part) }
+
+Items.neon_boot:
+  entityName: neon_boot
+  appearanceName: ''
+  displayName: "Moon Walkers"
+"""
+LISTS = """
+factories:
+  - someone\\neon_set\\factory.csv
+  - someone\\neon_set\\factory2.csv
+localization:
+  onscreens:
+    de-de: someone\\neon_set\\lang\\de-de.json
+    en-us: someone\\neon_set\\lang\\en-us.json
+"""
+
+
+def neon_with_names() -> dict:
+    """neon_set with what ArchiveXL and TweakXL need to give its garments names and icons in the game (TWEAKS and LISTS go beside the archive)."""
+    files, tex = neon_set(), np.full((64, 128, 4), 255, np.uint8)
+    tex[:, :32, :3], tex[:, 32:64, :3], tex[:, 64:, :3] = (220, 40, 40), (240, 240, 240), (120, 120, 125)
+    m = HOME + "meshes\\"
+    files[HOME + "factory.csv"] = table([["neon_jacket", HOME + "jacket_root.ent", "true"]], False)
+    files[HOME + "factory2.csv"] = table([["neon_cargo", HOME + "cargo_root.ent", "true"], ["neon_boot", HOME + "boot.ent", "true"]], True)
+    files[HOME + "lang\\de-de.json"] = words({"neon_jacket_name_black_red": "Neonjacke (Rot)", "neon_jacket_name_white": "Neonjacke (Weiss)", "neon_cargo_grey": "Graue Hose", "neon_cargo_khaki": "Khakihose"})
+    files[HOME + "lang\\en-us.json"] = words({"neon_jacket_name_black_red": "Night City Bomber (Red)", "neon_jacket_name_white": "Night City Bomber (White)", "neon_cargo_grey": "Grey Street Cargos", "neon_cargo_khaki": "Khaki Street Cargos"})
+    files[HOME + "icons\\icons.inkatlas"] = atlas(HOME + "icons\\icons.xbm", {"slot_01": (0, 0, 0.25, 1), "slot_02": (0.25, 0, 0.5, 1), "slot_03": (0.5, 0, 1, 1)})
+    files[HOME + "icons\\icons.xbm"] = picture(tex)
+    sexes = (("Female", "pwa"), ("Male", "pma"))
+    files[HOME + "jacket_root.ent"] = entity([(f"neon_jacket_{c}&{s}", f"{c}_{w}") for c in ("black_red", "white") for s, w in sexes], app=HOME + "jacket.app")
+    files[HOME + "jacket.app"] = appearance({f"{c}_{w}": ([HOME + f"jacket_{w}.ent"], {"t2_jacket": c, "t2_zip": "default"}) for c in ("black_red", "white") for _s, w in sexes})
+    for _s, w in sexes:
+        files[HOME + f"jacket_{w}.ent"] = entity([], ["entGarmentSkinnedMeshComponent", "t2_jacket"], [m + f"t2_031_{w}_jacket__neon.mesh", m + f"t2_031_{w}_jacket__neon_zip.mesh"])
+    files[HOME + "cargo_root.ent"] = entity([("neon_cargo_", "neon_cargo_")], app=HOME + "cargo.app")
+    files[HOME + "cargo.app"] = appearance({"neon_cargo_": ([HOME + "cargo_mesh.ent"], {})})
+    files[HOME + "cargo_mesh.ent"] = entity([], ["l1_cargo", "*{variant}"], ["*" + m + "l1_012_p{gender}a_pants__cargo.mesh"], hashed=False)
+    files[HOME + "boot.ent"] = entity([], ["s1_boot"], [m + "s1_077_pwa_boot__moon.mesh"])
+    return files
 
 
 def neon_set() -> dict:

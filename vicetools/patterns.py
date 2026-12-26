@@ -484,6 +484,7 @@ def make(body, kind: str, d: dict | None = None) -> tuple[Mesh, float, dict]:
         m, side = _shell(b, lambda p, of: np.minimum(hi - p[:, 1], np.where(of[:, :2].sum(1) > 0.3, -9, 9)), {**o, "layer": 0.0024}, tight=True)
     else:
         m, side = _gloves(b, o)
+    m = M.closed(m, 0.07)  # turning in the edges can leave a tear
     of = M.shares(m, body, near=True) if kind in ("skirt",) else None
     if kind == "skirt":
         of[:] = [0, 0, 0, 0, 1]

@@ -14,7 +14,8 @@ piece's fit and under Mods, Edit; "Open it in ViceTools" on a garment.
 2. **Model** (right): drag the sliders for length, neckline, sleeves and looseness.
 3. **Picture:** pick a fabric and its colours. Paint or put a print on the piece.
 4. **Wear:** pick the garment of the game that it takes the place of.
-5. **Send to JUNKYARD**, and press Install there.
+5. **Check my mod** (top right) says what would go wrong in the game, and fixes most of it for you.
+6. **Send to JUNKYARD**, and press Install there.
 
 Change something and send it again: the same mod is updated, and the choices you made for it in JUNKYARD stay.
 
@@ -41,7 +42,7 @@ Change something and send it again: the same mod is updated, and the choices you
 - **Game clothes.** The wardrobe with search. Open a garment in any of its colours, look up any clothing model by its file name, or save the game's own
   file. This needs your game, connected in JUNKYARD's Setup. With SixNG the colours and prints are the real ones.
 - **A file.** Drop in `.glb`, `.fbx`, `.obj`, `.vrm`, a VRChat `.unitypackage`, a Sims 4 `.package`, a Cyberpunk 2077 `.archive`, or a `.zip`, `.7z` or `.rar` with one. What was made for another
-  body is fitted to the lead's.
+  body is fitted to the lead's. A Sims 4 or Cyberpunk 2077 mod with several garments lets you pick which, and in which colour.
 
 ## The tools
 
@@ -62,7 +63,7 @@ Change something and send it again: the same mod is updated, and the choices you
 half of the body.
 
 **On the whole part** (Model): smooth, out of the skin, looser, tighter, finer or lighter mesh, copy left to right, turn in the edges, give it an inside,
-turn inside out, size and place, split loose parts.
+turn inside out, size and place, split loose parts. "Check my mod" has two more: close small holes, and take loose bits away.
 
 **How it moves:** a new piece takes its bone weights from the skin under it. "Show the bones" colours the cloth by how much each bone holds it.
 
@@ -72,6 +73,44 @@ turn inside out, size and place, split loose parts.
   tie-dye, palm leaves. Two colours, pattern size, stitches, and 512 to 2048 pixels.
 - **Replace** and **Save it:** take the picture to another program and back. The lines on it are the edges of the panels.
 - **Material:** dye, brightness, relief (from the picture or from a normal map), show the inside, cut out where the picture is clear.
+
+### Layers
+
+![A plaid top taken apart by its colours: one of its reds is green now, and a trim follows the edges](images/layers.png)
+
+Under Picture, "Work in layers" turns the picture into a stack. The top one lies over the others.
+
+- **Add** a colour, a fabric (with its weave), a trim along the edges, a fade from below, a picture, or a tint, which colours what lies under it and keeps
+  its folds and print.
+- **Each layer** has its colour, strength and brightness, can be hidden, renamed, copied and moved up or down, and can become another kind: a colour into
+  leather, say.
+- **Where it shows:** everywhere, along the edges (hems, cuffs, neckline, with a width), from below (up to a height), or in its own shape. "Brush on" and
+  "Rub away" paint that shape on the piece; "Shape from a picture" takes a black and white picture and shows the layer where it is white. "Show where it is"
+  lights it up.
+- **Find its colours** takes a picture apart into two to six colours. Change one, and only that one changes.
+- **The brush and the stamp** paint on a layer of their own, so nothing under it is lost.
+- **Clothes from Cyberpunk 2077 mods** come with their maker's layers. Layers of the same paint change colour together; switch that off in the layer.
+- **Make one picture of them** ends it. Options, packs, Blender and JUNKYARD always get the finished picture, so nothing else changes.
+
+## Check my mod
+
+![What "Check my mod" says about a broken top](images/check.png)
+
+Looks at every part and says what it found, the worst first: red would look broken in the game, yellow is worth a look, blue is a tip.
+
+| It says | What it means |
+|---|---|
+| Parts of it hang on no bone | They would stay behind when the character moves. |
+| It tears when she raises her arms | Some of the cloth follows the wrong bones. "Show me" puts her in that pose. |
+| Skin would poke through | Some of the piece lies in the body. |
+| It is inside out | The game shows a triangle from its front only. |
+| Small holes, floating bits | Left over from cutting, or from another program. |
+| Clear parts would be solid | The picture has holes, but cutting them out is off. |
+| It has too many triangles | The game's copy is thinned to 32,000. |
+| No slot, two options that look the same | What JUNKYARD would ask, or what whoever uses it would wonder about. |
+
+Most come with a button that puts it right, and every one of those can be undone. "Send to JUNKYARD" checks first, and stops only for red and yellow ones
+that you haven't waved through.
 
 ## Wear
 

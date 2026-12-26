@@ -453,6 +453,8 @@ function showPieces() {
 }
 let skinSoon = 0;
 const busyNow = () => !$('#stage-busy').hidden;
+const theirs = p => p.icon && (p.variants?.length > 1 ? p.variants.find(v => v.id === p.variant)?.icon && theirIcon(p.outfit, p.mesh, p.variant) : theirIcon(p.outfit, p.mesh));
+const theirIcon = (o, mesh, colour = '') => '/api/icon.webp?' + new URLSearchParams({outfit: o, mesh, ...(colour ? {colour} : {})});   // the mod's own picture of it
 function drawPieces() {
   const o = outfitInfo(), has = !!S.st.outfits.length;
   $('#empty').hidden = has || !!who();
@@ -468,7 +470,7 @@ function drawPieces() {
   const list = pieceList().filter(p => !p.body), not = aside(), hue = list.find(p => p.key === S.piece) || (list.length === 1 ? list[0] : null);
   if (hue?.variants?.length > 1) $('#o-tint').innerHTML = `<select id="o-col" data-mesh="${esc(hue.mesh)}" aria-label="Colour of ${esc(hue.name)}">${opt(hue.variants, hue.variant)}</select>`;
   $('#pieces').innerHTML = list.map(p => {
-    const s = swapFor(p), pic = S.pics.get(fitKey(p)) || S.faces.get(p.outfit + p.mesh), off = S.hidden.has(spot(p)) || (shown ? !shown.has(spot(p)) : idle(p, not));
+    const s = swapFor(p), pic = theirs(p) || S.pics.get(fitKey(p)) || S.faces.get(p.outfit + p.mesh), off = S.hidden.has(spot(p)) || (shown ? !shown.has(spot(p)) : idle(p, not));
     return `<div class="piece ${S.piece === p.key ? 'on' : ''} ${off ? 'off' : ''}" role="listitem"><button type="button" class="face" data-piece="${esc(p.key)}" aria-pressed="${S.piece === p.key}"><span class="pic">${pic ? `<img alt="" src="${pic}">` : icon('shirt')}</span>`
       + `<span class="cap"><b>${esc(p.name)}</b>${s ? `<span class="${eff(s.id).shows ? 'to' : eff(s.id).by ? 'lost' : ''}" title="${esc(s.gta)}">${eff(s.id).by ? 'loses ' : s.on ? 'on ' : 'off: '}${esc(s.gta)}</span>` : p.slot ? `<span>${esc(p.slot)}</span>` : '<span class="todo">Choose a slot</span>'}</span></button>`
       + `<button type="button" class="see" data-see="${esc(p.key)}" aria-label="${off ? 'Show' : 'Hide'} ${esc(p.name)}">${icon(off ? 'eye-off' : 'eye')}</button></div>`;
@@ -1024,7 +1026,7 @@ function modBody(o) {
     ${packs.groupTiles(o)}
     ${i.variants.length > 1 ? `<h4>Colour <small>one of ${i.variants.length}</small></h4>${radio('variant', i.variants, i.variant)}` : ''}
     ${i.models.length > 1 ? `<h4>Made for <small>${i.closet === 'sims' ? 'the Sims who wear it' : i.closet ? 'V, as a woman or a man' : `pick the avatar nearest to ${Who(S.who)}`}</small></h4>${radio('model', i.models, i.model)}` : ''}
-    ${pieces.filter(p => p.variants?.length > 1).map(p => `<h4>${pieces.length > 1 ? esc(p.name) : 'Colour'} <small>${pieces.length > 1 ? 'colour, ' : ''}one of ${p.variants.length}</small></h4><div class="chips" role="radiogroup" aria-label="Colour of ${esc(p.name)}">${p.variants.map(v => `<button type="button" class="chip" role="radio" data-tint="${esc(v.id)}" data-mesh="${esc(p.mesh)}" aria-checked="${v.id === p.variant}" aria-pressed="${v.id === p.variant}">${v.colour ? `<i class="dot-c" style="background:${esc(v.colour)}"></i>` : ''}${esc(v.name)}</button>`).join('')}</div>`).join('')}
+    ${pieces.filter(p => p.variants?.length > 1).map(p => `<h4>${pieces.length > 1 ? esc(p.name) : 'Colour'} <small>${pieces.length > 1 ? 'colour, ' : ''}one of ${p.variants.length}</small></h4><div class="chips" role="radiogroup" aria-label="Colour of ${esc(p.name)}">${p.variants.map(v => `<button type="button" class="chip" role="radio" data-tint="${esc(v.id)}" data-mesh="${esc(p.mesh)}" aria-checked="${v.id === p.variant}" aria-pressed="${v.id === p.variant}">${v.icon ? `<img class="chip-pic" alt="" loading="lazy" src="${esc(theirIcon(i.id, p.mesh, v.id))}">` : v.colour ? `<i class="dot-c" style="background:${esc(v.colour)}"></i>` : ''}${esc(v.name)}</button>`).join('')}</div>`).join('')}
     <h4>Pieces <small>on ${Who(S.who)}</small></h4>${pieces.map(p => { const s = swapFor(p); return `<div class="opt"><label class="check"><input type="checkbox" ${s ? `data-on="${s.id}" ${s.on ? 'checked' : ''}` : 'disabled'} aria-label="Use ${esc(p.name)}"></label><div style="flex:1;min-inline-size:0"><b>${esc(p.name)}</b><p>${p.problem ? `<em class="lost">${esc(p.problem)}</em>` : s ? `${esc(s.slot)}: in place of ${esc(s.gta)}${eff(s.id).by ? ' <em class="lost">(another mod wins)</em>' : ''}` : p.slot ? `Goes to ${esc(p.slot)}, not placed yet` : 'Choose a garment for it'}</p></div><button type="button" class="soft" data-place="${esc(p.key)}">${s ? 'Move' : 'Place'}</button></div>`; }).join('')}${i.left_out ? `<p class="hint">${esc(i.left_out)}</p>` : ''}${i.closet === 'cyber' ? '<p class="hint">From a Cyberpunk 2077 mod. Its maker\'s permissions on Nexus Mods still count, and CD Projekt Red asks to be asked before anything goes into another game. Check both before you share what you make from it.</p>' : ''}
     ${shapes.size ? `<h4>Shape <small>sliders the outfit's maker built in</small></h4>${[...shapes].map(([n, x]) => { const v = m.shapes[n] ?? x.start; return `<label class="row"><span>${esc(n.replace(/[_.]+/g, ' '))} <small>${esc(x.on.join(', '))}</small></span><output>${Math.round(v * 100)}%</output><input type="range" data-shape="${esc(n)}" min="0" max="1" step="0.01" value="${v}"></label>`; }).join('')}` : ''}`;
 }

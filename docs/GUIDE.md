@@ -181,12 +181,17 @@ Packs from 0.22 and older (`.v2gmod`) still open.
 
 - **What to drop in:** the download from Nexus Mods as it is, or the `.archive` in its `archive\pc\mod` folder. Several archives in one download become one
   mod. You don't need Cyberpunk 2077.
-- **What comes out:** one piece for each garment, named and sorted by the mod's own file names (`t1` a top, `t2` a jacket, `l1` trousers, `s1` shoes), with
-  its appearances as colours. Prints, zips and the like in files of their own go along with their garment. Hair works too.
+- **Names and icons:** a download usually has lists beside the archive (`.archive.xl`, and `.yaml` in `r6\tweaks`). With them, each garment and each colour
+  has the name and the picture that the mod's maker made for the game's inventory. That is why the whole download is better than its `.archive` alone. An
+  archive that you unpacked yourself finds its lists as long as the folders stay as they were.
+- **What comes out:** one piece for each garment, sorted by the mod's own file names (`t1` a top, `t2` a jacket, `l1` trousers, `s1` shoes), with
+  its appearances as colours. Without lists, the names come from the files too. Prints, zips and the like in files of their own go along with their garment. Hair works too.
 - **V as a woman or a man:** a mod with both has a choice above the pieces. Take the one nearer to who you dress.
 - **Colours.** A garment with pictures of its own keeps them. Most are painted in layers instead: a mask says where, a list says with which paint, and the
   paint is a file of Cyberpunk 2077 itself, which JUNKYARD doesn't open. So **the places are exact and the colours guessed** from names such as
   `black_red`. Under Mods, Edit every paint has its colour and how much of the garment it covers. Paints that the mod brings along are exact.
+- **Layer by layer:** "Edit in ViceTools" opens the garment with its layers, as you coloured them. There you can also hide a layer, change the order, make
+  one into a fabric, or add your own.
 - **Plain parts.** A picture that is only in the game shows as a plain colour. A print of that kind is left out.
 - **Left out, with a note:** clothes for children, bodies, skin, cyberware and tattoos.
 - **Recolours of the game's own clothes** hold no shapes, so there is nothing to bring in.

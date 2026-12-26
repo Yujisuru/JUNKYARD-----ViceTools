@@ -381,3 +381,75 @@ def test_the_unpacker_is_there_for_every_system():
             assert f.read(4).startswith(magic)
     r = subprocess.run([sys.executable, "-c", "from junkyard import red; print(red._kraken(bytes([0xcc, 6]) + b'abc', 3))"], capture_output=True, text=True, cwd=os.path.dirname(at.rsplit(os.sep, 1)[0]), check=False)
     assert "b'abc'" in r.stdout, r.stderr
+
+
+# --- the names and icons that a mod's maker wrote ---------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def dressed_up(tmp_path_factory):
+    """A download as Nexus has them: the archive, ArchiveXL's list beside it, TweakXL's in a folder of its own."""
+    top = tmp_path_factory.mktemp("named")
+    p = rf.archive(str(top / "neon.archive"), rf.neon_with_names())
+    z = str(top / "Neon Bomber-21110-1-2-1755000000.zip")
+    with zipfile.ZipFile(z, "w") as f:
+        f.write(p, "archive/pc/mod/neon.archive")
+        f.writestr("archive/pc/mod/neon.archive.xl", rf.LISTS)
+        f.writestr("r6/tweaks/someone/neon.yaml", rf.TWEAKS)
+    return z
+
+
+def test_a_mods_own_names_and_icons(app, dressed_up):
+    o, = app.do_import({"path": dressed_up})["outfits"]
+    rows = {p["mesh"]: p for p in app.outfit_info(o["id"])["pieces"]}
+    j, c, b = rows["Neon jacket"], rows["Cargo pants"], rows["Moon boot"]  # what they are known by stays, or a mod's settings would be lost
+    assert (j["name"], c["name"], b["name"]) == ("Night City Bomber", "Street Cargos", "Moon Walkers")
+    assert {v["id"]: (v["name"], v.get("icon", False)) for v in j["variants"]} == {"black_red": ("Red", True), "white": ("White", True), "satin": ("Satin", False)}
+    assert {v["id"]: (v["name"], v.get("icon", False)) for v in c["variants"]} == {"grey": ("Grey", True), "khaki": ("Khaki", False), "camo": ("Camo", False)}
+    assert j["icon"] and c["icon"] and not b["icon"]
+    x = app.open(o["id"])
+    from PIL import Image
+    import io
+    got = {v: np.asarray(Image.open(io.BytesIO(x.icon("Neon jacket", v))).convert("RGB")).reshape(-1, 3).mean(0) for v in ("black_red", "white")}
+    assert got["black_red"][0] > 200 > 80 > got["black_red"][1] and got["white"].min() > 220
+    assert Image.open(io.BytesIO(x.icon("Cargo pants"))).size == (64, 64) and x.icon("Neon jacket", "satin") is None and x.icon("Moon boot") is None
+    men = {p["mesh"]: p["name"] for p in x.pieces("m")}
+    assert men["Neon jacket, for men"] == "Night City Bomber"
+
+
+def test_without_its_lists_a_mod_goes_by_its_files(tmp_path):
+    p = rf.archive(str(tmp_path / "neon.archive"), rf.neon_with_names())
+    assert [r["name"] for r in outfits.OpenOutfit(p).pieces("f")] == ["Neon jacket", "Cargo pants", "Moon boot"]
+    (tmp_path / "neon.archive.xl").write_text(rf.LISTS)  # says where, not what
+    (tmp_path / "somebody else.yaml").write_text(rf.TWEAKS)
+    assert [r["name"] for r in outfits.OpenOutfit(p).pieces("f")] == ["Neon jacket", "Cargo pants", "Moon boot"]
+    (tmp_path / "neon.yaml").write_text(rf.TWEAKS)
+    assert [r["name"] for r in outfits.OpenOutfit(p).pieces("f")] == ["Night City Bomber", "Street Cargos", "Moon Walkers"]
+
+
+def test_lists_that_make_no_sense_cost_nothing(tmp_path):
+    p = rf.archive(str(tmp_path / "neon.archive"), rf.neon_with_names())
+    rnd = random.Random(5)
+    for _ in range(25):
+        t = list(rf.TWEAKS)
+        for _ in range(rnd.randint(1, 40)):
+            t[rnd.randrange(len(t))] = rnd.choice("{}[]:-&*!|>'\"# \n$(")
+        (tmp_path / "neon.yaml").write_text("".join(t))
+        assert len(outfits.OpenOutfit(p).pieces("f")) == 3
+
+
+def test_what_items_are_called_together():
+    from junkyard import labels
+    assert labels.common(["Bomber (Red)", "Bomber (Black)"]) == "Bomber" and labels.rest("Bomber (Red)", "Bomber") == "Red"
+    assert labels.common(["Red Street Bomber", "Black Street Bomber"]) == "Street Bomber" and labels.rest("Red Street Bomber", "Street Bomber") == "Red"
+    assert labels.common(["The Fox", "The Hound"]) == "" and labels.rest("The Fox", "") == "The Fox"
+    assert labels.common(["Mox Top - Neon Pink", "Mox Top - Neon Green"]) == "Mox Top - Neon"
+
+
+def test_the_small_yaml_reader():
+    from junkyard import plainyaml
+    d = plainyaml.load(rf.TWEAKS)
+    assert d["Items.neon_jacket_black_red"]["statModifiers"] == ["Quality.IconicItem"] and d["Items.neon_jacket_black_red"]["appearanceSuffixes"] == ["itemsFactoryAppearanceSuffix.Gender"]
+    assert d["Items.neon_cargo_$(color)"]["$instances"][1] == {"color": "khaki", "part": "not_there"} and d["Items.neon_cargo_$(color)"]["icon"]["atlasPartName"] == "$(part)"
+    assert plainyaml.load("a: &x [1, 'b: c', \"d\\u00e9\"]\nb: *x\nc:\n- d: 1\n  e: 2\n-  f\ng: |\n  one\n   two\nh: >-\n  one\n  two # not a comment\ni: it's # a comment\n") == {
+        "a": ["1", "b: c", "dé"], "b": ["1", "b: c", "dé"], "c": [{"d": "1", "e": "2"}, "f"], "g": "one\n two", "h": "one two # not a comment", "i": "it's"}
+    assert plainyaml.load("") == "" and plainyaml.load("just text") == "just text" and plainyaml.load("a: {b: [c") == {"a": {"b": ["c"]}}

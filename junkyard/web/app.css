@@ -306,6 +306,7 @@ textarea { inline-size: 100%; padding: .5rem .7rem; border-radius: .625rem; bord
 @media (max-width: 40rem) { .mods { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } .m-list { max-block-size: 11rem; border-inline-end: 0; border-block-end: 1px solid var(--sg-line-1); } .form { grid-template-columns: minmax(0, 1fr); } .mat { grid-template-columns: minmax(0, 1fr); } .tabs { overflow-x: auto; } }
 
 .tint { display: contents; }
+.chip-pic { inline-size: 1.6rem; block-size: 1.6rem; margin-inline-start: -.45rem; border-radius: 50%; object-fit: contain; background: #2b2a36; }
 .dot-c { inline-size: .7rem; block-size: .7rem; border-radius: 50%; border: 1px solid rgb(255 255 255 / .35); flex: none; }
 
 /* pictures of the game's own clothes (0.8.0) */

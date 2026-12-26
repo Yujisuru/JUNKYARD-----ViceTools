@@ -256,9 +256,20 @@ def remove(data: str, pid: str) -> None:
     shutil.rmtree(_folder(data, pid), ignore_errors=True)
 
 
-def from_prepared(w: Work, p, slot: str | None) -> None:
-    """The parts of a piece that JUNKYARD has fitted: one for each of its pictures."""
+def label_of(picture_name: str) -> str:
+    """What the part with this picture is called: the material's name in a Cyberpunk 2077 mod ("Bomber, zip"), else the picture's own."""
+    s = str(picture_name).split("|")[0]
+    bits = s.split("/")
+    if len(bits) > 3 and bits[3].isdigit():
+        return bits[2]
+    return re.sub(r"[_]+", " ", os.path.splitext(os.path.basename(s))[0])
+
+
+def from_prepared(w: Work, p, slot: str | None, painted: dict | None = None) -> None:
+    """The parts of a piece that JUNKYARD has fitted: one for each of its pictures. painted: the layers of those that were painted in layers."""
     from junkyard import source
+
+    from . import layers
     names = getattr(p, "texture_names", [])
     for t in np.unique(p.face_tex):
         m = Mesh(p.positions, p.faces[p.face_tex == t], p.uvs, list(p.bones), p.bone_index, p.bone_weight).compact()
@@ -266,9 +277,11 @@ def from_prepared(w: Work, p, slot: str | None) -> None:
         pic = p.textures[t]
         # a picture is laid out over 0..1 here: move what lies elsewhere by whole pictures
         m.uv = whole(m)
-        label = re.sub(r"[_]+", " ", os.path.splitext(os.path.basename(str(names[t]).split("|")[0]))[0]) if t < len(names) else ""
-        w.add(label if label and not label.startswith("(") and len(np.unique(p.face_tex)) > 1 else p.name or "Piece", m, pic, look.normal, {"inside": bool(p.two_sided[p.face_tex == t].mean() > 0.5), "holes": bool(look.see_through),
+        label = label_of(names[t]) if t < len(names) else ""
+        q = w.add(label if label and not label.startswith("(") and len(np.unique(p.face_tex)) > 1 else p.name or "Piece", m, pic, look.normal, {"inside": bool(p.two_sided[p.face_tex == t].mean() > 0.5), "holes": bool(look.see_through),
               "bump": 1.0 if look.normal is not None else 0.0})
+        if t < len(names) and names[t] in (painted or {}):
+            layers.from_rows(w, q, painted[names[t]])
     w.now["slot"] = slot if slot in slots.ALL else ""
 
 
@@ -283,10 +296,10 @@ def whole(m: Mesh) -> np.ndarray:
     return m.uv - np.floor(total / np.maximum(many, 1)[:, None] + 1e-6)[lab]
 
 
-def from_piece(data: str, prepared, body, name: str, swap: dict, placed: dict | None) -> str:
+def from_piece(data: str, prepared, body, name: str, swap: dict, placed: dict | None, painted: dict | None = None) -> str:
     """A piece of a JUNKYARD mod, as it fits now, as a project of its own."""
     w = Work.new(data, name, swap["who"], body.real)
-    from_prepared(w, prepared, swap.get("fit"))
+    from_prepared(w, prepared, swap.get("fit"), painted)
     if placed:
         w.now["garment"] = clean_garment({**placed, "garment": placed.get("garment"), "slot": placed.get("slot")})
     w.save()

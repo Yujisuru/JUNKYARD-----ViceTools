@@ -2,6 +2,7 @@
 of the kinds that JUNKYARD reads coming back in."""
 from __future__ import annotations
 
+import base64
 import os
 import re
 import subprocess
@@ -101,28 +102,37 @@ def _game_bones(bones: list) -> bool:
     return sum(b.name.startswith("SKEL_") for b in bones) >= 8
 
 
-def meshes_in(path: str) -> list[dict]:
-    """The pieces in a file, for the player to choose from."""
+def _model(o: outfits.OpenOutfit, who: str) -> str:
+    """The model in a file that is meant for this lead, where it has one for women and one for men; else the first."""
+    ids = [m["id"] for m in o.models()]
+    return "m" if who == "jason" and ids == ["f", "m"] else ids[0]
+
+
+def meshes_in(path: str, who: str = "") -> list[dict]:
+    """The pieces in a file, for the player to choose from. "variants": the colours that a piece comes in."""
     o = outfits.OpenOutfit(path)
-    return [{"mesh": p["mesh"], "name": p["name"], "slot": p.get("slot") or "", "triangles": p["triangles"], "body": p["body"]} for p in o.pieces(o.models()[0]["id"])]
+    shot = lambda p: "data:image/webp;base64," + base64.b64encode(i).decode() if p.get("icon") and (i := o.icon(p["mesh"])) else ""  # noqa: E731
+    return [{"mesh": p["mesh"], "name": p["name"], "slot": p.get("slot") or "", "triangles": p["triangles"], "body": p["body"], "variants": p.get("variants") or [], "icon": shot(p)} for p in o.pieces(_model(o, who))]
 
 
-def load(path: str, meshes: list[str], body, how: str = "auto", slot: str | None = None) -> list[dict]:
+def load(path: str, meshes: list[str], body, how: str = "auto", slot: str | None = None, colours: dict | None = None) -> list[dict]:
     """The pieces of a file on the lead. how: "auto", "there" (it was made on this body: leave it where it is) or "fit" (it was made for another
-    one: fit it as JUNKYARD does). -> [{"name", "mesh", "picture", "bump", "look", "how"}]"""
+    one: fit it as JUNKYARD does). colours: which of its colours, by mesh. -> [{"name", "mesh", "picture", "bump", "look", "how", "layers"}]"""
     o, out = outfits.OpenOutfit(path), []
-    model = o.models()[0]["id"]
+    model = _model(o, body.who)
+    called = {p["mesh"]: p["name"] for p in o.pieces(model)} if o.kind == "cyber" else {}
     if how not in ("auto", "there", "fit"):
         how = "auto"
     for name in meshes:
-        x = o.load(name, model)
+        colour = (colours or {}).get(name)
+        x = o.load(name, model, colour if isinstance(colour, str) else None)
         home = fitting.made_on(x)
         here = how == "there" or how == "auto" and (home == (body.who, body.real) or home is None and _on_the_body(x, body))
         if here:
-            out += _as_it_is(x, body, slot, outfits.tidy(name))
+            out += _as_it_is(x, body, slot, called.get(name) or outfits.tidy(name), o.layers(name, colour if isinstance(colour, str) else None))
         else:
             p = fitting.prepare(x, body, slot, mates=[x, *o.mates(name, model)])
-            out += _pieces_of(p, outfits.tidy(name))
+            out += _pieces_of(p, called.get(name) or outfits.tidy(name), o.layers(name, colour if isinstance(colour, str) else None))
     if not out:
         raise ExchangeError("There is no mesh in that file to bring in.")
     return out
@@ -142,7 +152,7 @@ def _on_the_body(x: source.Outfit, body) -> bool:
     return float(np.median(far)) < 0.06
 
 
-def _as_it_is(x: source.Outfit, body, slot, name: str) -> list[dict]:
+def _as_it_is(x: source.Outfit, body, slot, name: str, layers: dict) -> list[dict]:
     src, vt, faces, face_tex, uvs = fitting._weld(x)
     m = Mesh.bare(np.asarray(x.positions, float)[src], faces, uvs)
     have = {b.name for b in body.bones}
@@ -165,19 +175,23 @@ def _as_it_is(x: source.Outfit, body, slot, name: str) -> list[dict]:
         one.uv = store.whole(one)
         look = x.look[t] if t < len(x.look) and x.look[t] is not None else source.MaterialLook(double_sided=True)
         label = next((x.materials[i] for i in np.unique(x.face_material[x.face_tex == t])), "") if several and x.face_material is not None and x.materials else ""
-        out.append({"name": label or name, "mesh": one, "picture": x.textures[t], "bump": look.normal, "look": {"inside": look.double_sided, "holes": look.see_through, "bump": 1.0 if look.normal is not None else 0.0}, "how": "there"})
+        out.append({"name": label or name, "mesh": one, "picture": x.textures[t], "bump": look.normal, "look": {"inside": look.double_sided, "holes": look.see_through, "bump": 1.0 if look.normal is not None else 0.0}, "how": "there",
+                    "layers": layers.get(x.texture_names[t]) if t < len(x.texture_names) else None})
     return out
 
 
-def _pieces_of(p, name: str) -> list[dict]:
+def _pieces_of(p, name: str, layers: dict | None = None) -> list[dict]:
     out = []
     several = len(np.unique(p.face_tex)) > 1
     for t in np.unique(p.face_tex):
         one = Mesh(p.positions, p.faces[p.face_tex == t], p.uvs, list(p.bones), p.bone_index, p.bone_weight).compact()
         one.uv = store.whole(one)
         look = p.looks[t] if p.looks[t] is not None else source.MaterialLook()
-        out.append({"name": f"{name} {len(out) + 1}" if several else name, "mesh": one, "picture": p.textures[t], "bump": look.normal,
-                    "look": {"inside": bool(p.two_sided[p.face_tex == t].mean() > 0.5), "holes": look.see_through, "bump": 1.0 if look.normal is not None else 0.0}, "how": "fit"})
+        label = store.label_of(p.texture_names[t]) if t < len(p.texture_names) and p.texture_names[t] in (layers or {}) or several and str(p.texture_names[t]).count("/") > 2 else ""
+        more = label.rsplit(", ", 1)[1] if ", " in label else ""  # "zip", "glass": what it is of the garment
+        out.append({"name": f"{name}, {more}" if more else name if label or not several else f"{name} {len(out) + 1}", "mesh": one, "picture": p.textures[t], "bump": look.normal,
+                    "look": {"inside": bool(p.two_sided[p.face_tex == t].mean() > 0.5), "holes": look.see_through, "bump": 1.0 if look.normal is not None else 0.0}, "how": "fit",
+                    "layers": (layers or {}).get(p.texture_names[t]) if t < len(p.texture_names) else None})
     return out
 
 

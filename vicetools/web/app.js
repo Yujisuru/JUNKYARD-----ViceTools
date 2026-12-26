@@ -14,7 +14,7 @@ const DRAW = {top: 'tee', jacket: 'cardigan', dress: 'dress', trousers: 'trouser
 const TOOLS = [['look', 'Look around (1)', 'mouse-pointer-click'], null, ['grab', 'Pull (2)', 'hand'], ['push', 'Push out, Shift: in (3)', 'maximize-2'], ['smooth', 'Smooth (4)', 'waves'], ['erase', 'Cut away (5)', 'eraser'], ['line', 'Straight cut (6)', 'slice'], null,
   ['paint', 'Paint (7)', 'brush'], ['stamp', 'Put a picture on it (8)', 'stamp'], ['fill', 'Fill the whole part (9)', 'paint-bucket'], ['pick', 'Pick a colour (0)', 'pipette']];
 
-const S = {mode: 'library', st: null, W: null, p: null, part: null, ltab: 'make', rtab: 'model', who: 'lucia', tool: 'look', q: '', slot: '', gopen: null, files: null, fq: '', shown: 60, pose: '', bones: null, bone: '', choose: null, move: {}, cut: null, asked: 0, blending: false, target: null,
+const S = {mode: 'library', st: null, W: null, p: null, part: null, ltab: 'make', rtab: 'model', who: 'lucia', tool: 'look', q: '', slot: '', gopen: null, files: null, fq: '', shown: 60, pose: '', bones: null, bone: '', choose: null, move: {}, cut: null, layer: '', found: '', to: null, checked: '', okd: new Set(), apart: false, stroking: false, asked: 0, blending: false, target: null,
   brush: {radius: 0.05, strength: 0.5, soft: 0.5, colour: '#fd5d62', mirror: true, turn: 0, stamp: null, stampUrl: ''}, loaded: new Map(), who3d: '', model: 'plain', person: null, cast: null};
 let stage = null;
 
@@ -71,7 +71,8 @@ async function take(p, fresh = false) {
   const other = !S.p || S.p.id !== p.id;
   if (other && !p.same_body) toast(`This piece was made on ${Who(p.who)}'s body from your game, which can't be read now. Connect the game in JUNKYARD's Setup before you go on with it.`, 'bad');
   S.p = p;
-  if (other || fresh) { S.loaded.clear(); for (const id of stage?.ids() || []) stage.remove(id); S.bones = null; S.bone = ''; S.choose = null; S.cut = null; S.move = {}; S.who = p.who; if (S.pose) { S.pose = ''; $('#v-pose').value = ''; } setTool('look'); }
+  S.found = '';
+  if (other || fresh) { S.loaded.clear(); for (const id of stage?.ids() || []) stage.remove(id); S.bones = null; S.bone = ''; S.choose = null; S.cut = null; S.move = {}; S.layer = ''; S.to = null; S.who = p.who; if (S.pose) { S.pose = ''; $('#v-pose').value = ''; } setTool('look'); }
   if (!partOf(S.part)) S.part = p.parts[0]?.id || null;
   const r = S.st.projects.find(x => x.id === p.id);
   if (r) { Object.assign(r, {name: p.name, who: p.who, parts: p.parts.length}); S.st.projects = [r, ...S.st.projects.filter(x => x !== r)]; }
@@ -221,7 +222,7 @@ function drawBar() {
   $('#proj').innerHTML = p ? `<button type="button" class="name" id="proj-menu" title="${esc(p.name)}"><span>${esc(p.name)}</span>${icon('chevron-down', 's')}</button><small>${Who(p.who)}</small>` : '<small>No project open</small>';
   $('#undo').disabled = !p?.undo;
   $('#redo').disabled = !p?.redo;
-  $('#send-btn').disabled = $('#blender').disabled = !p?.parts.some(x => x.on);
+  $('#send-btn').disabled = $('#check-btn').disabled = $('#blender').disabled = !p?.parts.some(x => x.on);
   $('#hello').hidden = !!p?.parts.length;
   const v = S.st?.junkyard;
   $('#link-pill .dot').className = 'dot ' + (v ? 'ok' : '');
@@ -316,14 +317,77 @@ function panePicture(p, x) {
   return `${chips(p, x)}<div class="sheetpic" id="sheetpic"><canvas id="sheet"></canvas><canvas id="sheet-lines"></canvas></div>
     <div class="btns" style="margin-block:0 .25rem"><button type="button" class="soft" data-do="pic">${icon('image')}Replace</button><a class="soft" download href="/api/texture?id=${p.id}&part=${x.id}">${icon('file-down')}Save it</a><label class="check"><input type="checkbox" id="sheet-uv" ${S.noLines ? '' : 'checked'}><span>Mesh lines</span></label></div>
     <p class="hint">Paint on the piece with the brush, put a picture on it with the stamp, or save this, paint it in another program and bring it back with Replace.</p>
-    <h3>Fabric</h3>${x.painted && f ? '<p class="hint">Choosing a fabric replaces what you painted.</p>' : ''}<div class="fabrics">${S.st.fabrics.map(y => `<button type="button" data-fabric="${y[0]}" aria-pressed="${!x.painted && f?.kind === y[0]}"><i data-sw="${y[0]}"></i>${esc(y[1])}</button>`).join('')}</div>
-    ${f && !x.painted ? `<div class="pair"><label>Colour <input type="color" data-fab="a" value="${f.a}"></label>${two ? `<label>Second <input type="color" data-fab="b" value="${f.b}"></label>` : ''}<label class="check"><input type="checkbox" data-fab="seams" ${f.seams ? 'checked' : ''}><span>Stitches</span></label></div>${slider('fab', 'scale', 'Pattern size', 0.3, 3, 0.05, f.scale, '%')}
+    ${paneLayers(p, x)}
+    ${x.layers ? '' : `<h3>Fabric</h3>${x.painted && f ? '<p class="hint">Choosing a fabric replaces what you painted.</p>' : ''}<div class="fabrics">${S.st.fabrics.map(y => `<button type="button" data-fabric="${y[0]}" aria-pressed="${!x.painted && f?.kind === y[0]}"><i data-sw="${y[0]}"></i>${esc(y[1])}</button>`).join('')}</div>`}
+    ${f && !x.painted && !x.layers ? `<div class="pair"><label>Colour <input type="color" data-fab="a" value="${f.a}"></label>${two ? `<label>Second <input type="color" data-fab="b" value="${f.b}"></label>` : ''}<label class="check"><input type="checkbox" data-fab="seams" ${f.seams ? 'checked' : ''}><span>Stitches</span></label></div>${slider('fab', 'scale', 'Pattern size', 0.3, 3, 0.05, f.scale, '%')}
       <label class="field">Picture size<select data-fab="side">${[512, 1024, 2048].map(n => `<option ${n === f.side ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
     <h3>Material</h3><div class="dye"><label class="check"><input type="checkbox" data-look="dyed" ${l.dye ? 'checked' : ''}><span>Dye</span></label><input type="color" data-look="dye" value="${l.dye || '#c2334d'}" ${l.dye ? '' : 'disabled'} aria-label="Dye colour"><input type="range" data-look="amount" min="0" max="1" step="0.05" value="${l.amount}" ${l.dye ? '' : 'disabled'} aria-label="Dye strength"></div>
     ${slider('look', 'light', 'Brightness', -1, 1, 0.05, l.light, '')}${slider('look', 'bump', 'Relief', 0, 3, 0.05, l.bump, '%')}
     <div class="btns"><button type="button" class="soft" data-do="relief">${icon('waves')}Relief from the picture</button><button type="button" class="soft" data-do="relief-file">${icon('image')}Relief from a file</button></div>
     <div class="stack"><label class="check"><input type="checkbox" data-look="inside" ${l.inside ? 'checked' : ''}><span>Show the inside too</span></label><label class="check"><input type="checkbox" data-look="holes" ${l.holes ? 'checked' : ''}><span>Cut out where the picture is clear</span></label></div>`;
 }
+// ---- layers: the picture as a stack, from the cloth up
+const WHERES = [['all', 'Everywhere'], ['edge', 'Along the edges'], ['below', 'From below'], ['shape', 'Its own shape']];
+const layerOf = (x, id) => x?.layers?.find(y => y.id === id);
+const mark = y => { let h = 5381; for (const c of JSON.stringify({...y, name: 0, on: 0, opacity: 0})) h = h * 33 ^ c.charCodeAt(0); return (h >>> 0).toString(36); };
+function paneLayers(p, x) {
+  if (!x.layers) return `<h3>Layers</h3><p class="hint">Work in layers to put colours, fabrics, trims and pictures on top of each other, and change each one later. "Find its colours" takes this picture apart, so that you can change one colour of a print and leave the rest.</p>
+    <div class="btns"><button type="button" class="soft" data-lay="begin">${icon('layers')}Work in layers</button><button type="button" class="soft" data-lay="colours">${icon('palette')}Find its colours</button></div>`;
+  const rows = [...x.layers].reverse(), one = layerOf(x, S.layer);
+  return `<h3>Layers</h3><p class="hint">The top one lies over the others. What you paint with the brush gets a layer of its own.</p>
+    <div class="lays">${rows.map(y => `<div class="lay ${y === one ? 'on' : ''} ${y.on ? '' : 'offed'}"><div class="lay-row"><button type="button" class="round small" data-lay="eye" data-layer="${y.id}" title="${y.on ? 'Hide it' : 'Show it'}" aria-label="${y.on ? 'Hide' : 'Show'} ${esc(y.name)}">${icon(y.on ? 'eye' : 'eye-off')}</button>
+      <button type="button" class="lay-name" data-lay="pick" data-layer="${y.id}" aria-expanded="${y === one}"><img alt="" loading="lazy" src="/api/layer.png?${new URLSearchParams({id: p.id, part: x.id, layer: y.id, v: mark(y) + x.mesh})}"><span><b>${esc(y.name)}</b><small>${LKIND[y.kind]}${y.where === 'edge' ? ', edges' : y.where === 'below' ? ', from below' : ''}${y.opacity < 1 ? `, ${Math.round(y.opacity * 100)}%` : ''}</small></span></button>
+      ${y.kind === 'picture' ? '' : `<input type="color" data-lset="colour" data-layer="${y.id}" value="${y.colour}" aria-label="Colour of ${esc(y.name)}">`}</div>${y === one ? oneLayer(x, y) : ''}</div>`).join('')}</div>
+    <div class="toolgrid" style="margin-block-start:.5rem"><button type="button" class="soft" data-ladd="colour">${icon('plus')}Colour</button><button type="button" class="soft" data-ladd="fabric">${icon('plus')}Fabric</button><button type="button" class="soft" data-ladd="trim">${icon('plus')}Trim on the edges</button><button type="button" class="soft" data-ladd="fade">${icon('plus')}Fade from below</button><button type="button" class="soft" data-ladd="picture">${icon('plus')}Picture</button><button type="button" class="soft" data-ladd="tint">${icon('plus')}Tint</button></div>
+    <div class="btns"><button type="button" class="soft" data-lay="flat">${icon('image')}Make one picture of them</button></div>`;
+}
+const LKIND = {colour: 'Colour', fabric: 'Fabric', picture: 'Picture', tint: 'Tint'};
+function oneLayer(x, y) {
+  const at = x.layers.indexOf(y), b = (d, i, t, off = false) => `<button type="button" class="round small" data-lay="${d}" data-layer="${y.id}" title="${t}" aria-label="${t}" ${off ? 'disabled' : ''}>${icon(i)}</button>`, f = y.fabric, two = f && S.st.fabrics.find(z => z[0] === f.kind)?.[4];
+  const same = y.paint ? x.layers.filter(z => z.paint === y.paint).length : 0, s = (k, n, lo, hi, st, u) => slider('lset', k, n, lo, hi, st, y[k], u);
+  return `<div class="lay-more">
+    ${y.kind === 'picture' ? '' : `<div class="choices">${['colour', 'fabric', 'tint'].map(k => `<button type="button" class="chip" data-lay="kind" data-layer="${y.id}" data-v="${k}" aria-pressed="${y.kind === k}" title="${{colour: 'One plain colour', fabric: 'Denim, leather, stripes and others, with their weave', tint: 'Colours what lies under it, its folds and print stay'}[k]}">${LKIND[k]}</button>`).join('')}</div>`}
+    ${y.kind === 'fabric' ? `<label class="field">Fabric<select data-lfab="kind">${S.st.fabrics.map(z => `<option value="${z[0]}" ${z[0] === f.kind ? 'selected' : ''}>${esc(z[1])}</option>`).join('')}</select></label>${two ? `<div class="pair"><label>Second colour <input type="color" data-lfab="b" value="${f.b}"></label></div>` : ''}${slider('lfab', 'scale', 'Pattern size', 0.3, 3, 0.05, f.scale, '%')}` : ''}
+    <label class="field">Where it shows<select data-lset="where">${WHERES.filter(([k]) => k !== 'shape' || y.mask).map(([k, n]) => `<option value="${k}" ${k === y.where ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    ${y.where === 'edge' ? s('width', 'Width', 0.002, 0.15, 0.001, 'cm') + s('soft', 'Softness', 0, 1, 0.05, '%') : y.where === 'below' ? s('up', 'Up to', 0, 1, 0.01, '%') + s('soft', 'Softness', 0, 1, 0.01, '%') : ''}
+    ${s('opacity', 'Strength', 0, 1, 0.01, '%')}${s('light', 'Brightness', -1, 1, 0.05, '')}
+    <div class="btns"><button type="button" class="soft" data-lay="found" data-layer="${y.id}" aria-pressed="${S.found === y.id}">${icon('scan-search')}${S.found === y.id ? 'Hide where it is' : 'Show where it is'}</button></div>
+    <div class="btns"><button type="button" class="soft" data-lay="brush" data-layer="${y.id}" title="Paint on the piece where this layer should show">${icon('brush')}Brush on</button><button type="button" class="soft" data-lay="rub" data-layer="${y.id}" title="Paint on the piece where it should go away">${icon('eraser')}Rub away</button></div>
+    <div class="btns"><button type="button" class="soft" data-lay="shape" data-layer="${y.id}" title="A black and white picture: it shows where the picture is white">${icon('image')}Shape from a picture</button>${y.kind === 'picture' ? `<button type="button" class="soft" data-lay="swap" data-layer="${y.id}">${icon('image')}Another picture</button>` : ''}${y.first && y.colour !== y.first ? `<button type="button" class="soft" data-lay="first" data-layer="${y.id}"><i class="dot-c" style="--c:${y.first}"></i>First colour</button>` : ''}</div>
+    ${same > 1 ? `<label class="check"><input type="checkbox" id="lay-same" ${S.apart ? '' : 'checked'}><span>Same colour for all ${same} layers of this paint</span></label>` : ''}
+    <div class="lay-tools">${b('up', 'arrow-up', 'Move it up', at === x.layers.length - 1)}${b('down', 'arrow-down', 'Move it down', !at)}${b('rename', 'pencil', 'Rename it')}${b('copy', 'copy', 'Copy it')}${b('remove', 'trash-2', 'Delete it', x.layers.length < 2)}</div></div>`;
+}
+const layers = (d, say = 'Painting') => doing('/api/layers', {part: now().id, ...d}, {say}).then(r => { if (r?.layer && d.do !== 'set') { S.layer = r.layer; drawRight(); } return r; });
+const setLayer = (id, set, together = false) => layers({do: 'set', layer: id, set, together});
+const LADD = {colour: {kind: 'colour'}, fabric: {kind: 'fabric', name: 'Denim', set: {fabric: {kind: 'denim', a: '#3b5a86', b: '#c9d6e6', seams: false}}}, trim: {kind: 'colour', name: 'Trim', set: {where: 'edge', width: 0.02, soft: 0}}, fade: {kind: 'colour', name: 'Fade', set: {where: 'below', up: 0.35, soft: 0.5}}, tint: {kind: 'tint'}};
+const LAY = {
+  begin: () => layers({do: 'begin'}), colours: () => layers({do: 'colours'}, 'Looking for its colours'),
+  flat: guard(async () => { if (await ask({title: 'Make one picture of the layers?', text: 'It looks the same afterwards, but the layers can\'t be changed one by one any more. You can undo it.', buttons: [['ok', 'Make one picture', 'main'], ['', 'Keep the layers', 'soft']]})) await layers({do: 'flat'}); }),
+  pick: id => { S.layer = S.layer === id ? '' : id; if (S.found) lookFor(''); stopBrush(); drawRight(); },
+  eye: id => setLayer(id, {on: !layerOf(now(), id).on}),
+  kind: (id, v) => setLayer(id, {kind: v}),
+  found: id => lookFor(S.found === id ? '' : id),
+  brush: id => brushOn(id, 'add'), rub: id => brushOn(id, 'take'),
+  shape: id => { S.picFor = 'shape'; S.layer = id; $('#pic-file').click(); }, swap: id => { S.picFor = 'layer'; S.layer = id; $('#pic-file').click(); },
+  first: id => layers({do: 'first', layer: id, together: !S.apart}),
+  up: id => layers({do: 'move', layer: id, up: true}), down: id => layers({do: 'move', layer: id}), copy: id => layers({do: 'copy', layer: id}), remove: id => layers({do: 'remove', layer: id}),
+  rename: guard(async id => { const n = await ask({title: 'Rename the layer', label: 'Name', value: layerOf(now(), id).name}); if (n) await setLayer(id, {name: n}); }),
+};
+const lookFor = guard(async id => {                                              // light one layer up on the piece
+  const x = now(), had = S.loaded.get(x.id);
+  S.found = id;
+  had.picture = '';                                                             // the next look at the project puts the real one back
+  if (id) { const img = await image('/api/found.png?' + new URLSearchParams({id: S.p.id, part: x.id, layer: id, v: x.picture})); if (S.found === id) stage.picture(x.id, img); } else await sync();
+  drawRight();
+  drawSheet();
+});
+function brushOn(id, way) {
+  const go = () => { S.to = {part: now().id, layer: id, way}; setTool('paint'); };
+  if (S.found) lookFor('').then(go); else go();
+}
+function stopBrush() { if (S.to) { S.to = null; stage?.set(S.brush); drawOpts(); } }
+const MARKER = {add: '#ff2fb0', take: '#19e0d8'};
+
 function paneWear(p) {
   const g = p.garment, by = S.choose || p.skin;
   return `<h3>Where it goes</h3><label class="field">Slot<select data-about="slot"><option value="">Choose a slot</option>${S.st.slots.map(n => `<option ${n === p.slot ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
@@ -401,6 +465,7 @@ function drawOpts() {
   else if (t === 'smooth') h = size + r('strength', 'Strength', 0.05, 1, 0.05, b.strength, '%') + mirror;
   else if (t === 'erase') h = size + mirror + '<span>What you go over is cut away.</span>';
   else if (t === 'line') h = '<span>Drag a line across the piece to cut it there.</span>';
+  else if (t === 'paint' && S.to) { const y = layerOf(partOf(S.to.part), S.to.layer); h = `<b>${S.to.way === 'add' ? 'Brush on' : 'Rub away'}: ${esc(y?.name || 'the layer')}</b>` + size + r('strength', 'Strength', 0.05, 1, 0.05, b.strength, '%') + r('soft', 'Softness', 0, 1, 0.05, b.soft, '%') + mirror + `<button type="button" class="soft" data-do="brush-done">${icon('check')}Done</button>`; }
   else if (t === 'paint') h = colour + size + r('strength', 'Strength', 0.05, 1, 0.05, b.strength, '%') + r('soft', 'Softness', 0, 1, 0.05, b.soft, '%') + mirror;
   else if (t === 'stamp') h = `<button type="button" class="soft" data-do="stamp">${icon('image')}${b.stampUrl ? 'Another picture' : 'Choose a picture'}</button>${b.stampUrl ? `<img class="thumb" alt="" src="${b.stampUrl}">` : ''}${size}${r('turn', 'Turn', -180, 180, 1, b.turn, '°')}${r('strength', 'Strength', 0.05, 1, 0.05, b.strength, '%')}`;
   else if (t === 'fill') h = colour + r('strength', 'Strength', 0.05, 1, 0.05, b.strength, '%') + '<span>Click a part to fill it.</span>';
@@ -414,10 +479,12 @@ function setTool(t) {
   if (S.cut) dropCut();
   if (S.bone) { stage?.heat(now()?.id, null); S.bone = ''; }
   if (Object.keys(S.move).length) { S.move = {}; guard(reshape)(); if (S.rtab === 'model') drawRight(); }
+  if (t !== 'paint') S.to = null;
+  if (S.found) lookFor('');
   S.tool = t;
   if (t === 'stamp' && S.brush.strength < 0.95 && !S.stamped) { S.brush.strength = 1; S.stamped = true; }
   stage?.tool(t);                                                               // it works on whichever part is under it
-  stage?.set(S.brush);
+  stage?.set(S.to ? {...S.brush, colour: MARKER[S.to.way]} : S.brush);
   drawTools();
   drawOpts();
 }
@@ -456,13 +523,15 @@ function bake(id) {                                                            /
 }
 let baked = false;
 const sendPaint = guard(async id => {
-  const p = S.p, c = stage.canvas(id), was = baked;
+  const p = S.p, c = stage.canvas(id), was = baked, lay = !!partOf(id).layers, to = lay && S.tool === 'paint' && S.to?.part === id ? S.to : null;
+  const more = lay ? {...(S.tool === 'paint' || S.tool === 'fill' ? {colour: to ? MARKER[to.way] : S.brush.colour} : {}), ...(was ? {baked: 1} : {}), ...(to ? {to: to.layer, way: to.way} : {})} : {};
   baked = false;
   const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
   const run = async () => {
-    if (was) await api('/api/material', {id: p.id, part: id, look: {dye: '', light: 0}});
-    const r = await api('/api/texture?' + new URLSearchParams({id: p.id, part: id, what: 'paint'}), blob, true);
-    S.loaded.get(id).picture = r.project.parts.find(y => y.id === id).picture;
+    if (was && !lay) await api('/api/material', {id: p.id, part: id, look: {dye: '', light: 0}});
+    const r = await api('/api/texture?' + new URLSearchParams({id: p.id, part: id, what: 'paint', ...more}), blob, true);
+    while (S.stroking) await new Promise(ok => setTimeout(ok, 40));             // the next stroke is on its way: it goes on top of this one
+    S.loaded.get(id).picture = to ? '' : r.project.parts.find(y => y.id === id).picture;
     await take(r.project);
   };
   line = line.then(run, run);
@@ -480,8 +549,8 @@ const EVENTS = {
     for (let i = 0; i < keep.length; i += 8192) s += String.fromCharCode(...keep.subarray(i, i + 8192));
     await act('/api/change', {do: 'faces', part: id, keep: btoa(s)}, {say: 'Cutting'});
   }),
-  painting: id => { S.part = id; if (bake(id)) baked = true; },
-  painted: id => { sendPaint(id); clearTimeout(sheetLate); sheetLate = setTimeout(drawSheet, 60); },
+  painting: id => { S.stroking = true; S.part = id; if (S.to && S.to.part !== id) stopBrush(); if (bake(id)) baked = true; },
+  painted: id => { S.stroking = false; sendPaint(id); clearTimeout(sheetLate); sheetLate = setTimeout(drawSheet, 60); },
   colour: c => { S.brush.colour = c; stage.set(S.brush); setTool('paint'); },
   picked: id => { S.part = id; drawRight(); },
   line: (x0, y0, x1, y1) => { const l = $('#cutline'), r = l.getBoundingClientRect(); l.classList.toggle('on', x0 !== undefined); if (x0 !== undefined) for (const [k, v] of [['x1', x0 - r.left], ['y1', y0 - r.top], ['x2', x1 - r.left], ['y2', y1 - r.top]]) $('line', l).setAttribute(k, v); },
@@ -526,14 +595,14 @@ const isPic = f => /\.(png|jpe?g|webp|bmp|tga)$/i.test(f.name);
 const bring = guard(async files => {
   files = [...files];
   if (!files.length) return;
-  if (files.every(isPic)) { if (now()) return replace(files[0]); throw new Error('Open or make a piece first, then bring in its picture.'); }
+  if (files.every(isPic)) { if (now()) { S.picFor = null; return replace(files[0]); } throw new Error('Open or make a piece first, then bring in its picture.'); }
   busy('Reading the file');
-  const got = await api('/api/look', {batch: await upload(files)});
+  const got = await api('/api/look', {batch: await upload(files), who: S.who});
   busy('');
   const good = got.meshes.filter(m => !m.body), here = S.p && S.p.who === S.who;
   const d = $('#dlg');
   d.innerHTML = `<form class="dlg" method="dialog"><header><h2 id="dlg-t">Bring in ${esc(got.name)}</h2><button type="button" class="round" data-close aria-label="Close">${icon('x')}</button></header>
-    <div class="pickmesh">${got.meshes.map(m => `<div class="opt"><label class="check"><input type="checkbox" name="mesh" value="${esc(m.mesh)}" ${m.body ? '' : 'checked'}><span>${esc(m.name)}</span></label><span class="grow"></span><span class="mute">${plural(m.triangles, 'triangle')}</span></div>`).join('')}</div>
+    <div class="pickmesh">${got.meshes.map(m => `<div class="opt">${m.icon ? `<img class="shot" alt="" src="${m.icon}">` : ''}<label class="check"><input type="checkbox" name="mesh" value="${esc(m.mesh)}" ${m.body || m.variants.length && m !== good[0] ? '' : 'checked'}><span>${esc(m.name)}</span></label><span class="grow"></span>${m.variants.length > 1 ? `<select data-of="${esc(m.mesh)}" aria-label="Colour of ${esc(m.name)}">${m.variants.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('')}</select>` : ''}<span class="mute">${plural(m.triangles, 'triangle')}</span></div>`).join('')}</div>
     <label class="field">Which body was it made for?<select name="how"><option value="auto">Find out by itself</option><option value="there">${Who(S.who)}'s: leave it exactly where it is</option><option value="fit">Another one: fit it to ${Who(S.who)}</option></select></label>
     <label class="field">Slot<select name="slot"><option value="">Choose later</option>${S.st.slots.map(n => `<option ${n === (good.length === 1 && good[0].slot) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
     <div class="foot">${here ? `<button type="button" class="soft" data-answer="here">Add to ${esc(S.p.name)}</button>` : ''}<button type="submit" class="main" data-answer="new">New project</button></div></form>`;
@@ -541,17 +610,24 @@ const bring = guard(async files => {
   d.showModal();
   const to = await new Promise(ok => d.addEventListener('close', () => ok(d.returnValue), {once: true}));
   if (!to) return;
-  const form = $('form', d), meshes = [...form.querySelectorAll('[name=mesh]:checked')].map(i => i.value), more = {path: got.path, meshes, how: form.how.value, slot: form.slot.value};
+  const form = $('form', d), meshes = [...form.querySelectorAll('[name=mesh]:checked')].map(i => i.value), more = {path: got.path, meshes, how: form.how.value, slot: form.slot.value, colours: Object.fromEntries([...form.querySelectorAll('[data-of]')].map(i => [i.dataset.of, i.value]))};
   if (!meshes.length) throw new Error('Pick at least one mesh.');
   const r = to === 'here' ? await act('/api/import', more, {say: 'Fitting it'}) : await act('/api/new', {what: 'import', name: got.name, who: S.who, ...more}, {say: 'Fitting it'});
   if (r.how?.includes('fit')) toast(`It was made for another body, so it was fitted to ${Who(S.who)}.`, 'good');
 });
 const replace = guard(async f => {
   const x = now();
-  let blob = f;
+  let blob = f, what = {bump: 'bump', layer: 'layer', shape: 'mask'}[S.picFor] || 'file', layer = S.picFor && S.picFor !== 'bump' ? S.layer : '', name = '';
+  if (what === 'file' && x.layers) {
+    const v = await ask({title: 'Where should it go?', text: `${x.name} is painted in layers.`, buttons: [['layer', 'On top, as a layer', 'main'], ['file', 'In place of all layers', 'soft']]});
+    if (!v) return;
+    what = v;
+  }
+  if (what === 'layer' && !layer) name = f.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ');
   if (!/\.tga$/i.test(f.name)) { const b = await createImageBitmap(f); if (Math.max(b.width, b.height) > 2048) toast(`Your picture was made smaller: 2048 pixels is the most the game's file holds.`); b.close(); }
-  await act('/api/texture?' + new URLSearchParams({id: S.p.id, part: x.id, what: S.picFor === 'bump' ? 'bump' : 'file'}), blob, {raw: true, say: 'Reading the picture'});
   S.picFor = null;
+  const r = await act('/api/texture?' + new URLSearchParams({id: S.p.id, part: x.id, what, ...(layer ? {layer} : {}), ...(name ? {name} : {})}), blob, {raw: true, say: 'Reading the picture'});
+  if (r.layer) { S.layer = r.layer; drawRight(); }
 });
 
 // ---- what the buttons do
@@ -564,6 +640,7 @@ const DO = {
   'cover-none': guard(async () => { await shot({what: 'cover'}, ''); }),
   'relief-file': () => { S.picFor = 'bump'; $('#pic-file').click(); },
   relief: () => doing('/api/material', {part: now().id, relief: true}, {say: 'Making the relief'}),
+  'brush-done': () => { S.to = null; setTool('look'); },
   stamp: () => { S.picFor = 'stamp'; $('#pic-file').click(); },
   more: () => { S.shown += 80; drawLeft(); },
   files: () => { S.files = {}; drawLeft(); findFiles(); },
@@ -601,8 +678,50 @@ const toBlender = guard(async () => {
   if (v === 'get') { await api('/api/open', {link: 'https://www.blender.org/download/'}); return; }
   if (v) { await api('/api/keep', {blender: v.replace(/^"|"$/g, '')}); await toBlender(); }
 });
-const send = guard(async () => {
+// ---- "Check my mod": what would go wrong in the game, and the button that puts it right
+const LEVEL = {stop: ['circle-x', 'It would look broken'], warn: ['triangle-alert', 'Worth a look'], tip: ['info', 'Tip']};
+const checkUp = guard(async (before = false) => {                               // before: it is about to be sent. -> true when it may go
   await line;
+  busy('Looking it over');
+  let r;
+  try { r = await api('/api/check', {id: S.p.id}); } finally { busy(''); }
+  const key = x => S.p.id + x.part + x.title, bad = r.rows.filter(x => x.level !== 'tip' && !S.okd.has(key(x)));
+  S.checked = r.rows.some(x => x.level === 'stop') ? '' : S.p.id + S.p.changed;
+  drawRail();
+  if (before && !bad.length) return true;
+  const d = $('#dlg'), n = k => r.rows.filter(x => x.level === k).length, many = S.p.parts.length > 1;
+  const sum = n('stop') ? `${plural(n('stop'), 'thing')} would look broken in the game.` : n('warn') ? `${plural(n('warn'), 'thing')} worth a look before you send it.` : 'Nothing would go wrong in the game.';
+  d.innerHTML = `<div class="dlg checkup"><header><h2 id="dlg-t">${before ? 'Before you send it' : n('stop') || n('warn') ? 'What I found' : 'Ready to send'}</h2><button type="button" class="round" data-close aria-label="Close">${icon('x')}</button></header><p>${sum}</p>
+    <ul class="finds">${r.rows.map((x, i) => `<li class="${x.level}"><span title="${LEVEL[x.level][1]}">${icon(LEVEL[x.level][0])}</span><div><b>${esc(x.title)}</b>${many && x.name ? `<small>${esc(x.name)}</small>` : ''}<p>${esc(x.text)}</p>
+      ${x.fix || x.go || x.pose ? `<div class="btns">${x.fix ? `<button type="button" class="soft" data-find="fix" data-i="${i}">${icon('wrench')}${esc(x.fix.label)}</button>` : ''}${x.pose ? `<button type="button" class="soft" data-find="pose" data-i="${i}">${icon('eye')}Show me</button>` : ''}${x.go ? `<button type="button" class="soft" data-find="go" data-i="${i}">${icon('arrow-right-left')}Take me there</button>` : ''}</div>` : ''}</div></li>`).join('')}</ul>
+    ${r.fine.length ? `<p class="fine">${icon('circle-check')}${r.fine.map(esc).join('. ')}.</p>` : ''}
+    <div class="foot"><button type="button" class="soft" data-find="close">${before ? 'Not yet' : 'Close'}</button><button type="button" class="main" data-find="send">${icon('send')}${before && bad.length ? 'Send it anyway' : 'Send to JUNKYARD'}</button></div></div>`;
+  d.returnValue = '';
+  if (!d.open) d.showModal();
+  const said = await new Promise(ok => {
+    const click = e => { const b = e.target.closest('[data-find]'); if (b) { e.stopPropagation(); done({do: b.dataset.find, x: r.rows[b.dataset.i]}); } }, shut = () => done(null);
+    const done = v => { d.removeEventListener('click', click, true); d.removeEventListener('close', shut); ok(v); };
+    d.addEventListener('click', click, true);
+    d.addEventListener('close', shut);
+  });
+  if (!said || said.do === 'close') { if (d.open) d.close(''); return false; }
+  if (said.do === 'fix') {
+    S.part = said.x.part || S.part;
+    const f = said.x.fix, was = d.querySelector(`[data-find=fix][data-i="${r.rows.indexOf(said.x)}"]`);
+    if (was) { was.disabled = true; was.textContent = 'Working'; }
+    try { await act(f.path, {part: said.x.part, ...f.body}); } catch (e) { toast(e.message, 'bad'); }
+    return checkUp(before);                                                     // and look again
+  }
+  d.close('');
+  if (said.do === 'send') { bad.forEach(x => S.okd.add(key(x))); if (before) return true; await send(true); return true; }
+  if (said.x.part) S.part = said.x.part;
+  if (said.do === 'go') setR(said.x.go);
+  if (said.do === 'pose') { setTool('look'); const v = $('#v-pose'); v.value = said.x.pose; v.dispatchEvent(new Event('change', {bubbles: true})); }
+  return false;
+});
+const send = guard(async (sure = false) => {
+  await line;
+  if (!sure && !await checkUp(true)) return;
   busy('Packing it for JUNKYARD');
   const r = await api('/api/send', {id: S.p.id});
   busy('');
@@ -633,7 +752,7 @@ function setMode(m) {
   $('#lib').hidden = m !== 'library';
   $('#learn').hidden = m !== 'learn';
   $('#desk').hidden = m !== 'workshop';
-  for (const id of ['undo', 'redo', 'proj', 'link-pill', 'blender', 'send-btn']) $('#' + id).hidden = m !== 'workshop';
+  for (const id of ['undo', 'redo', 'proj', 'link-pill', 'blender', 'check-btn', 'send-btn']) $('#' + id).hidden = m !== 'workshop';
   try { sessionStorage.setItem('vt-page', m); } catch { /* not kept */ }
   if (m !== 'workshop') lib.open(m);
 }
@@ -643,6 +762,7 @@ const STEPS = [
   ['paint', 'Paint', p => !!p?.parts.some(x => x.painted || x.look.dye || x.fabric), () => setR('picture')],
   ['wear', 'Wear', p => !!p?.garment, () => setR('wear')],
   ['pack', 'Details', p => !!(p?.cover || p?.author), () => setR('pack')],
+  ['check', 'Check', p => !!p && S.checked === p.id + p.changed, () => $('#check-btn').click()],
   ['send', 'Send', p => !!p?.sent, () => $('#send-btn').click()]];
 function drawRail() {
   const p = S.p, done = STEPS.map(x => x[2](p)), now = {model: 1, picture: 2, wear: 3, options: 4, pack: 4}[S.rtab];
@@ -678,6 +798,8 @@ document.addEventListener('click', e => {
   else if (d.part) { S.part = d.part; S.bones = null; if (S.bone) for (const id of stage.ids()) stage.heat(id, null); S.bone = ''; if (Object.keys(S.move).length) { S.move = {}; S.loaded.forEach(x => { x.shape = ''; }); guard(sync)(); } drawRight(); }
   else if (d.eye) { const x = partOf(d.eye); doing('/api/material', {part: x.id, on: !x.on}, {quiet: true}); }
   else if (d.op) guard(async () => { const x = now(), [op, more] = OPS[d.op] || [d.op, {}]; if (op === 'delete' && S.p.parts.length === 1 && await ask({title: `Delete ${x.name}?`, text: 'It is the only part of this project. You can undo it.', buttons: [['yes', 'Delete it', 'soft danger'], ['', 'Keep it', 'soft']]}) !== 'yes') return; S.bones = null; await act('/api/change', {do: op, part: x.id, ...more}); })();
+  else if (d.lay) LAY[d.lay](d.layer, d.v);
+  else if (d.ladd) { if (d.ladd === 'picture') { S.picFor = 'layer'; S.layer = ''; $('#pic-file').click(); } else layers({do: 'add', ...LADD[d.ladd], ...(LADD[d.ladd].kind === 'fabric' ? {} : {set: {colour: S.brush.colour, ...LADD[d.ladd].set}})}); }
   else if (d.patSet) doing('/api/pattern', {part: now().id, sliders: {[d.patSet]: d.v}}, {say: 'Cutting the cloth'});
   else if (d.bone) { if (S.bone === d.bone) { S.bone = ''; stage.heat(now().id, null); } else showBone(d.bone); for (const y of document.querySelectorAll('[data-bone]')) y.setAttribute('aria-pressed', y.dataset.bone === S.bone); }
   else if (d.fabric) { const y = S.st.fabrics.find(z => z[0] === d.fabric); guard(async () => { if (now().painted && now().fabric && !await ask({title: 'Replace what you painted?', text: 'The fabric covers the whole part. You can undo it.', buttons: [['ok', 'Use the fabric', 'main'], ['', 'Keep my picture', 'soft']]})) return; await act('/api/fabric', {part: now().id, fabric: {kind: y[0], a: y[2], b: y[3], side: now().fabric?.side || 1024}}, {say: 'Weaving'}); })(); }
@@ -700,7 +822,8 @@ document.addEventListener('click', e => {
   else switch (b.id) {
     case 'undo': undo(false); break;
     case 'redo': undo(true); break;
-    case 'send-btn': send(); break;
+    case 'send-btn': send(false); break;
+    case 'check-btn': checkUp(false); break;
     case 'blender': toBlender(); break;
     case 'v-front': stage?.focus(false); break;
     case 'v-back': stage?.focus(true); break;
@@ -722,6 +845,8 @@ document.addEventListener('input', e => {
   else if (d.pat) soon(() => doing('/api/pattern', {part: now().id, sliders: {[d.pat]: +t.value}}, {say: 'Cutting the cloth'}), 90);
   else if (d.mv) { const v = +t.value, base = d.mv.startsWith('s') ? 1 : 0; if (v === base) delete S.move[d.mv]; else S.move[d.mv] = v; previewMove(); const b = $('[data-do=move]'); if (b) b.disabled = !Object.keys(S.move).length; }
   else if (d.fab && t.type !== 'checkbox' && t.tagName !== 'SELECT') soon(() => doing('/api/fabric', {part: now().id, fabric: {[d.fab]: t.type === 'range' ? +t.value : t.value}}, {say: 'Weaving'}), 200);
+  else if (d.lset && t.tagName !== 'SELECT') { const id = d.layer || S.layer, v = t.type === 'range' ? +t.value : t.value; soon(() => setLayer(id, {[d.lset]: v}, d.lset === 'colour' && !S.apart), 160); }
+  else if (d.lfab && t.tagName !== 'SELECT') { const id = S.layer, v = t.type === 'range' ? +t.value : t.value; soon(() => setLayer(id, {fabric: {[d.lfab]: v}}), 200); }
   else if (d.look && t.type !== 'checkbox') { const x = now(); x.look = {...x.look, [d.look]: t.type === 'range' ? +t.value : t.value}; stage?.look(x.id, x.look); soon(() => doing('/api/material', {part: x.id, look: {[d.look]: x.look[d.look]}}, {quiet: true}), 350); }
 });
 document.addEventListener('change', e => {
@@ -729,9 +854,13 @@ document.addEventListener('change', e => {
   if (t.id === 'slot') { S.slot = t.value; S.shown = 60; S.gopen = null; drawLeft(); }
   else if (t.id === 'v-model') wear(t.value);
   else if (t.id === 'v-pose') guard(async () => { if (t.value && S.tool !== 'look') { const v = t.value; setTool('look'); t.value = v; } S.pose = t.value; t.classList.toggle('on', !!t.value); busy('Moving'); try { await sync(); } finally { busy(''); } })();
+  else if (t.id === 'lay-same') S.apart = !t.checked;
+  else if (d.lset === 'where') setLayer(S.layer, {where: t.value});
+  else if (d.lfab === 'kind') { const y = S.st.fabrics.find(z => z[0] === t.value); setLayer(S.layer, {fabric: {kind: y[0], ...(y[4] ? {b: y[3]} : {})}, name: y[1]}); }
+  else if ((d.lset || d.lfab) && t.type === 'color') { t.dataset.done = 1; line.then(drawRight); }
   else if (t.id === 'sheet-uv') { S.noLines = !t.checked; drawSheet(); }
   else if (t.id === 'model-file') { const f = [...t.files]; t.value = ''; bring(f); }
-  else if (t.id === 'pic-file') { const f = t.files[0]; t.value = ''; if (!f) return; if (S.picFor === 'cover') guard(shot)({what: 'cover'}, f); else if (S.picFor === 'stamp') guard(async () => { const b = await createImageBitmap(f); S.brush.stamp = b; if (S.brush.stampUrl) URL.revokeObjectURL(S.brush.stampUrl); S.brush.stampUrl = URL.createObjectURL(f); stage.set(S.brush); drawOpts(); })(); else replace(f); }
+  else if (t.id === 'pic-file') { const f = t.files[0]; t.value = ''; if (!f) return; if (S.picFor === 'cover') guard(shot)({what: 'cover'}, f); else if (S.picFor === 'stamp') guard(async () => { const b = await createImageBitmap(f); S.brush.stamp = b; S.picFor = null; if (S.brush.stampUrl) URL.revokeObjectURL(S.brush.stampUrl); S.brush.stampUrl = URL.createObjectURL(f); stage.set(S.brush); drawOpts(); })(); else replace(f); }
   else if (d.about) { const v = t.type === 'checkbox' ? t.checked : t.value; t.dataset.done = 1; doing('/api/about', {[d.about]: v}, {quiet: true}); }
   else if ('name' in d) { t.dataset.done = 1; doing('/api/material', {part: now().id, name: t.value}, {quiet: true}); }
   else if (d.fab && (t.type === 'checkbox' || t.tagName === 'SELECT')) doing('/api/fabric', {part: now().id, fabric: {[d.fab]: t.type === 'checkbox' ? t.checked : +t.value}}, {say: 'Weaving'});
@@ -766,7 +895,7 @@ document.addEventListener('keydown', e => {
   else if (cmd && k === 'y') { e.preventDefault(); if (S.p?.redo) undo(true); }
   else if (cmd || e.altKey) return;
   else if (/^\d$/.test(k)) { const t = TOOLS.filter(Boolean)[k === '0' ? 9 : k - 1]; if (t) setTool(t[0]); }
-  else if (k === 'escape') { if (S.choose) DO['skin-stop'](); else setTool('look'); }
+  else if (k === 'escape') { if (S.found) lookFor(''); else if (S.choose) DO['skin-stop'](); else setTool('look'); }
   else if (k === '[' || k === ']') { S.brush.radius = Math.min(0.25, Math.max(0.006, S.brush.radius * (k === ']' ? 1.2 : 1 / 1.2))); stage?.set(S.brush); drawOpts(); }
 });
 let over = 0;

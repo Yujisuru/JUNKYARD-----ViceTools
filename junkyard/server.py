@@ -701,7 +701,9 @@ class App:
                 ask = {"project": o["vt"]}
             else:
                 on = next((x for x in self.project.swaps if x["outfit"] == s["outfit"] and x["mesh"] == s["mesh"] and x["who"] == s["who"]), None)
-                ask = {"project": store.from_piece(self.folder, self.prepared(s), self.body(s["who"]), f"{o['name']}: {d.get('name') or outfits.tidy(s['mesh'])}", s, on)}
+                f, m = self.open(s["outfit"]), {**self.project.mod(s["outfit"]), **self.project.chosen(s["outfit"])}
+                painted = f.layers(s["mesh"], self.colour_of(f, m, s["mesh"]), m["materials"]) if f.kind == "cyber" else {}
+                ask = {"project": store.from_piece(self.folder, self.prepared(s), self.body(s["who"]), f"{o['name']}: {d.get('name') or outfits.tidy(s['mesh'])}", s, on, painted)}
         elif what == "garment":
             ask = {"item": {k: d.get(k) for k in ("g", "code", "who")}}
         return link.open_vicetools(self.folder, ask)
@@ -1147,6 +1149,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": True, "news": a.news})
         if path == "/api/outfit":
             return self._json(a.outfit_info(q["id"]))
+        if path == "/api/icon.webp":  # the picture that a mod's maker made for the game's own inventory
+            got = a.open(q["outfit"]).icon(q["mesh"], q.get("colour") or None)
+            return self._send(200, got, "image/webp", {"Cache-Control": "max-age=86400"}) if got else self._send(404, b"Not here", "text/plain")
         if path == "/api/material.png":
             m = a.project.mod(q["outfit"])
             o = a.open(q["outfit"])

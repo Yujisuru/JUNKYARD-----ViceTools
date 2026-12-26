@@ -82,7 +82,7 @@ body.vt { --tube: var(--sg-lagoon); --tube-glow: var(--sg-glow-lagoon); grid-tem
 
 .proj button.name { min-inline-size: 0; flex: 0 1 auto; } .vt .bar > .round { flex: none; }
 @media (max-width: 99rem) { .proj small { display: none; } }
-@media (max-width: 82rem) { .vt .bar #link-pill span { display: none; } .vt .bar #link-pill { min-inline-size: 2.25rem; padding-inline: .8rem; } }
+@media (max-width: 106rem) { .vt .bar #link-pill span { display: none; } .vt .bar #link-pill { min-inline-size: 2.25rem; padding-inline: .8rem; } }
 @media (max-width: 70rem) { .vt .bar .logo span, .vt .bar .modes .i { display: none; } }
 @media (max-width: 84rem) { .side .tabs button { padding-inline: .5rem; font-size: .84rem; } }
 @media (max-width: 70rem) { .desk { grid-template-columns: 16rem minmax(16rem, 1fr) 18rem; } #blender { display: none; } }
@@ -129,3 +129,20 @@ body.vt { --tube: var(--sg-lagoon); --tube-glow: var(--sg-glow-lagoon); grid-tem
 @media (max-width: 84rem) { #blender { display: none; } } @media (max-width: 70rem) { .lib { grid-template-columns: 12.5rem minmax(18rem, 1fr) 18rem; } .works, .six { grid-template-columns: minmax(0, 1fr); } .modes button { padding-inline: .7rem; } }
 @media (max-width: 56rem) { .lib { grid-template-columns: minmax(0, 1fr); } .lib .see { order: -1; } .lib .lib-stage { flex: none; block-size: 22rem; } .lib .board { block-size: 80vh; flex: none; } }
 @media (prefers-reduced-motion: reduce) { .card2, .six li { animation: none; } }
+
+/* layers (0.26.0) */
+.lays { display: grid; gap: .3rem; } .lay { border: 1px solid transparent; border-radius: .8rem; background: var(--sg-surface-2); min-inline-size: 0; } .lay.on { border-color: var(--tube); background: var(--sg-surface-3); }
+.lay-row { display: flex; align-items: center; gap: .35rem; padding: .3rem .5rem .3rem .3rem; } .lay-row input[type="color"] { flex: none; inline-size: 2rem; block-size: 2rem; }
+.lay-name { flex: 1; min-inline-size: 0; display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); align-items: center; gap: .55rem; padding: 0; border: 0; background: none; text-align: start; } .lay-name img { inline-size: 2.25rem; block-size: 2.25rem; border-radius: .5rem; background: repeating-conic-gradient(#3a3946 0 25%, #2a2933 0 50%) 0 / 10px 10px; }
+.lay-name b { display: block; font-weight: 600; font-size: .875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; } .lay-name small { color: var(--sg-text-3); font-size: .78rem; } .lay.offed .lay-name { opacity: .45; }
+.lay-more { padding: .25rem .7rem .7rem; } .lay-more .field { margin-block-end: .6rem; } .lay-more .btns { margin-block: .4rem 0; } .lay-more .check { margin-block-start: .6rem; } .lay-tools { display: flex; gap: .25rem; margin-block-start: .6rem; padding-block-start: .5rem; border-block-start: 1px solid var(--sg-line-1); }
+.dot-c { inline-size: .9rem; block-size: .9rem; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .3); }
+.pickmesh .opt { display: flex; align-items: center; gap: .5rem; } .pickmesh .shot { inline-size: 2.5rem; block-size: 2.5rem; border-radius: .5rem; object-fit: contain; background: #2b2a36; } .pickmesh select { inline-size: auto; max-inline-size: 11rem; min-block-size: 2rem; font-size: .8125rem; }
+
+/* check my mod */
+.finds { list-style: none; margin: .75rem 0; padding: 0; display: grid; gap: .5rem; max-block-size: 52vh; overflow-y: auto; scrollbar-width: thin; }
+.finds li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: .65rem; padding: .75rem .9rem; border-radius: var(--sg-radius-md); background: var(--sg-surface-2); border-inline-start: 3px solid var(--c); } .finds li > span { color: var(--c); } .finds .stop { --c: var(--sg-sign-red-text); } .finds .warn { --c: var(--sg-sign-yellow-text); } .finds .tip { --c: var(--ny-cyan); }
+.finds b { font-weight: 600; } .finds small { margin-inline-start: .5rem; color: var(--sg-text-3); font-size: .8125rem; } .finds p { font-size: .875rem; color: var(--sg-text-2); } .finds .btns { margin-block: .5rem 0; } .finds .soft { min-block-size: 2rem; font-size: .8125rem; }
+.checkup .fine { display: flex; align-items: center; gap: .5rem; font-size: .8125rem; color: var(--sg-sign-green-text); } .checkup .fine .i { flex: none; }
+@media (max-width: 96rem) { .vt .bar #blender { font-size: 0; gap: 0; padding-inline: .7rem; } .vt .bar #blender .i { inline-size: 1.15rem; block-size: 1.15rem; } }
+@media (max-width: 78rem) { .vt .bar #check-btn { font-size: 0; gap: 0; padding-inline: .7rem; } }

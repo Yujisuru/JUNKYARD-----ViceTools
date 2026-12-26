@@ -11,7 +11,7 @@ JUNKYARD (called VRC2GTAVI up to 0.19) reads and writes formats others worked ou
 - **WolvenKit** and its contributors: GPL-3.0. https://github.com/WolvenKit/WolvenKit. Its source is where Cyberpunk 2077's archives, file format, meshes,
   textures and layered masks are described; junkyard/red.py is written anew in numpy after it. The **Cyberpunk Blender add-on** (GPL-3.0,
   https://github.com/WolvenKit/Cyberpunk-Blender-add-on) helped with materials, and the **Cyberpunk 2077 modding wiki** (https://wiki.redmodding.org) with
-  names, appearances and ArchiveXL's dynamic materials. Files attached to that wiki and the archives of **Appearance Menu Mod** (MaximiliumM) checked the
+  names, appearances and ArchiveXL's dynamic materials. How items get their names and icons is described there too, and in the wikis of **ArchiveXL** and **TweakXL** by psiberx. Files attached to that wiki and the archives of **Appearance Menu Mod** (MaximiliumM) checked the
   reader. None of these files, and nothing from Cyberpunk 2077, is included.
 - **oozextract**: MIT. https://github.com/lvlvllvlvllvlvl/oozextract, a Rust port of **ooz** by Powzix (GPL-3.0-or-later, https://github.com/powzix/ooz).
   Unpacks those archives, in a small library of ours (tools/unpack, junkyard/native/unpack-LICENSE.md).

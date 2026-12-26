@@ -17,7 +17,7 @@ from collections import OrderedDict
 import numpy as np
 from PIL import Image
 
-from . import casp, closet, dbpf, fbx, gltf, locker, part, red, sevenzip, skeleton, slots, source, unitypkg
+from . import casp, closet, dbpf, fbx, gltf, labels, locker, part, red, sevenzip, skeleton, slots, source, unitypkg
 
 OUTFIT_EXT = (".unitypackage", ".fbx", ".glb", ".vrm", ".obj", ".package", ".archive")
 PACKED = (".zip", ".7z", ".rar")  # what downloads come in
@@ -124,8 +124,8 @@ class OpenOutfit:
         if self.kind == "cyber":
             for it in self.closet.items:
                 if not model or model in it.sexes:
-                    out.append({"mesh": it.id, "name": it.name, "slot": it.placed.slot, "how": it.placed.how, "triangles": it.triangles, "types": it.placed.types[:4], "body": False,
-                                "variants": [{"id": s.id, "name": s.name, "colour": s.colour} for s in it.swatches]})
+                    out.append({"mesh": it.id, "name": it.title or it.name, "slot": it.placed.slot, "how": it.placed.how, "triangles": it.triangles, "types": it.placed.types[:4], "body": False, "icon": bool(it.icon),
+                                "variants": [{"id": s.id, "name": s.name, "colour": s.colour, **({"icon": True} if s.icon else {})} for s in it.swatches]})
             return out
         if self.kind in ("unity", "fbx"):
             _, sc = self._scene(model)
@@ -270,6 +270,21 @@ class OpenOutfit:
             self._loaded[key] = out
         return out
 
+    def layers(self, mesh: str, variant: str | None = None, materials: dict | None = None) -> dict[str, dict]:
+        """The paint layers of a piece's pictures, where its maker painted it in layers (Cyberpunk 2077), by the pictures' names as edited() gives
+        them: {name: {"layers": [...], "dye", "amount", "light"}}. A picture that the player replaced has none."""
+        if self.kind != "cyber":
+            return {}
+        materials = {k: v for k, v in (materials or {}).items() if v}
+        painted = {k: e["paints"] for k, e in materials.items() if e.get("paints")}
+        got, out = self.closet.layers(mesh, variant, painted), {}
+        for name, rows in got.items():
+            out[name] = {"layers": rows, "dye": "", "amount": 1.0, "light": 0.0}
+            for e in materials.values():
+                if not e.get("picture") and not e.get("hide"):
+                    out[f"{name}|{json.dumps(e, sort_keys=True)}"] = {"layers": rows, "dye": e.get("dye") or "", "amount": e.get("amount", 1.0), "light": e.get("light", 0.0)}
+        return out
+
     def material_picture(self, mesh: str, material: str, model: str = "", variant: str | None = None, paints: dict | None = None) -> np.ndarray:
         o = self.load(mesh, model, variant)
         if paints and o.paints.get(material):
@@ -350,6 +365,20 @@ class OpenOutfit:
             w.doc["nodes"].append(node)
             w.doc["scenes"][0]["nodes"].append(len(w.doc["nodes"]) - 1)
         return w.bytes()
+
+    def icon(self, mesh: str, variant: str | None = None) -> bytes | None:
+        """The mod's own picture of a piece (.webp), where it has one: of one of its colours, or of the piece."""
+        key = ("icon", mesh, variant)
+        with self.lock:
+            if self.kind != "cyber":
+                return None
+            if key not in self._images:
+                a = self.closet.icon(mesh, variant)
+                b = io.BytesIO()
+                if a is not None:
+                    Image.fromarray(a).save(b, "WEBP", quality=88)
+                self._images[key] = b.getvalue()
+            return self._images[key] or None
 
     def picture(self, name: str, rgba: np.ndarray, side: int = 1024) -> bytes:
         """A texture for the 3D view, small and quick to send."""
@@ -481,7 +510,7 @@ def unpack(path: str, folder: str) -> list[str]:
         """Where a file goes: inside `folder`, whatever its name says. None: not needed."""
         nonlocal total
         ext = os.path.splitext(name)[1].lower()
-        if ext not in OUTFIT_EXT + BESIDE_EXT or "__MACOSX" in name:
+        if ext not in OUTFIT_EXT + BESIDE_EXT + labels.TEXTS or "__MACOSX" in name:
             return None
         parts = [re.sub(r'[<>:"|?*\x00-\x1f]', "_", p).rstrip(". ") for p in name.replace("\\", "/").split("/")]
         parts = [p for p in parts if p and set(p) != {"."}]
