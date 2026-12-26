@@ -6,6 +6,10 @@
    an archive a second time, for its own DirectStorage, with Windows' CreateFileW and not with the one that it gives the game, so
    that is where this has to look.
 
+   From 0.9.0 larp-more-better can turn the game into a program of its own (larp.exe in its folder) and open the archives with Microsoft's
+   DirectStorage library. That one doesn't have to come by kernel32, so every opening is looked at a second time where they all meet: where
+   Windows' kernelbase calls NtCreateFile.
+
    So: when the game is mapped already and vicerpf's loader isn't working, each file under mods\rpf is opened in place of the game's
    file at the same path below the game folder, and the game's check of an archive's signature is switched off, as vicerpf's loader
    does. In every other case this does nothing. The game folder is never written to.
@@ -29,7 +33,7 @@
 #define FILES 256
 #define PATHS 1024
 
-typedef struct { wchar_t *below, *full; size_t length; } Rebuilt; /* \packs.rpf, D:\...\mods\rpf\packs.rpf */
+typedef struct { wchar_t *below, *full, *nt; size_t length; } Rebuilt; /* \packs.rpf, D:\...\mods\rpf\packs.rpf, the same with \??\ before it */
 static Rebuilt files[FILES];
 static int count;
 static wchar_t folder[PATHS], game_folder[PATHS];
@@ -89,6 +93,18 @@ static wchar_t *copy_of(const wchar_t *s) {
     return c;
 }
 
+static wchar_t *nt_name(const wchar_t *s) { /* D:\x -> \??\D:\x, \\server\x -> \??\UNC\server\x, \\?\x -> \??\x */
+    const wchar_t *head = L"\\??\\";
+    size_t a, n;
+    wchar_t *c;
+    if (!wcsncmp(s, L"\\\\?\\", 4) || !wcsncmp(s, L"\\??\\", 4)) s += 4;
+    else if (!wcsncmp(s, L"\\\\", 2)) s += 2, head = L"\\??\\UNC\\";
+    a = wcslen(head), n = wcslen(s);
+    c = HeapAlloc(GetProcessHeap(), 0, (a + n + 1) * sizeof *c);
+    if (c) memcpy(c, head, a * sizeof *c), memcpy(c + a, s, (n + 1) * sizeof *c);
+    return c;
+}
+
 static void find_files(const wchar_t *root, const wchar_t *below, int deep) {
     wchar_t p[PATHS] = {0}, b[PATHS] = {0}; /* zeros: what other code left on the stack must not count as a path that is too long */
     WIN32_FIND_DATAW d;
@@ -106,8 +122,8 @@ static void find_files(const wchar_t *root, const wchar_t *below, int deep) {
         if (!ends_with(d.cFileName, n, L".rpf", 4) && !ends_with(d.cFileName, n, L".ttpf", 5)) continue;
         if (ends_with(d.cFileName, n, L".rpf", 4) && broken(p)) { note(L"not used, it is empty or cut off: %ls", b + 1); continue; }
         if (count == FILES) { note(L"too many files: %ls is left out", b + 1); continue; }
-        files[count].below = copy_of(b), files[count].full = copy_of(p), files[count].length = wcslen(b);
-        if (files[count].below && files[count].full) count++;
+        files[count].below = copy_of(b), files[count].full = copy_of(p), files[count].nt = nt_name(p), files[count].length = wcslen(b);
+        if (files[count].below && files[count].full && files[count].nt) count++;
     } while (FindNextFileW(h, &d));
     FindClose(h);
 }
@@ -144,21 +160,23 @@ static int is_game(const wchar_t *path, size_t n) {
     return 1;
 }
 
-static const wchar_t *in_place_of(const wchar_t *path) { /* the rebuilt file for a path that is about to be opened, or NULL */
-    size_t n;
+static const Rebuilt *rebuilt_for(const wchar_t *path, size_t n) { /* the rebuilt file for a path that is about to be opened, or NULL */
     int i;
-    if (!path) return NULL;
-    n = wcslen(path);
     if (n < 5 || n > 32000) return NULL;
     for (i = 0; i < count; i++) {
         const wchar_t *at = path;
         size_t rest;
         if (!ends_with(path, n, files[i].below, files[i].length)) continue;
         rest = n - files[i].length;
-        if (rest > 4 && !wcsncmp(path, L"\\\\?\\", 4)) at += 4, rest -= 4;
-        if (is_game(at, rest)) return files[i].full;
+        if (rest > 4 && (!wcsncmp(path, L"\\\\?\\", 4) || !wcsncmp(path, L"\\??\\", 4))) at += 4, rest -= 4;
+        if (is_game(at, rest)) return &files[i];
     }
     return NULL;
+}
+
+static const wchar_t *in_place_of(const wchar_t *path) {
+    const Rebuilt *r = path ? rebuilt_for(path, wcslen(path)) : NULL;
+    return r ? r->full : NULL;
 }
 
 #define WRITING (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE)
@@ -207,13 +225,44 @@ static BOOL WINAPI my_attributes_ex(LPCWSTR path, GET_FILEEX_INFO_LEVELS level, 
     return (mine && attributes_ex(mine, level, out)) || attributes_ex(path, level, out);
 }
 
+/* Where all of them meet. What has come by above opens our own file by now, whose path isn't below the game's folder. */
+typedef struct { USHORT length, room; PWSTR text; } Text;
+typedef struct { ULONG size; HANDLE root; Text *name; ULONG flags; void *security, *service; } Object;
+typedef LONG(NTAPI *NtCreate)(HANDLE *, ACCESS_MASK, Object *, void *, LARGE_INTEGER *, ULONG, ULONG, ULONG, ULONG, void *, ULONG);
+static NtCreate nt_create;
+static volatile LONG nt_calls;
+
+static LONG NTAPI my_nt_create(HANDLE *h, ACCESS_MASK access, Object *o, void *io, LARGE_INTEGER *room, ULONG kind, ULONG share, ULONG how, ULONG options, void *more, ULONG n) {
+    const Rebuilt *r = NULL;
+    if (!nt_calls) nt_calls = 1;
+    if (o && !o->root && o->name && o->name->text && how == 1 /* it must exist */ && !(options & 1 /* a folder */) && !(access & (WRITING | WRITE_DAC | WRITE_OWNER)))
+        r = rebuilt_for(o->name->text, o->name->length / sizeof(wchar_t));
+    if (r) {
+        Text name;
+        Object ours = *o;
+        LONG status;
+        name.text = r->nt, name.length = (USHORT)(wcslen(r->nt) * sizeof(wchar_t)), name.room = (USHORT)(name.length + sizeof(wchar_t));
+        ours.name = &name;
+        status = nt_create(h, access, &ours, io, room, kind, share | ANYONE, how, options, more, n);
+        if (status >= 0) {
+            if (InterlockedIncrement(&said) <= 400) note(L"open %.*ls (by another way)\r\n  -> %ls", (int)(o->name->length / sizeof(wchar_t)) - 4, o->name->text + 4, r->full);
+            return status;
+        }
+        note(L"  did not open (status %08lX): the game gets its own", (unsigned long)status);
+    }
+    return nt_create(h, access, o, io, room, kind, share, how, options, more, n);
+}
+
 /* Windows' kernel32 hands these calls on to kernelbase through its own import table. Changing the entry there catches every caller,
    the launcher's own among them, and touches no code. */
-static void **entry_of(const char *name) {
-    uint8_t *k = (uint8_t *)GetModuleHandleW(L"kernel32.dll");
-    IMAGE_NT_HEADERS64 *nt = (void *)(k + ((IMAGE_DOS_HEADER *)k)->e_lfanew);
-    IMAGE_DATA_DIRECTORY d = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+static void **entry_in(const wchar_t *module, const char *name) {
+    uint8_t *k = (uint8_t *)GetModuleHandleW(module);
+    IMAGE_NT_HEADERS64 *nt;
+    IMAGE_DATA_DIRECTORY d;
     IMAGE_IMPORT_DESCRIPTOR *i;
+    if (!k) return NULL;
+    nt = (void *)(k + ((IMAGE_DOS_HEADER *)k)->e_lfanew);
+    d = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
     if (!d.VirtualAddress) return NULL;
     for (i = (void *)(k + d.VirtualAddress); i->Name; i++) {
         IMAGE_THUNK_DATA64 *names = (void *)(k + i->OriginalFirstThunk), *at = (void *)(k + i->FirstThunk);
@@ -223,6 +272,8 @@ static void **entry_of(const char *name) {
     }
     return NULL;
 }
+
+static void **entry_of(const char *name) { return entry_in(L"kernel32.dll", name); }
 
 /* The same entry, from the jump that the function is: jmp [entry]. */
 static void **entry_behind(const uint8_t *f) {
@@ -261,6 +312,16 @@ static int names_the_game(const uint8_t *m, size_t size) { /* game_<platform>_ma
         if (!_strnicmp(at, "game_", 5) && b - at > 16 && !_stricmp(b - 11, "_master.pdb")) return 1;
     }
     return 0;
+}
+
+/* The game made into a program: the converter of larp-more-better 0.9.0 adds a section .nvi... to it. */
+static uint8_t *game_as_program(void) {
+    uint8_t *m = (uint8_t *)GetModuleHandleW(NULL);
+    IMAGE_NT_HEADERS64 *nt = (void *)(m + ((IMAGE_DOS_HEADER *)m)->e_lfanew);
+    IMAGE_SECTION_HEADER *s = IMAGE_FIRST_SECTION(nt);
+    int i;
+    for (i = 0; i < nt->FileHeader.NumberOfSections; i++) if (!memcmp(s[i].Name, ".nvi", 4)) return m;
+    return NULL;
 }
 
 static uint8_t *mapped_game(void) {
@@ -348,24 +409,34 @@ static void find_game_folder(void) { /* the folder of the program on the launche
         }
         first = 0;
     }
+    if (!*game_folder) { /* larp-more-better 0.9.0 says it here */
+        DWORD n = GetEnvironmentVariableW(L"LARP_GAME_DIR", one, PATHS);
+        if (n && n < PATHS && GetFullPathNameW(one, PATHS, full, NULL) - 1u < PATHS - 1u) {
+            size_t k = wcslen(full);
+            while (k > 3 && (full[k - 1] == L'\\' || full[k - 1] == L'/')) full[--k] = 0;
+            wcscpy(game_folder, full);
+        }
+    }
 }
 
 static void start(void) {
     wchar_t p[PATHS + 32] = {0};
     uint8_t *game, *check = NULL;
-    void **slots[4];
-    int i, sign;
+    void **slots[5];
+    int i, sign, alone;
     DWORD old;
     CreateW through;
     _snwprintf(p, PATHS + 31, L"%ls\\JUNKYARD-files.log", folder);
     logfile = CreateFileW(p, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, CREATE_ALWAYS, 0, NULL);
     note(L"JUNKYARD-files " VERSION);
-    game = mapped_game();
+    game = game_as_program();
+    alone = game != NULL;
+    if (!alone) game = mapped_game();
     if (!game) { note(L"not needed: this launcher starts its mods before the game, so vicerpf's loader can do it"); return; }
-    if (loader_works()) { note(L"not needed: vicerpf's loader has the game"); return; }
+    if (!alone && loader_works()) { note(L"not needed: vicerpf's loader has the game"); return; }
     _snwprintf(p, PATHS + 31, L"%ls\\rpf", folder);
     find_files(p, L"", 8);
-    note(L"the launcher started its mods after the game, too late for vicerpf's loader. %d rebuilt files:", count);
+    note(alone ? L"the launcher opens the game's archives by ways that vicerpf's loader doesn't see. %d rebuilt files:" : L"the launcher started its mods after the game, too late for vicerpf's loader. %d rebuilt files:", count);
     for (i = 0; i < count; i++) note(L"  %ls", files[i].below + 1);
     if (!count) return;
     find_game_folder();
@@ -395,6 +466,12 @@ static void start(void) {
     if (!change(slots[1], (void *)my_create_2, (void **)&create_2)) note(L"CreateFile2 is not covered");
     if (!change(slots[2], (void *)my_attributes, (void **)&attributes)) note(L"GetFileAttributesW is not covered");
     if (!change(slots[3], (void *)my_attributes_ex, (void **)&attributes_ex)) note(L"GetFileAttributesExW is not covered");
+    slots[4] = entry_in(L"kernelbase.dll", "NtCreateFile");
+    if (change(slots[4], (void *)my_nt_create, (void **)&nt_create)) {
+        nt_calls = 0;
+        CloseHandle(create_w(p, GENERIC_READ, ANYONE, NULL, OPEN_EXISTING, 0, NULL));
+        if (!nt_calls) { change(slots[4], (void *)nt_create, NULL); note(L"openings by another way are not covered"); }
+    } else note(L"openings by another way are not covered");
     note(L"ready: the archive signature check is off, and the game gets the files above");
 }
 

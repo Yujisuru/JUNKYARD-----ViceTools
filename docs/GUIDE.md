@@ -261,7 +261,7 @@ under **What runs your game**, with "Used" at the one it takes. **Use this one**
 | Bogdy's VIctory | `mods` next to its `victory-amd.exe` |
 | ReVIctory | `mods` in the game's folder, then `%LOCALAPPDATA%\revictory\mods`. It loads mods only with `VICTORY_MODS=1` |
 | darner | `%LOCALAPPDATA%\darner\mods`, or where you moved it |
-| larp, larp-more-better, Nerr | `mods` next to its `bin` folder, then next to `larp.exe`, then `%LOCALAPPDATA%\larp\mods` |
+| larp, larp-more-better, Nerr | `mods` next to its `bin` folder, then next to `larp.exe`, then `%LOCALAPPDATA%\larp\mods`. From larp-more-better 0.9.0: next to `larp.exe` |
 | larp and larp-amd from AmericasLauncher | `mods` in `%LOCALAPPDATA%\CNF-Larp-Community` or `CNF-Larp-AMD` |
 | VODKA | The extra mods folder set in its launcher, or `%LOCALAPPDATA%\VODKA\mods` under AmericasLauncher, then `mods` next to `vodka.exe` |
 | Vodka Continued, Tequila | `mods` in `%LOCALAPPDATA%\vodka-continued`; `mods` next to Tequila's `bin` folder |

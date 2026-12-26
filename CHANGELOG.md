@@ -1,5 +1,10 @@
 # What changed
 
+## 0.24.3
+
+- **larp-more-better 0.9.0 works.** It turns the game into a program of its own and opens the archives with Microsoft's DirectStorage library, past vicerpf's mod loader and past JUNKYARD's helper. The helper now also looks where every opening of a file ends up.
+- Its mods folder is `mods` next to `larp.exe`; JUNKYARD finds it.
+
 ## 0.24.2
 
 - **Fixed: wrong pictures on swaps under larp-more-better.** JUNKYARD's helper for launchers that start their mods late could pass over the file with the pictures, by what the launcher had left in memory. The clothes had the right

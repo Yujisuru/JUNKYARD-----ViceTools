@@ -31,7 +31,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install ".[test]"
       # a small pretend game stands in for the real one; tests that need Blender or Wine are left out here
-      - run: python -m pytest -q
+      - run: python -m pytest -q -rs
         env:
           PYTHONUTF8: "1"
           JUNKYARD_NET: "1"  # the updater's way to GitHub is tried for real

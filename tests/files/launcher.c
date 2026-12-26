@@ -1,10 +1,16 @@
 /* A pretend launcher: larp.exe run <how> <image> <mods folder> <the game's program>. "late" maps the game before it loads the mods, as
    larp-more-better does; "early" after them, as larp does; "none" never. Then it opens files as larp-more-better does: with kernel32's
-   CreateFileW and paths of the PC. */
+   CreateFileW and paths of the PC. Built with NATIVE it is the game itself, as larp-more-better 0.9.0 makes it: "native". */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <wchar.h>
+#ifdef NATIVE
+__asm__(".text\n.globl check\ncheck:\n.byte 0x8A,0x42,0x08,0xA8,0x01,0x0F,0x94,0xC2,0xE9\n.long done - . - 4\n.byte 0xCC,0xCC\ndone: movzbl %dl,%eax\nret\n");
+extern int check(void *, void *);
+__attribute__((section(".nvid"), used)) int converted = 1;
+static char zeros[16];
+#endif
 typedef HANDLE(WINAPI *CreateW)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 typedef HANDLE(WINAPI *Create2)(LPCWSTR, DWORD, DWORD, DWORD, void *);
 static CreateW create;
@@ -86,6 +92,19 @@ int wmain(int n, wchar_t **a) {
     open("cut off", L"", L"\\cut.rpf", GENERIC_READ);
     _snwprintf(p, 1200, L"%ls\\packs.rpf", game);
     if (create2) printf("packs, CreateFile2: %s\n", show(create2(p, GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, NULL)));
+    {   /* Microsoft's DirectStorage needn't call kernel32 */
+        CreateW base = (CreateW)(void *)GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "CreateFileW");
+        printf("packs, DirectStorage: %s\n", show(base(p, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED * 0, NULL)));
+        printf("packs, DirectStorage to write: %s\n", show(base(p, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL)));
+        _snwprintf(p, 1200, L"%ls\\data\\ttdb\\peds\\ttdb_peds_3_3.ttpf", game);
+        printf("pictures, DirectStorage: %s\n", show(base(p, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL)));
+        _snwprintf(p, 1200, L"%ls\\copy\\packs.rpf", game);
+        printf("another folder's packs, DirectStorage: %s\n", show(base(p, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL)));
+        _snwprintf(p, 1200, L"%ls\\packs.rpf", game);
+    }
+#ifdef NATIVE
+    printf("signature looked at: %d\n", check(zeros, zeros));
+#endif
     printf("size: %d\n", GetFileAttributesExW(p, GetFileExInfoStandard, &d) ? (int)d.nFileSizeLow : -1);
     _snwprintf(p, 1200, L"%ls\\rpf\\packs.rpf", a[4]);
     DeleteFileW(p);

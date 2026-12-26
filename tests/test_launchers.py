@@ -318,6 +318,9 @@ def test_every_launcher_has_its_folder(windows_names, tmp_path):
     assert launchers.folder_of("/x/darner.exe", away) == str(tmp_path / "dh" / "mods") and launchers.folder_of("/x/kovak.exe", away) == str(tmp_path / "km")
     touch(local / "darner" / "folders.txt", f"# x\nDARNER_HOME={tmp_path / 'moved'}\n")
     assert at("x", "darner.exe") == str(tmp_path / "moved" / "mods")
+    # larp-more-better 0.9.0: larp.exe is the game itself, in the launcher's own folder
+    assert at("lmb9", "larp.exe") == beside("lmb9", "larp.exe") and [os.path.relpath(p, tmp_path) for p, _ in launchers.chain(str(tmp_path / "lmb9" / "larp.exe"), env)] == [os.path.join("lmb9", "mods"), "mods", os.path.join("local", "larp", "mods")]
+    assert launchers.is_game(r"C:\x\Native-VI.exe")
     # ReVIctory: the game's folder first, when mods are kept there
     game_dir = tmp_path / "GTA VI"
     touch(game_dir / "mods" / "ViceHook.dll")

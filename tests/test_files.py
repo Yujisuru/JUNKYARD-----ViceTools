@@ -23,7 +23,8 @@ def built(tmp_path_factory):
               ["-shared", "-O1", "-static", "-DTWICE", os.path.join(HERE, "files", "title.c"), "-o", out / "twice.dll"],
               ["-shared", "-O1", "-static", "-DOTHER", os.path.join(HERE, "files", "title.c"), "-o", out / "other.dll"],
               ["-shared", "-O2", "-static", os.path.join(HERE, "files", "loader.c"), "-o", out / "vicerpf_mods.dll"],
-              ["-municode", "-O2", "-static", os.path.join(HERE, "files", "launcher.c"), "-o", out / "larp.exe"]):
+              ["-municode", "-O2", "-static", os.path.join(HERE, "files", "launcher.c"), "-o", out / "larp.exe"],
+              ["-municode", "-O2", "-static", "-DNATIVE", os.path.join(HERE, "files", "launcher.c"), "-o", out / "native.exe"]):
         subprocess.run([CC, *map(str, a)], check=True)
     return out
 
@@ -34,7 +35,7 @@ def run(built, tmp_path):
     for d in (mods / "rpf" / "data" / "ttdb" / "peds", game / "data" / "ttdb" / "peds", mods / "rpf" / "data" / "ui", game / "data" / "ui", game / "pack" / "data" / "ui", game / "copy", cache):
         d.mkdir(parents=True)
 
-    def go(how="late", title="title.dll", helper=True, rebuilt=True, exe="game_scarlett_master.exe", **env):
+    def go(how="late", title="title.dll", helper=True, rebuilt=True, exe="game_scarlett_master.exe", program="larp.exe", **env):
         for d, who in ((game, "the game's"), (mods / "rpf", "ours")):
             (d / "packs.rpf").write_text(f"{who}: packs")
             (d / "data" / "ui" / "a.ttpf").write_text(f"{who}: store")
@@ -52,7 +53,7 @@ def run(built, tmp_path):
             shutil.copy(built / "JUNKYARD-files.dll", mods)
         z = (lambda p: str(p)) if os.name == "nt" else (lambda p: "Z:" + str(p).replace("/", "\\"))
         e = {**(os.environ if os.name == "nt" else {k: os.environ[k] for k in ("HOME", "PATH") if k in os.environ}), "LC_ALL": "C.UTF-8", "WINEDEBUG": "-all", "WINEPREFIX": os.environ.get("WINEPREFIX", "/tmp/wineprefix"), **env}
-        r = subprocess.run([*([] if os.name == "nt" else [WINE]), str(built / "larp.exe"), "run", how, z(cache / "larp-image-0123456789abcdef.dll"), z(mods), z(game / exe)], capture_output=True, timeout=120, env=e)
+        r = subprocess.run([*([] if os.name == "nt" else [WINE]), str(built / program), "run", how, z(cache / "larp-image-0123456789abcdef.dll"), z(mods), z(game / exe)], capture_output=True, timeout=120, env=e)
         text = r.stdout.decode("utf-8", "replace").replace("\r", "")
         assert text.endswith("done\n") and "busy, 0 failed" in text, text + r.stderr.decode("utf-8", "replace")
         log = mods / "JUNKYARD-files.log"
@@ -69,7 +70,8 @@ def test_mods_after_the_game(run):
     for k in ("packs", "packs, long path", "packs, other letters", "packs, through a dot", "packs, CreateFile2"):
         assert got[k] == OURS, k
     assert got["signature looked at"] == "0" and got["size"] == str(len(OURS)) and got["store"] == "ours: store" and got["pictures"] == "ours: pictures"
-    assert got["packs, to write"] == got["packs, when ours is gone"] == "the game's: packs"
+    assert got["packs, DirectStorage"] == OURS and got["pictures, DirectStorage"] == "ours: pictures"
+    assert got["packs, to write"] == got["packs, DirectStorage to write"] == got["packs, when ours is gone"] == "the game's: packs" and got["another folder's packs, DirectStorage"] == "a copy"
     assert (got["store of the same name"], got["untouched"], got["another folder's packs"], got["cut off"]) == ("the game's: other store", "the game's: common", "a copy", "the game's: cut")
     assert "too late for vicerpf's loader. 3 rebuilt files:" in log and "\n  packs.rpf\n" in log and "not used, it is empty or cut off: cut.rpf" in log and "ready: " in log and "did not open (error 2): the game gets its own" in log
     from junkyard import launchers
@@ -86,6 +88,18 @@ def test_what_the_launcher_left_in_its_memory(run, letter):
     (mods / "rpf" / "data" / "more.ttpf").write_text("new since then")
     from junkyard import launchers
     assert launchers.loader_said(str(mods))["left"] == ["data\\more.ttpf"]
+
+
+def test_the_game_as_a_program_of_its_own(run):
+    """larp-more-better 0.9.0 makes the game into its own larp.exe. vicerpf's loader does get hold of that one, and its DirectStorage opens the archives past it."""
+    from junkyard import launchers
+    got, _, _ = run("none", program="native.exe", helper=False, GOT_IT="1")
+    assert got["packs, DirectStorage"] == "the game's: packs" and got["signature looked at"] == "1"
+    got, log, mods = run("none", program="native.exe", GOT_IT="1")
+    assert got["packs"] == got["packs, DirectStorage"] == OURS and got["pictures, DirectStorage"] == "ours: pictures" and got["signature looked at"] == "0"
+    assert "ways that vicerpf's loader doesn't see. 3 rebuilt files:" in log and "not covered" not in log and "(by another way)" in log
+    x = launchers.loader_said(str(mods))
+    assert x["packs"] and x["opened"] and not x["refused"] and not x["late"] and not x["left"]
 
 
 def test_the_program_has_another_name(run):

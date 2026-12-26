@@ -23,7 +23,7 @@ from . import files, wine
 LOG = "vicerpf_mods.log"  # vicerpf's loader starts it anew each time the game loads it
 RAN = ("ViceHook.log", "ViceHookLoader.log", LOG)
 LOADER = "vicerpf_mods.dll"
-PROGRAMS = ("larp-launcher.exe", "larp.exe", "larp-znver5.exe", "vodka.exe", "vodka-launcher.exe", "vodka-continued.exe", "tequila.exe", "shadder.exe", "minixs.exe", "bandaid.exe", "victory.exe", "darner.exe", "foxhound.exe", "oceandrive.exe", "nerr launcher.exe")
+PROGRAMS = ("larp-launcher.exe", "larp.exe", "larp-znver5.exe", "native-vi.exe", "vodka.exe", "vodka-launcher.exe", "vodka-continued.exe", "tequila.exe", "shadder.exe", "minixs.exe", "bandaid.exe", "victory.exe", "darner.exe", "foxhound.exe", "oceandrive.exe", "nerr launcher.exe")
 WINDOWS = os.name == "nt"
 HALF_A_DAY = 12 * 3600.0  # logs of one evening belong together: ViceHook writes its log while you play, vicerpf's loader at the start
 # the launchers whose folder is always the same: (its name, in %APPDATA% instead of %LOCALAPPDATA%, the way there)
@@ -131,7 +131,7 @@ def mods_in(path: str) -> str:
 
 # --- the game, while it is open ----------------------------------------------------------------------------------------
 # These launchers run the game inside their own program, so that is what to look for; their start windows don't count.
-GAME = re.compile(r"^(?:larp(?:-(?:znver\d+|nerr|amd))?|vodka(?:-(?:rdna|continued))?|tequila|(?:re)?victory(?:-\w+)?|darner|foxhound|oceandrive|minixs|bandaid|kovak|kelvaroq|winmac|shadder-.*engine|game_\w+_master)\.exe$", re.I)
+GAME = re.compile(r"^(?:larp(?:-(?:znver\d+|nerr|amd))?|vodka(?:-(?:rdna|continued))?|tequila|native-vi|(?:re)?victory(?:-\w+)?|darner|foxhound|oceandrive|minixs|bandaid|kovak|kelvaroq|winmac|shadder-.*engine|game_\w+_master)\.exe$", re.I)
 
 
 def is_game(path: str) -> bool:
@@ -270,7 +270,8 @@ def chain(program: str, env=None, game: str = "") -> list[tuple[str, bool]]:
         beside()
     elif kind == "larp":
         beside()
-        if os.path.basename(program).lower().startswith("larp"):
+        if os.path.basename(program).lower().startswith(("larp", "native-vi")):
+            add(False, os.path.dirname(at), "mods")  # larp.exe is in no bin folder since larp-more-better 0.9.0, and looks there all the same
             add(False, env.get("LARP_MODS_DIR"))
             add(True, local, "larp", "mods")
     else:
@@ -458,7 +459,7 @@ def loader_said(mods: str) -> dict | None:
     launcher had mapped the game before it loaded the loader, so the loader did nothing, and the helper wasn't there}."""
     when, text = _read(os.path.join(mods, LOG))
     ours, more = max(_read(os.path.join(mods, n)) for n in (files.LOG, files.LOG_WAS))
-    helped = "too late for vicerpf's loader" in more and ours > when - 120  # both start their log anew with each game
+    helped = ("too late for vicerpf's loader" in more or "ways that vicerpf's loader doesn't see" in more) and ours > when - 120  # both start their log anew with each game
     if not when and not helped:
         return None
     said = more if helped else text
