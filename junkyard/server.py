@@ -660,7 +660,10 @@ class App:
         with self.lock:
             self.opened.pop(os.path.normcase(path), None)
         ours = os.path.realpath(os.path.join(self.folder, "imports"))
-        top = os.path.relpath(os.path.realpath(path), ours).split(os.sep)[0]
+        try:
+            top = os.path.relpath(os.path.realpath(path), ours).split(os.sep)[0]
+        except ValueError:  # on another drive: the player's own file
+            return
         if re.fullmatch(r"[0-9a-f]{12}", top) and not any(os.path.realpath(o["path"]).startswith(os.path.join(ours, top) + os.sep) for o in self.project.outfits):
             shutil.rmtree(os.path.join(ours, top), ignore_errors=True)
 

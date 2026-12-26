@@ -143,6 +143,20 @@ def test_undo(tmp_path):
     assert page.ok("/api/state")["undo"] == 0 and not page.ok("/api/undo", {})["done"]
 
 
+def test_a_mod_from_another_drive_can_go(tmp_path, monkeypatch):
+    page = Page(tmp_path / "d")
+    oid = page.ok("/api/import", {"path": os.path.join(HERE, "data", "vrc", "Outfit.fbx")})["outfits"][0]["id"]
+    real = os.path.relpath
+
+    def other(path, start=os.curdir):
+        if str(path).endswith("Outfit.fbx"):
+            raise ValueError("path is on mount 'D:', start on mount 'C:'")
+        return real(path, start)
+    monkeypatch.setattr(os.path, "relpath", other)
+    page.ok("/api/outfit/remove", {"id": oid})
+    assert not page.ok("/api/state")["outfits"] and os.path.isfile(os.path.join(HERE, "data", "vrc", "Outfit.fbx"))
+
+
 # --- models ----------------------------------------------------------------------------------------------------------------
 
 def test_lean_files(game):

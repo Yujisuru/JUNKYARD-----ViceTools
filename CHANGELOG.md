@@ -10,6 +10,7 @@
 - **`Render characters.bat` and `Render hairstyles.bat`** make a small 3D model and pictures of every character and every hairstyle of your game, with SixNG. They start with Mandy and a few test runs, stop after 12 hours at the latest, and go on
   where they were when you start them again. With SixNG 0.55 or newer, hair strands are joined into flat pieces: smaller files, quicker, and better to look at.
 - **Buttons for the Discord and for reporting a problem on GitHub** in both windows.
+- Fixed: a mod couldn't be removed when its file lay on another drive than JUNKYARD's own folder.
 - **larp-more-better 0.9.0 works.** It turns the game into a program of its own and opens the archives with Microsoft's DirectStorage library, past vicerpf's mod loader and past JUNKYARD's helper. The helper now also looks where every opening of a file ends up.
 - Its mods folder is `mods` next to `larp.exe`; JUNKYARD finds it.
 
