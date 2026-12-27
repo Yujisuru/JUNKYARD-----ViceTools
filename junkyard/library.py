@@ -13,13 +13,15 @@ import threading
 
 from PIL import Image
 
-from . import game, render, six, system
+from . import game, gltf, render, six, system
 
 LEADS = {"lucia": "player_story000_00", "jason": "player_story000_01"}
 KINDS = ("clothes", "people", "hair", "beards", "brows", "lashes", "makeup", "tattoos")
 CODE = re.compile(r"[0-9a-f]{8}")
 SLOTS = {"Hair": "hair", "Beards": "beards", "Brows": "brows", "Lashes": "lashes", "Makeup": "makeup"}
 SIDE = 384  # of a tattoo's picture
+SPARE = 3 << 30  # so much of the drive stays free when 3D models are made in a row
+SKIN = re.compile(r"(?:^|_)(?:head|hand|feet|body)")
 
 
 class Library:
@@ -77,7 +79,11 @@ class Library:
         except OSError:
             here = []
         shots, none = (sorted(n[:-len(e)] for n in here if n.endswith(e)) for e in (".webp", ".no"))
-        return {"six": bool(x and x.ready()), "clothes": x.pictured()["have"] if x is not None and self._size() else [], "shots": shots, "none": none, "scan": self.scan() or None,
+        models: dict[str, str] = {}
+        for n in sorted(here):
+            if m := re.fullmatch(r"([a-z]+-[0-9a-f]{8})\.([LJ])\.glb", n):
+                models[m[1]] = models.get(m[1], "") + m[2]
+        return {"six": bool(x and x.ready()), "clothes": x.pictured()["have"] if x is not None and self._size() else [], "shots": shots, "none": none, "models": models, "scan": self.scan() or None,
                 "people": {m: {"whole": "whole" in r.get("files", {}), "where": r.get("where", ""), "head": r.get("head", ""), "looks": r.get("looks", 0)} for m, r in people.items()},
                 "hair": {r["hash"]: {"n": r.get("name", ""), "m": r.get("model", ""), "guid": k, "who": r.get("who", ""), "wearers": r.get("wearers", 0), "where": r.get("where", ""), "triangles": r.get("triangles", 0)} for k, r in hair.items() if CODE.fullmatch(str(r.get("hash", "")))},
                 "renders": {"folder": self.app.project.renders(), "characters": len(people), "hairstyles": len(hair), "can": bool(bat("characters"))}}
@@ -117,13 +123,42 @@ class Library:
         except OSError:
             return None
 
-    def model(self, kind: str, key: str) -> bytes | None:
-        """The 3D model a batch made of it."""
+    def _kept(self, kind: str, code: str, who: str) -> str:
+        """The file of a 3D model made on Lucia or Jason."""
+        return os.path.join(self.folder, f"{kind}-{code}.{'J' if who == 'jason' else 'L'}.glb")
+
+    def model(self, kind: str, key: str, who: str = "") -> bytes | None:
+        """The 3D model of it: what a batch made, or what was kept from Lucia or Jason."""
         at = self._file(kind, key, ("model",))
+        if not at and kind in KINDS and CODE.fullmatch(key):
+            at = next((f for w in ((who,) if who in LEADS else LEADS) if os.path.isfile(f := self._kept(kind, key, w))), "")
         if not at:
             return None
         with open(at, "rb") as f:
             return f.read()
+
+    def keep_model(self, kind: str, code: str, who: str, key: str) -> None:
+        """Keeps the person SixNG has just made with it as its 3D model. For the head: the head alone, with its strands. For a tattoo: all of
+        them as they are dressed, the clothes' pictures small. key: of on()."""
+        x = self.app.sixng()
+        if x is None or kind not in (*SLOTS.values(), "tattoos") or who not in LEADS or not CODE.fullmatch(code) or not re.fullmatch(r"[0-9a-f]{20}", key):
+            raise ValueError("not here")
+        files = []
+        for at in (x.path(key), x.path(key, "-hair")):
+            if os.path.isfile(at):
+                with open(at, "rb") as f:
+                    files.append(f.read())
+        if not files or not os.path.isfile(x.path(key)):
+            raise six.SixError("It isn't there any more. Try it again.")
+        if kind == "tattoos":
+            data = gltf.join([gltf.shrink(files[0], SKIN.search), *files[1:]], lean=True)
+        else:
+            data = gltf.join(files, render.is_head, lean=True)
+        os.makedirs(self.folder, exist_ok=True)
+        at = self._kept(kind, code, who)
+        with open(at + ".new", "wb") as f:
+            f.write(data)
+        os.replace(at + ".new", at)
 
     def keep(self, kind: str, key: str, data: bytes) -> None:
         """The picture the window took of it in 3D."""
@@ -135,19 +170,22 @@ class Library:
             os.makedirs(self.folder, exist_ok=True)
             im.convert("RGBA").save(os.path.join(self.folder, f"{kind}-{key}.webp"), "WEBP", quality=86)
 
-    def on(self, kind: str, code: str, who: str, aside: bool = False) -> dict:
+    def on(self, kind: str, code: str, who: str, aside: bool = False, model: bool = False) -> dict:
         """Lucia or Jason with this hairstyle, beard, make-up or tattoo, through SixNG. -> {"key", "hair", "tone"} for /api/person.glb
-        aside: for its picture, one of many: {"have"} when there is one, {"none": why} when there can't be, {"busy"} to ask again later."""
+        aside: for its picture, one of many: {"have"} when there is one, {"none": why} when there can't be, {"busy"} to ask again later.
+        model: its 3D model is wanted too."""
         x = self.app.sixng()
         if x is None or not x.ready():
             raise six.SixError("This needs SixNG. Set it up in JUNKYARD, under Setup: it reads your game once.")
         if kind not in SLOTS.values() and kind != "tattoos" or not CODE.fullmatch(code):
             raise ValueError("not here")
         gone, at = "SixNG doesn't find this one in your version of the game.", os.path.join(self.folder, f"{kind}-{code}")
-        if aside and os.path.isfile(at + ".webp"):
+        if aside and os.path.isfile(at + ".webp") and (not model or os.path.isfile(self._kept(kind, code, who))):
             return {"have": True}
         if aside and os.path.isfile(at + ".no"):
             return {"none": gone}
+        if aside and model and shutil.disk_usage(self.app.folder).free < SPARE:
+            return {"full": "Less than 3 GB are free on the drive, so no more 3D models are made. Make room, then press it again."}
         try:
             return x.wearing(LEADS[who if who in LEADS else "lucia"], code, aside)
         except six.Interrupted:

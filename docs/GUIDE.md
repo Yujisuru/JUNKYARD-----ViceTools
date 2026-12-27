@@ -123,6 +123,9 @@ full-head mask (that is **Hair** under **Head and hair**).
 - **Read them** lists what your version of the game sells, and takes the tattoos' drawings out (some minutes, once). Make-up has no list before that.
 - **Take all pictures** puts everything on that page on Lucia or Jason, one after the other, and keeps a picture of each. It runs aside while you do something else, gives
   way when you pick a character, and goes on where it was when you press it again. ViceTools shows the same pictures.
+- **3D models too** (the tick beside it) keeps a small 3D model of each as well: the head with the beard, brows, lashes or make-up on, or for a tattoo the whole person as
+  they are dressed. When all have a picture, the button is called **Make all 3D models**. They then open at once when you click them, without SixNG, and **3D model** saves
+  one as `.glb` for Blender. About 3 MB for a head and 5 MB for a person; it stops when less than 3 GB are free on the drive. What you look at with "See it on Lucia" is kept too.
 - You need no pictures for the names and hashes. Without SixNG the pages show those alone.
 
 ## Mods and collections (as in Penumbra and TexTools)

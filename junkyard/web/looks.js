@@ -1,6 +1,6 @@
 // JUNKYARD - GPL-3.0-or-later. The pages to look at: the game's own hairstyles, hair colours, beards, brows, lashes, makeup and tattoos, with their
 // pictures, hash keys and places. Nothing here can be replaced by a mod yet; the pages say so.
-import {LISTS, WORN, lookList, wordsOf, blankOf, camOf, shotOf, createTaker, followReading} from './lists.js';
+import {LISTS, WORN, lookList, wordsOf, blankOf, camOf, createTaker, followReading} from './lists.js';
 
 const ABOUT = {
   hair: 'The game\'s hair is tens of thousands of single strands, and no tool can write those yet. The hair of an outfit goes on in place of a full-head mask: that is "Hair" under "Head and hair".',
@@ -21,12 +21,12 @@ export function createLooks({api, say, S, esc, icon, plural, Who, view, busy, sh
   const items = cat => { if (!L.lists.has(cat)) { const rows = lookList(cat, {d: L.d, st: S.lib, pic}); for (const x of rows) x.t = wordsOf(x); L.lists.set(cat, rows); } return L.lists.get(cat); };
   const mine = cat => items(cat).filter(x => !x.w || x.w.includes(letter()));
   const item = () => L.at && items(L.cat).find(x => x.id === L.at);
-  const taker = createTaker({api, view, changed(x, end) {
-    if (x) { S.lib.shots.push(`${x.kind}-${x.h}`); fresh(x); }
+  const wearer = x => x.w === 'J' ? 'jason' : x.w === 'L' ? 'lucia' : S.who;
+  const taker = createTaker({api, view, state: () => S.lib, wearer, changed(x, end) {
+    if (x) fresh(x);
     if (!end) { note(); return; }
     guard(async () => { S.lib = await api('/api/lib'); L.lists.clear(); draw(); })();
-    if (end.error) say(`The pictures stopped: ${end.error}`, 'bad');
-    else say(end.stop ? `Stopped. ${plural(end.made, 'picture')} kept; it goes on where it was.` : `${end.label}: ${plural(end.made, 'new picture')}.${end.none ? ` ${end.none.toLocaleString()} aren't in your version of the game.` : ''}`, 'good');
+    if (end.error) say(`It stopped: ${end.error}`, 'bad'); else say(taker.over(end), 'good');
   }});
 
   // ---- the side and the page
@@ -42,8 +42,7 @@ export function createLooks({api, say, S, esc, icon, plural, Who, view, busy, sh
     if (!st.six) return `<div class="note">${icon('info')}<p>These have no pictures yet. SixNG, a free tool, takes them out of your own game and puts them on ${Who(S.who)}.</p><button type="button" class="soft" data-do="setup">Add it in Setup</button></div>`;
     if (!st.scan) return `<div class="note">${icon('info')}<p>${j?.error ? esc(j.error) + ' ' : ''}Read them out of your own game once: ${L.cat === 'tattoos' ? 'the drawings, the part of the body and the texture' : 'names, models and places'} of every one the shops sell.</p><button type="button" class="soft" data-look-do="read">Read them</button></div>`;
     if (L.cat === 'hair' && r.can) return r.hairstyles < 30 ? `<div class="note">${icon('camera')}<p>${r.hairstyles ? `${r.hairstyles.toLocaleString()} have a 3D model. ` : ''}"Render hairstyles${S.st.system === 'windows' ? '.bat' : ''}" in the JUNKYARD folder makes a 3D model and a picture of every one the game's people wear. It can take hours, and goes on where it was.</p><button type="button" class="soft" data-look-do="render">Start it</button></div>` : '';
-    const rows = mine(L.cat), left = taker.left(rows, st).length;
-    return left ? `<div class="note">${icon('camera')}<p>${(rows.length - left).toLocaleString()} of ${rows.length.toLocaleString()} are done. JUNKYARD can take the other pictures by itself: it puts each one on ${Who(S.who)} and photographs it, some seconds each. You can go on meanwhile, and stop at any time.</p><button type="button" class="soft" data-look-do="take">Take all pictures</button></div>` : '';
+    return taker.offer(mine(L.cat), {app: 'JUNKYARD', who: Who(S.who), icon, act: k => `data-look-do="${k}"`});
   }
   function note() { const n = $('#looks-note'); if (n && here()) n.innerHTML = notice(); }
   function grid(top = false) {
@@ -74,11 +73,11 @@ export function createLooks({api, say, S, esc, icon, plural, Who, view, busy, sh
       <dl>${row(x.kind === 'tattoos' ? 'Tattoo' : 'Hash key', x.h.toUpperCase(), 'the item in shops and saves')}${row('Model', x.m)}${row('Head', x.r?.head)}${row('Hair asset', x.r?.guid, 'the strands themselves')}${row('Texture', x.x?.t, 'its 64-bit hash')}
         ${row('Where it is', at || sell, sell ? 'texture store in the game\'s folder' : 'archive and place in it')}${at || sell ? '' : `<div class="keyrow"><dt>Where it is</dt><dd>${x.kind === 'tattoos' ? 'in a texture store (.ttpf) under data/ttdb' : 'in packs.rpf'}<small>${S.lib.six ? S.lib.scan ? 'the exact place isn\'t known for this one' : 'press "Read them" for the exact place' : 'SixNG tells the exact place'}</small></dd></div>`}
         ${x.r?.who ? `<div class="keyrow"><dt>Worn by</dt><dd>${esc(x.r.who)}${x.r.wearers > 1 ? `<small>and in ${plural(x.r.wearers - 1, 'more look')}</small>` : ''}</dd></div>` : ''}</dl>
-      <div class="act"><p>${ABOUT[L.cat]}</p><div class="put">${worn ? `<button type="button" class="soft" data-look-do="off">${icon('x')}Take it off</button>` : WORN.includes(x.kind) && (S.lib.six || x.r) ? `<button type="button" class="main" data-look-do="on">${icon('user-round')}See it on ${Who(S.who)}</button>` : ''}
-        ${x.r ? `<a class="soft" download="${esc((x.m || x.h).replace(/[^\w-]/g, '_'))}.glb" href="/api/lib/model.glb?${new URLSearchParams({kind: x.kind, id: x.h})}">${icon('file-down')}3D model</a>` : ''}${x.pics[0] ? `<a class="soft" download="${esc(x.h)}.webp" href="${x.pics[0]}">${icon('image')}Picture</a>` : ''}</div></div>`;
+      <div class="act"><p>${ABOUT[L.cat]}</p><div class="put">${worn ? `<button type="button" class="soft" data-look-do="off">${icon('x')}Take it off</button>` : WORN.includes(x.kind) && (S.lib.six || taker.solid(x, S.who)) ? `<button type="button" class="main" data-look-do="on">${icon('user-round')}See it on ${Who(S.who)}</button>` : ''}
+        ${taker.solid(x, S.who) ? `<a class="soft" download="${esc((x.m || x.h).replace(/[^\w-]/g, '_'))}.glb" href="/api/lib/model.glb?${new URLSearchParams({kind: x.kind, id: x.h, who: S.who})}">${icon('file-down')}3D model</a>` : ''}${x.pics[0] ? `<a class="soft" download="${esc(x.h)}.webp" href="${x.pics[0]}">${icon('image')}Picture</a>` : ''}</div></div>`;
   }
   function fresh(x) {                                                          // it has a picture now
-    for (const rows of L.lists.values()) for (const y of rows) if (y.id === x.id && y.kind === x.kind) y.pics[0] = `${pic(x.kind, x.h)}&n=${Date.now()}`;
+    for (const rows of L.lists.values()) for (const y of rows) if (y.id === x.id && y.kind === x.kind) { if (S.lib.shots.includes(`${x.kind}-${x.h}`) && !y.pics[0]) y.pics[0] = `${pic(x.kind, x.h)}&n=${Date.now()}`; y.mod = S.lib.models[`${x.kind}-${x.h}`] || ''; }
     const y = here() && items(L.cat).find(q => q.id === x.id && q.kind === x.kind), c = y && $(`#looks [data-look-item="${CSS.escape(x.id)}"] .pic`);
     if (c) c.innerHTML = picture(y);
     if (y && L.at === x.id) sheet();
@@ -116,18 +115,23 @@ export function createLooks({api, say, S, esc, icon, plural, Who, view, busy, sh
         if (late()) return;
         L.stage = {id: x.id, n: x.n, lead: true, keys: new Set(['look|hair'])};
       } else {
-        busy(`Putting it on ${Who(who)} (some seconds)`);
-        const r = await api('/api/lib/on', {kind: x.kind, code: x.h, who});
-        if (late()) return;
-        const [one, hair] = await Promise.all([api('/api/person.glb?key=' + r.key), r.hair ? api('/api/person.glb?hair=1&key=' + r.key) : null]);
-        if (late()) return;
-        await v.real('look|one', one, () => false);
-        if (hair) await v.real('look|hair', hair, () => false);
-        if (late()) return;
-        L.stage = {id: x.id, n: x.n, lead: false, keys: new Set(hair ? ['look|one', 'look|hair'] : ['look|one'])};
-        if (!x.pics[0]) {
-          await api('/api/lib/keep', {kind: x.kind, id: x.h, picture: await v.bust(one, hair, shotOf(x))});
-          S.lib.shots.push(`${x.kind}-${x.h}`);
+        const kept = taker.solid(x, who);                                       // made before: no need to ask the game again
+        busy(`Putting it on ${Who(who)}${kept ? '' : ' (some seconds)'}`);
+        if (kept) {
+          await v.real('look|one', await api('/api/lib/model.glb?' + new URLSearchParams({kind: x.kind, id: x.h, who})), () => false);
+          if (late()) return;
+          L.stage = {id: x.id, n: x.n, lead: false, keys: new Set(['look|one'])};
+        } else {
+          const r = await api('/api/lib/on', {kind: x.kind, code: x.h, who});
+          if (late()) return;
+          const [one, hair] = await Promise.all([api('/api/person.glb?key=' + r.key), r.hair ? api('/api/person.glb?hair=1&key=' + r.key) : null]);
+          if (late()) return;
+          await v.real('look|one', one, () => false);
+          if (hair) await v.real('look|hair', hair, () => false);
+          if (late()) return;
+          L.stage = {id: x.id, n: x.n, lead: false, keys: new Set(hair ? ['look|one', 'look|hair'] : ['look|one'])};
+          shows();
+          await taker.portrait(x, r, who, true);
           fresh(x);
         }
       }
@@ -158,7 +162,8 @@ export function createLooks({api, say, S, esc, icon, plural, Who, view, busy, sh
     off, on,
     read: guard(async () => { await api('/api/lib/read', {}); await follow(); }),
     render: guard(async () => { await api('/api/lib/render', {what: 'hairstyles'}); say('It runs in a window of its own.', 'good'); }),
-    take: () => taker.start(label(L.cat), taker.left(mine(L.cat), S.lib)),
+    take: () => taker.start(label(L.cat), mine(L.cat)),
+    solid: () => taker.start(label(L.cat), mine(L.cat), true),
     halt: () => { taker.stop(); }};
   let late = 0;
   return {
@@ -170,7 +175,7 @@ export function createLooks({api, say, S, esc, icon, plural, Who, view, busy, sh
     click(b, d) {
       if (d.look) { L.cat = d.look; L.q = L.chip = ''; L.at = null; L.shown = PAGE; if (L.stage) off(); if (here()) draw(true); else return 'open'; return true; }
       if ('lookChip' in d) { L.chip = d.lookChip; L.shown = PAGE; grid(true); return true; }
-      if (d.lookItem) { const same = L.at === d.lookItem; if (L.stage) off(); L.at = same ? null : d.lookItem; for (const a of document.querySelectorAll('#looks .card2')) a.setAttribute('aria-current', $('.face', a).dataset.lookItem === L.at); sheet(); const x = item(); if (x) { b.closest('.card2').scrollIntoView({block: 'nearest'}); places(x); if (x.r) on(); } return true; }
+      if (d.lookItem) { const same = L.at === d.lookItem; if (L.stage) off(); L.at = same ? null : d.lookItem; for (const a of document.querySelectorAll('#looks .card2')) a.setAttribute('aria-current', $('.face', a).dataset.lookItem === L.at); sheet(); const x = item(); if (x) { b.closest('.card2').scrollIntoView({block: 'nearest'}); places(x); if (taker.solid(x, S.who)) on(); } return true; }
       if (d.lookDo) { DO[d.lookDo](); return true; }
       return false;
     },

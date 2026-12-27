@@ -40,7 +40,7 @@ def until(page, what="/api/lib"):
 
 
 @pytest.mark.parametrize("kind", (Page, ToolsPage))
-def test_reading_the_game(game, kind):
+def test_reading_the_game(game, kind, monkeypatch):
     page = kind(game)
     st = page.ok("/api/lib")
     assert st["six"] and st["scan"] is None and st["job"] is None
@@ -69,6 +69,26 @@ def test_reading_the_game(game, kind):
     # many in a row: one that has a picture, one that the game doesn't have (told once, remembered until the game is read again), one that is made
     many = lambda code: page.ok("/api/lib/on", {"kind": "makeup", "code": code, "who": "lucia", "aside": True})  # noqa: E731
     assert many("0badcafe") == {"have": True} and "doesn't find" in many("00000bad")["none"] and page.ok("/api/lib")["none"] == ["makeup-00000bad"] and many("00000bad")["none"] and many("12121212")["key"]
+    # with its 3D model: of make-up the head alone, of a tattoo the whole person, with small pictures on the clothes
+    solid = lambda kind, code, who="lucia": page.ok("/api/lib/on", {"kind": kind, "code": code, "who": who, "aside": True, "model": True})  # noqa: E731
+    sizes = {}
+    for kind, code in (("makeup", "0badcafe"), ("tattoos", "44445555")):
+        page.ok("/api/lib/keep", {"kind": kind, "id": code, "key": solid(kind, code)["key"], "who": "lucia"})
+        doc, blob = gltf._read_glb(page.ok(f"/api/lib/model.glb?kind={kind}&id={code}&who=lucia"))
+        sizes[kind] = {}
+        for n in (n for n in doc["nodes"] if "mesh" in n and not n["extras"]["part"].startswith("hair")):
+            pic = doc["textures"][doc["materials"][doc["meshes"][n["mesh"]]["primitives"][0]["material"]]["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]
+            v = doc["bufferViews"][doc["images"][pic]["bufferView"]]
+            sizes[kind][n["extras"]["part"]] = max(Image.open(io.BytesIO(blob[v.get("byteOffset", 0):][:v["byteLength"]])).size)
+        assert page.ask(f"/api/lib/model.glb?kind={kind}&id={code}&who=jason")[0] == 404
+    clothes = {p: s for p, s in sizes["tattoos"].items() if not library.SKIN.search(p)}
+    assert any("head" in p for p in sizes["makeup"]) and not set(clothes) & set(sizes["makeup"]) - {p for p in clothes if "eyes" in p}
+    assert len(clothes) >= 2 and max(clothes.values()) <= 384 < max(s for p, s in sizes["tattoos"].items() if "head" in p), sizes
+    assert page.ok("/api/lib")["models"] == {"makeup-0badcafe": "L", "tattoos-44445555": "L"} and solid("makeup", "0badcafe") == {"have": True}
+    assert "tattoos-44445555" not in page.ok("/api/lib")["shots"] and solid("tattoos", "44445555")["key"]  # it still wants its picture
+    assert page.ask("/api/lib/keep", {"kind": "makeup", "id": "0badcafe", "key": "../../x", "who": "lucia"})[0] == 400
+    monkeypatch.setattr(library, "SPARE", 1 << 60)
+    assert "3 GB" in solid("makeup", "77778888")["full"]
     page.ok("/api/lib/read", {})
     assert until(page)["none"] == []
     assert page.ok("/api/lib/where", {"names": ["hairlong_fr1_003", "nothing_like_it", "../../x", 5]}) == {"hairlong_fr1_003": "packs.rpf@0x40"}

@@ -601,6 +601,34 @@ def join(files: list[bytes], only=None, lean: bool = False, paint: dict | None =
     return _bare(out, bytes(data)) if only or lean else _pack(out, bytes(data))
 
 
+def shrink(raw: bytes, whole, side: int = 384) -> bytes:
+    """The same .glb with the pictures of its parts at most `side` wide, but for those parts for which whole(name) says yes."""
+    from PIL import Image
+    doc, blob = _read_glb(raw)
+    data, used = bytearray(blob), {True: set(), False: set()}
+    for n in doc["nodes"]:
+        for p in doc["meshes"][n["mesh"]]["primitives"] if "mesh" in n else ():
+            m = doc["materials"][p["material"]] if "material" in p else {}
+            for t in (m.get("normalTexture"), *(m.get("pbrMetallicRoughness", {}).get(k) for k in ("baseColorTexture", "metallicRoughnessTexture"))):
+                if t:
+                    used[bool(whole(str(n.get("extras", {}).get("part", ""))))].add(doc["textures"][t["index"]]["source"])
+    for i in used[False] - used[True]:
+        x = doc["images"][i]
+        v = doc["bufferViews"][x["bufferView"]]
+        im = Image.open(io.BytesIO(blob[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]]))
+        if max(im.size) <= side:
+            continue
+        im.thumbnail((side, side), Image.LANCZOS)
+        b = io.BytesIO()
+        im.save(b, "PNG") if x["mimeType"] == "image/png" else im.convert("RGB").save(b, "JPEG", quality=86)
+        while len(data) % 4:
+            data.append(0)
+        x["bufferView"] = len(doc["bufferViews"])
+        doc["bufferViews"].append({"buffer": 0, "byteOffset": len(data), "byteLength": b.tell()})
+        data += b.getvalue()
+    return _bare(doc, bytes(data))
+
+
 def _bare(doc: dict, data: bytes) -> bytes:
     """Without the meshes that no node shows, and their numbers and pictures."""
     used = sorted({n["mesh"] for n in doc["nodes"] if "mesh" in n})

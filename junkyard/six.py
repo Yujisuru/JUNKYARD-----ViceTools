@@ -22,6 +22,7 @@ import numpy as np
 from . import game, garments, gltf, people, system
 
 ARCHIVES = ("packs", "data", "common", "textures", "anim")  # the characters; colours; body shapes; which pictures are the same; body shapes
+CARDS = (0, 55)  # the first SixNG that joins the strands of a clump into one flat piece
 KEEP = 30  # characters
 HANGS = 240  # seconds: one garment never takes this long
 
@@ -63,6 +64,7 @@ class Six:
         self.lanes = threading.BoundedSemaphore(2)  # and two garments, on a computer that can
         self.running: set[subprocess.Popen] = set()
         self.wanted = 0  # characters asked for so far: what was begun before the newest one gives way to it
+        self._said: tuple = (0.0, ())  # its version, asked once
         self._passing: list[str] = []  # people made only for a picture, which don't take the place of those that were looked at
         self._looks: dict[str, list] = {}
 
@@ -256,23 +258,38 @@ class Six:
             if ask != self.wanted:
                 raise SixError("Another character was picked.")
             st = os.stat(self.exe)
-            key = hashlib.sha256(json.dumps([st.st_size, int(st.st_mtime), os.path.getsize(os.path.join(self.game, "packs.rpf")), model, code, 2]).encode()).hexdigest()[:20]
+            key = hashlib.sha256(json.dumps([st.st_size, int(st.st_mtime), os.path.getsize(os.path.join(self.game, "packs.rpf")), model, code, 3]).encode()).hexdigest()[:20]
             if not os.path.isfile(self.path(key)):
-                self._export(model, 0, key, ask, "--shop-item", code, aside=aside)
+                more = ("--shop-item", code)
+                if self._joins():  # strands as flat pieces, as in the batches: smaller, and better to look at. One of many goes without pores and weave, a third of the time
+                    try:
+                        self._export(model, 0, key, ask, *more, *(("--no-bake-detail",) if aside else ()), aside=aside, hair=("cards", 600, 8))
+                    except SixError as e:
+                        if "too old" not in str(e):
+                            raise
+                if not os.path.isfile(self.path(key)):
+                    self._export(model, 0, key, ask, *more, aside=aside)
                 if aside:
                     self._passing.append(key)
                     while len(self._passing) > 2:
                         self._drop(self._passing.pop(0))
             return {"key": key, "hair": os.path.isfile(self.path(key, "-hair")), "tone": self._tone(key)}
 
-    def _export(self, model: str, k: int, key: str, turn: int, *more, aside: bool = False) -> None:
+    def _joins(self) -> bool:
+        """Whether this SixNG joins the strands of a clump into one flat piece."""
+        t = os.path.getmtime(self.exe)
+        if self._said[0] != t:
+            self._said = (t, self.version())
+        return self._said[1] >= CARDS
+
+    def _export(self, model: str, k: int, key: str, turn: int, *more, aside: bool = False, hair: tuple = ("crossed", 3500, 10)) -> None:
         tmp = os.path.join(self.data, "taking")
         shutil.rmtree(tmp, ignore_errors=True)
         os.makedirs(tmp)
         os.makedirs(os.path.join(self.data, "people"), exist_ok=True)
         try:
             at = os.path.join(tmp, "one.glb")
-            self.run("outfit", model, "--look", k, "--out", at, "--bake-res", "1k", "--hair-mesh", "crossed", "--hair-max", 3500, "--hair-points", 10, *more, turn=turn, aside=aside)
+            self.run("outfit", model, "--look", k, "--out", at, "--bake-res", "1k", "--hair-mesh", hair[0], "--hair-max", hair[1], "--hair-points", hair[2], *more, turn=turn, aside=aside)
             if not os.path.isfile(at):
                 raise SixError("SixNG didn't write the character.")
             for a, b in ((os.path.join(tmp, "one.hair.glb"), self.path(key, "-hair")), (at, self.path(key))):  # the body last: it says that all is there

@@ -34,13 +34,13 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
   const pic = (kind, id, view = '') => `/api/lib/picture?${new URLSearchParams({kind, id, ...(view ? {view} : {})})}${L.stamp ? '&t=' + L.stamp : ''}`;
   const label = id => CATS.flatMap(c => c[1]).find(c => c[0] === id)[1];
 
-  const taker = createTaker({api, view: () => L.view, changed(x, end) {
-    if (x) { L.st.shots.push(`${x.kind}-${x.h}`); x.pics[0] = pic(x.kind, x.h); fresh(x); }
+  const taker = createTaker({api, view: () => L.view, state: () => L.st, wearer: x => wearer(x), changed(x, end) {
+    if (x) { kept(x); fresh(x); }
     if (!end) { tellNote(); return; }
     guard(async () => { L.st = await api('/api/lib'); L.sets.clear(); grid(true); })();
-    if (end.error) say(`The pictures stopped: ${end.error}`, 'bad');
-    else say(end.stop ? `Stopped. ${plural(end.made, 'picture')} kept; it goes on where it was.` : `${end.label}: ${plural(end.made, 'new picture')}.${end.none ? ` ${end.none.toLocaleString()} aren't in your version of the game.` : ''}`, 'good');
+    if (end.error) say(`It stopped: ${end.error}`, 'bad'); else say(taker.over(end), 'good');
   }});
+  const kept = x => { const k = `${x.kind}-${x.h}`; if (!x.pics[0] && L.st.shots.includes(k)) x.pics[0] = pic(x.kind, x.h); x.mod = L.st.models[k] || ''; };
   const tellNote = () => { const n = $('#lib-note'); if (n) n.innerHTML = notice(); };
 
   // ---- the lists
@@ -90,8 +90,7 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
     if (['hair', 'beards', 'brows', 'makeup', 'tattoos'].includes(L.cat) && !st.scan) return `<div class="note">${icon('info')}<p>${j?.error ? esc(j.error) + ' ' : ''}${st.six ? `Read them out of your own game: ${L.cat === 'tattoos' ? 'the drawings, the part of the body and the texture' : 'names, models and places'} of every one the shops sell.` : 'With SixNG set up in JUNKYARD, ViceTools reads these out of your own game, with pictures.'}</p>${st.six ? '<button type="button" class="soft" data-lib="read">Read them</button>' : ''}</div>`;
     const what = L.cat === 'hair' ? 'hairstyles' : L.cat === 'story' || L.cat === 'npc' ? 'characters' : '';
     if (what && r[what] < (what === 'hairstyles' ? 30 : 200)) return `<div class="note">${icon('camera')}<p>${r[what] ? `${r[what].toLocaleString()} have a picture. ` : ''}"Render ${what}${S.st.system === 'windows' ? '.bat' : ''}" in the JUNKYARD folder makes a 3D model and a picture of every ${what === 'hairstyles' ? 'hairstyle' : 'character'} out of your own game. It can take hours, and goes on where it was.</p>${r.can ? `<button type="button" class="soft" data-lib="render" data-what="${what}">Start it</button>` : ''}</div>`;
-    const rows = ['beards', 'brows', 'makeup', 'tattoos', ...(r.can ? [] : ['hair'])].includes(L.cat) && st.six && st.scan ? items(L.cat) : [], left = taker.left(rows, st).length;
-    if (left) return `<div class="note">${icon('camera')}<p>${(rows.length - left).toLocaleString()} of ${rows.length.toLocaleString()} have a picture. ViceTools can take the others by itself: it puts each one on Lucia or Jason and photographs it, some seconds each. You can go on meanwhile, and stop at any time.</p><button type="button" class="soft" data-lib="take">Take all pictures</button></div>`;
+    if (['beards', 'brows', 'makeup', 'tattoos', ...(r.can ? [] : ['hair'])].includes(L.cat) && st.six && st.scan) return taker.offer(items(L.cat), {app: 'ViceTools', who: 'Lucia or Jason', icon, act: k => `data-lib="${k}"`});
     return '';
   }
   const row = (k, v, note = '') => v ? `<div class="keyrow"><dt>${k}</dt><dd><button type="button" class="key" data-copy="${esc(v)}" title="Copy">${esc(v)}${icon('copy', 's')}</button>${note ? `<small>${note}</small>` : ''}</dd></div>` : '';
@@ -110,8 +109,8 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
         ${x.o || x.r?.who ? `<div class="keyrow"><dt>Worn by</dt><dd>${esc(x.o || x.r.who)}${x.r?.wearers > 1 ? `<small>and in ${plural(x.r.wearers - 1, 'more look')}</small>` : ''}</dd></div>` : ''}${worn.length ? `<div class="keyrow"><dt>Worn by</dt><dd>${worn.map(p => esc(p.n)).join(', ')}</dd></div>` : ''}</dl>
       <p class="hint">${mark[3]}</p>
       <div class="btns">${x.g ? `<button type="button" class="main" data-lib="make">${icon('hammer')}Make a mod from it</button>` : ''}${x.kind === 'hair' ? `<button type="button" class="main" data-lib="bring">${icon('file-up')}Bring in a hair model</button>` : ''}${x.kind === 'people' ? `<button type="button" class="main" data-lib="stage">${icon('person-standing')}Try my piece on ${esc(x.n.split(' ')[0])}</button>` : ''}
-        ${WORN.includes(x.kind) && L.st.six ? `<button type="button" class="soft" data-lib="on">${icon('user-round')}See it on ${wearer(x) === 'jason' ? 'Jason' : 'Lucia'}</button>` : ''}
-        ${x.r ? `<a class="soft" download="${esc((x.m || x.h).replace(/[^\w-]/g, '_'))}.glb" href="/api/lib/model.glb?${new URLSearchParams({kind: x.kind, id: x.kind === 'people' ? x.m : x.h})}">${icon('file-down')}3D model</a>` : ''}${x.pics[x.g ? L.hue : 0] ? `<a class="soft" download="${esc(h)}.webp" href="${x.pics[x.g ? L.hue : 0]}">${icon('image')}Picture</a>` : ''}</div>`;
+        ${WORN.includes(x.kind) && L.st.six && (x.r || x.kind === 'tattoos' || !taker.solid(x, wearer(x))) ? `<button type="button" class="soft" data-lib="on">${icon('user-round')}See it on ${wearer(x) === 'jason' ? 'Jason' : 'Lucia'}</button>` : ''}
+        ${x.r || WORN.includes(x.kind) && taker.solid(x, wearer(x)) ? `<a class="soft" download="${esc((x.m || x.h).replace(/[^\w-]/g, '_'))}.glb" href="/api/lib/model.glb?${new URLSearchParams({kind: x.kind, id: x.kind === 'people' ? x.m : x.h, who: wearer(x)})}">${icon('file-down')}3D model</a>` : ''}${x.pics[x.g ? L.hue : 0] ? `<a class="soft" download="${esc(h)}.webp" href="${x.pics[x.g ? L.hue : 0]}">${icon('image')}Picture</a>` : ''}</div>`;
   }
   const wearer = x => x.w === 'J' || !x.w && L.who === 'J' ? 'jason' : 'lucia';
 
@@ -178,7 +177,17 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
       L.view.lead(true);
       await body(wearer(x));
       if (mine()) spot(camOf(x));
-      if (!on || !st.six || x.sw) return;
+      if (x.sw || !WORN.includes(x.kind)) return;
+      if (!x.r && taker.solid(x, wearer(x)) && (on || x.kind !== 'tattoos' || !x.pics[0])) {   // made before: no need to ask the game again
+        const d = await api('/api/lib/model.glb?' + new URLSearchParams({kind: x.kind, id: x.h, who: wearer(x)}));
+        if (!mine()) return;
+        L.view.lead(false);
+        await L.view.real('one', d, () => false);
+        spot(camOf(x));
+        $('#lib-flat').hidden = true;
+        return;
+      }
+      if (!on || !st.six) return;
       busy(`Putting it on ${Who(wearer(x))} (some seconds)`);
       const r = await api('/api/lib/on', {kind: x.kind, code: x.h, who: wearer(x)});
       if (!mine()) return;
@@ -186,13 +195,9 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
       await person(r, mine);
       spot(camOf(x));
       $('#lib-flat').hidden = true;
-      if (!x.pics[0]) {
-        await taker.portrait(x, r);
-        if (!mine()) return;
-        L.st.shots.push(`${x.kind}-${x.h}`);
-        x.pics[0] = pic(x.kind, x.h);
-        fresh(x);
-      }
+      await taker.portrait(x, r, wearer(x), true);
+      kept(x);
+      fresh(x);
     } finally { if (mine()) busy(''); }
   });
   async function person(r, mine) {
@@ -250,7 +255,8 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
     more: () => { L.shown += 120; grid(true); },
     read: guard(async () => { await api('/api/lib/read', {}); await follow(); }),
     render: guard(async b => { await api('/api/lib/render', {what: b.dataset.what}); say('It runs in a window of its own. The pictures show up here as they are made.', 'good'); }),
-    take: () => taker.start(label(L.cat), taker.left(items(L.cat), L.st)),
+    take: () => taker.start(label(L.cat), items(L.cat)),
+    solid: () => taker.start(label(L.cat), items(L.cat), true),
     halt: () => taker.stop(),
     on: () => show(items(L.cat).find(y => y.id === L.at), true),
     make: () => { const x = items(L.cat).find(y => y.id === L.at); work.make(x.g, x.g.c[L.hue][0]); },

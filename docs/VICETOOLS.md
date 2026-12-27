@@ -33,7 +33,8 @@ Change something and send it again: the same mod is updated, and the choices you
 - **Make a mod from it** opens a garment in the workshop.
 - **Read them** takes the newest lists out of your own game, and the tattoos' drawings with them (some minutes, once). Until then you see the lists that come with the app.
 - **Take all pictures** puts every beard, brow, lash, make-up or tattoo without a picture on Lucia or Jason, one after the other, and keeps a picture of each. You can go on
-  working. JUNKYARD's pages under "Barber and tattoos" show the same pictures.
+  working. JUNKYARD's pages under "Barber and tattoos" show the same pictures. Tick **3D models too** and each also gets a small `.glb`: the head with it on, or for a tattoo
+  the whole person.
 - Everything shown comes from your game, so it needs the game connected in JUNKYARD's Setup, and SixNG. The pictures of characters and hairstyles come from
   [the two batch files](../README.md#guide-every-character-and-hairstyle-in-3d).
 

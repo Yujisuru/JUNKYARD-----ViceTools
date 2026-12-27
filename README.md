@@ -213,6 +213,9 @@ The names and hashes come with the app; you need nothing else for those. Picture
 | Hairstyles | `Render hairstyles.bat` ([below](#guide-every-character-and-hairstyle-in-3d)), or one at a time with "See it on Lucia". |
 | Hair colours | None needed: they are shown as colours. |
 
+**3D models too:** tick that beside "Take all pictures", or press "Make all 3D models" once the pictures are there. You get the head with the beard, brows, lashes or
+make-up on (about 3 MB each), and for a tattoo the whole person as they are dressed (about 5 MB each; what lies under the clothes stays hidden). "3D model" saves one as `.glb`.
+
 **What works?** The page of that name says, for each kind of thing, whether you can mod it today:
 
 | | |

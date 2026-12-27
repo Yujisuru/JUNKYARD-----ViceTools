@@ -1107,7 +1107,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/lib":
             return self._json({**a.library.state(), "job": a.reading.row() if a.reading else None})
         if path in ("/api/lib/picture", "/api/lib/model.glb"):
-            data = a.library.picture(q["kind"], q["id"], q.get("view", "")) if path.endswith("picture") else a.library.model(q["kind"], q["id"])
+            data = a.library.picture(q["kind"], q["id"], q.get("view", "")) if path.endswith("picture") else a.library.model(q["kind"], q["id"], q.get("who", ""))
             return self._send(200, data, "image/webp" if path.endswith("picture") else "model/gltf-binary") if data else self._send(404, b"Not here", "text/plain")
         return self._json({"error": "not here"}, 404)
 
@@ -1116,12 +1116,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/lib/where":
             return self._json(a.library.where(d.get("names") or []))
         if path == "/api/lib/on":
-            return self._json(a.library.on(str(d.get("kind")), str(d.get("code")), str(d.get("who")), d.get("aside") is True))
+            return self._json(a.library.on(str(d.get("kind")), str(d.get("code")), str(d.get("who")), d.get("aside") is True, d.get("model") is True))
         if path == "/api/lib/keep":
-            kind, _, b64 = str(d.get("picture")).partition(";base64,")
-            if kind not in ("data:image/webp", "data:image/png"):
-                raise ValueError("not a picture")
-            a.library.keep(str(d.get("kind")), str(d.get("id")), base64.b64decode(b64, validate=True))
+            if d.get("picture") or not d.get("key"):
+                kind, _, b64 = str(d.get("picture")).partition(";base64,")
+                if kind not in ("data:image/webp", "data:image/png"):
+                    raise ValueError("not a picture")
+                a.library.keep(str(d.get("kind")), str(d.get("id")), base64.b64decode(b64, validate=True))
+            if d.get("key"):  # and its 3D model, from the person SixNG has made
+                a.library.keep_model(str(d.get("kind")), str(d.get("id")), str(d.get("who")), str(d["key"]))
             return self._json({"ok": True})
         if path == "/api/lib/read":
             a.read_library()
