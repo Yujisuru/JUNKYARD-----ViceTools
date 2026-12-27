@@ -1,4 +1,5 @@
 // ViceTools - GPL-3.0-or-later. The 3D stage: the lead and the piece, and the tools that shape, cut and paint it.
+import {room, watch} from './viewer.js';
 import * as THREE from './vendor/three/build/three.module.min.js';
 import {OrbitControls} from './vendor/three/examples/jsm/controls/OrbitControls.js';
 import {GLTFLoader} from './vendor/three/examples/jsm/loaders/GLTFLoader.js';
@@ -55,11 +56,12 @@ export function createStage(canvas, on) {
     if (!r.width || !r.height) return;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     renderer.setSize(r.width, r.height, false);
-    cam.aspect = r.width / r.height;
-    cam.updateProjectionMatrix();
+    const {t, l, w, h} = room(canvas);
+    cam.aspect = w / h;
+    cam.setViewOffset(w, h, -l, -t, r.width, r.height);
     dirty = true;
   }
-  new ResizeObserver(resize).observe(canvas.parentElement);
+  watch(canvas, resize);
 
   // ---- the lead
   const skin = new THREE.MeshStandardMaterial({color: 0x8d8898, roughness: 0.86, side: THREE.DoubleSide});
@@ -594,11 +596,11 @@ export function createStage(canvas, on) {
     focus(back) { goTo(back, whole()); },
     poster(w = 900, h = 1200) {                                                // what the stage shows now: its middle, as a cover
       renderer.render(scene, cam);
-      const c = renderer.domElement, sh = Math.min(c.height, c.width * h / w), sw = sh * w / h, out = Object.assign(document.createElement('canvas'), {width: w, height: h}), x = out.getContext('2d'), sky = x.createLinearGradient(0, 0, 0, h);
+      const c = renderer.domElement, k = c.width / c.getBoundingClientRect().width, free = room(c), sh = Math.min(free.h * k, free.w * k * h / w), sw = sh * w / h, out = Object.assign(document.createElement('canvas'), {width: w, height: h}), x = out.getContext('2d'), sky = x.createLinearGradient(0, 0, 0, h);
       sky.addColorStop(0, '#0d1f2e'); sky.addColorStop(0.62, '#155058'); sky.addColorStop(1, '#2b8f86');
       x.fillStyle = sky;
       x.fillRect(0, 0, w, h);
-      x.drawImage(c, (c.width - sw) / 2, (c.height - sh) / 2, sw, sh, 0, 0, w, h);
+      x.drawImage(c, (free.l + free.w / 2) * k - sw / 2, (free.t + free.h / 2) * k - sh / 2, sw, sh, 0, 0, w, h);
       dirty = true;
       return out.toDataURL('image/webp', 0.9);
     },

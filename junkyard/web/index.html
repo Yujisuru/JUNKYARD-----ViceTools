@@ -10,7 +10,9 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="look.css">
 <link rel="stylesheet" href="news.css">
-<link rel="stylesheet" href="punch.css">
+<link rel="stylesheet" href="punch.css" id="loud">
+<link rel="stylesheet" href="simple.css" id="simple" disabled>
+<script src="theme.js"></script>
 </head>
 <body class="jy" data-who="lucia">
 <script src="news.js"></script>
@@ -24,6 +26,7 @@
   <ol class="rail" id="rail" aria-label="From an outfit to the game"></ol>
   <span class="grow"></span>
   <button type="button" class="pill" id="game-pill"><i class="dot"></i><span>Checking your game</span></button>
+  <button type="button" class="round" data-look-switch title="Switch between the loud look and the simple one" aria-label="Change the look"><svg class="i"><use href="#palette"/></svg></button>
   <button type="button" class="round social" data-link="https://discord.gg/FtReAqN5Nh" title="Join the Discord" aria-label="Join the Discord"><svg class="i"><use href="#messages-square"/></svg></button>
   <button type="button" class="round social" data-link="https://github.com/Yujisuru/JUNKYARD-----ViceTools/issues" title="Report a problem or ask for help on GitHub" aria-label="Report a problem or ask for help on GitHub"><svg class="i"><use href="#github"/></svg></button>
   <button type="button" class="round" id="setup-open" aria-label="Setup" title="Setup"><svg class="i"><use href="#settings"/></svg></button>
@@ -81,6 +84,7 @@
     </section>
     <div class="side-foot">
       <button type="button" class="nav" data-news><svg class="i"><use href="#sparkles"/></svg><span>What's new</span></button>
+      <button type="button" class="nav" data-look-switch title="Switch between the loud look and the simple one"><svg class="i"><use href="#palette"/></svg><span class="when-loud">Simple look</span><span class="when-simple">Bold look</span></button>
       <button type="button" class="nav discord" data-link="https://discord.gg/FtReAqN5Nh"><svg class="i"><use href="#messages-square"/></svg><span>Join the Discord</span><svg class="i s"><use href="#external-link"/></svg></button>
       <button type="button" class="nav" data-link="https://github.com/Yujisuru/JUNKYARD-----ViceTools/issues"><svg class="i"><use href="#github"/></svg><span>Problems and help</span><svg class="i s"><use href="#external-link"/></svg></button>
     </div>

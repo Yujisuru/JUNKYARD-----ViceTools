@@ -3,6 +3,7 @@ import {shape} from './shapes.js';
 import {createViewer} from './viewer.js';
 import {createPacks} from './packs.js';
 import {createLooks} from './looks.js';
+import {pieceName, together} from './names.js';
 import {say, moment} from './done.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -735,16 +736,23 @@ const who = () => S.person && S.cast?.by.get(S.person);
 const castOn = () => S.tab === 'people' ? who() || null : null;               // the Characters tab is about them; on the stage they stay in every tab
 async function loadCast() {
   const [c] = await Promise.all([fetch('characters.json').then(r => r.json()), loadOthers()]);
-  const all = [...c.people, ...c.looks];
-  for (const p of all) p.t = ` ${p.n} ${p.m || ''} ${p.g || ''} `.toLowerCase();
   W().code = new Map([...W().garments, ...S.others].flatMap(g => g.c.map((x, i) => [x[0], {g, i}])));
-  S.cast = {all, by: new Map(all.map(p => [p.i, p]))};
+  await addMade([c.people, c.looks]);
+}
+async function addMade(own = S.cast.own) {                                     // and everyone else that the batch made: the app's list has no name for most of them
+  const r = S.lib?.renders, made = `${r?.folder}|${r?.characters}`;
+  if (S.cast?.made === made) return;
+  const more = (await api('/api/lib/more').catch(() => ({people: []}))).people.filter(p => !p.m.startsWith('player_'));
+  const all = [...together(own[0], more, c => W().code.get(c)?.g.n), ...own[1]];
+  for (const p of all) p.t ??= ` ${p.n} ${p.m || ''} ${p.g || ''} `.toLowerCase();
+  S.cast = {own, made, all, by: new Map(all.map(p => [p.i, p]))};
 }
 function garmentOf(code, model) {                                              // a worn piece as a garment of the wardrobe, made up when it isn't in it
   const have = W().code.get(code);
   if (have) return have;
-  const type = (model || '').split('_')[0], near = type && W().garments.concat(S.others).find(g => (g.m || '').split('_')[0] === type);
-  const g = prep([{n: near ? near.n.replace(/\s*\d+$/, '') : 'Unnamed piece', o: model || '', s: near ? near.s : slotIndex('Costume pieces'), d: near ? near.d : 'costume', c: [code], w: letter(), m: model || undefined}], true)[0];
+  const type = (model || '').split('_')[0], said = pieceName(model), slot = slotIndex(said?.s || 'Costume pieces');
+  const near = type && (W().garments.concat(S.others).find(g => (g.m || '').split('_')[0] === type) || W().garments.find(g => g.s === slot));
+  const g = prep([{n: said?.n || 'Unnamed piece', o: model || '', s: near ? near.s : slot, d: near ? near.d : 'costume', c: [code], w: letter(), m: model || undefined}], true)[0];
   W().othersById.set(g.id, g);
   W().code.set(code, {g, i: 0});
   return W().code.get(code);
@@ -753,7 +761,8 @@ function wornNow() {                                                          //
   const p = who();
   if (!p) return [];
   const r = S.stage?.id === p.i ? S.stage.r : null, codes = r ? r.outfits[r.outfit] : p.c.split(' ').filter(Boolean).map(c => c.slice(0, 8));
-  return codes.map(code => ({...garmentOf(code, r?.models[code]), code}));
+  const o = p.o?.split(' ') || [], c = p.c.split(' ').filter(Boolean);           // what a batch noted of them
+  return codes.map(code => ({...garmentOf(code, r?.models[code] || o[c.findIndex(x => x.startsWith(code))]), code}));
 }
 const half = p => HALVES[p] || '', OUTER = new Set(['Jacket', 'Sweater or hoodie', 'Gilet']);
 const swapped = g => allOn(g).some(s => eff(s.id).shows);
@@ -899,7 +908,7 @@ function drawCastList() {
   const rows = castFound(), q = S.cq.trim(), num = /^#?\d+$/.test(q) ? +q.replace('#', '') : null;
   $('#cast-kinds').innerHTML = KINDS.map(([k, n]) => `<button type="button" class="chip" data-kind="${k}" aria-pressed="${!q && S.castKind === k}">${n}</button>`).join('');
   let group = '';
-  const about = p => isLook(p) ? (q ? `Outfit for ${Who(LEAD[p.w])}, ${p.g}` : '') : num !== null && p.x?.includes(num) ? `${Who(LEAD[p.w])}'s look ${num}` : p.k === 'monster' ? 'Creature' : q ? `On ${Who(LEAD[p.w])}'s body` : '';
+  const about = p => isLook(p) ? (q ? `Outfit for ${Who(LEAD[p.w])}, ${p.g}` : '') : num !== null && p.x?.includes(num) ? `${Who(LEAD[p.w])}'s look ${num}` : p.k === 'monster' ? 'Creature' : p.u ? p.b : q ? `On ${Who(LEAD[p.w])}'s body` : '';
   $('#cast-list').innerHTML = rows.slice(0, S.castShown).map(p => {
     const head = !q && isLook(p) && p.g !== group ? `<h4>${esc(group = p.g)}</h4>` : '';
     return `${head}<div class="m-row ${p.i === S.person ? 'on' : ''}"><button type="button" data-person="${esc(p.i)}" aria-current="${p.i === S.person}">${avatar(p)}<span><b>${esc(p.n)}</b>${about(p) ? `<span>${esc(about(p))}</span>` : ''}</span></button></div>`;
@@ -907,7 +916,7 @@ function drawCastList() {
     || `<p class="none">Nobody found for "${esc(q)}".</p>`;
 }
 const avatar = p => `<span class="avatar">${p.m && S.lib?.people[p.m] ? `<img loading="lazy" alt="" src="/api/lib/picture?${new URLSearchParams({kind: 'people', id: p.m})}">` : esc(p.n.replace(/[^\p{L} ]/gu, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?')}</span>`;
-const library = async () => { try { S.lib = await api('/api/lib'); looks.refresh(); if (S.tab === 'people' && S.cast) drawCastList(); } catch { /* the initials do */ } };                       // the pictures that "Render characters" made
+const library = async () => { try { S.lib = await api('/api/lib'); looks.refresh(); if (S.cast) await addMade(); if (S.tab === 'people' && S.cast) drawCastList(); } catch { /* the initials do */ } };                       // the pictures that "Render characters" made
 const renders = guard(async () => {
   await library();
   const r = S.lib?.renders || {}, bat = S.st.system === 'windows' ? '"Render characters.bat" and "Render hairstyles.bat"' : '"Render characters" and "Render hairstyles"';
@@ -931,7 +940,7 @@ function drawCast() {
     return;
   }
   const r = S.stage?.id === p.i ? S.stage.r : null, on = wornNow(), o = modOf(S.outfit), x = p.x || [], keep = el.scrollTop, more = r?.outfits.length || 1;
-  const facts = [isLook(p) ? `Outfit for ${Who(S.who)}, ${p.g}` : `Fits ${Who(S.who)}'s body`, x.length ? `look ${x.slice(0, 6).join(', ')}${x.length > 6 ? ` and ${x.length - 6} more` : ''}` : ''].filter(Boolean).join(', ');
+  const facts = [isLook(p) ? `Outfit for ${Who(S.who)}, ${p.g}` : `Fits ${Who(S.who)}'s body`, p.u ? 'known only by its number in the game' : '', x.length ? `look ${x.slice(0, 6).join(', ')}${x.length > 6 ? ` and ${x.length - 6} more` : ''}` : ''].filter(Boolean).join(', ');
   const plain = r && !isLook(p) && r.parts.some(y => y.skin);
   el.innerHTML = `<header><h3>${esc(p.n)}</h3><p class="hint" style="margin:0">${esc(facts)}</p></header><div class="m-body">`
     + (!S.game?.ready ? `<div class="note" style="margin-block:0 .75rem">${icon('info')}<p>${S.lib?.people[p.m] ? `Connect your game in Setup to see your pieces on ${isLook(p) ? 'it' : esc(p.n)}.` : `Connect your game in Setup to see ${isLook(p) ? 'it' : esc(p.n)} in 3D.`} You can already place your pieces.</p></div>` : '')
@@ -1373,7 +1382,7 @@ const loadBody = guard(async (still) => {                                      /
   dress();
 });
 function slash(w) {   // from one of them to the other
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('simple')) return;
   const c = w === 'jason' ? ['#5cf0ff', '#1b6bff', '#051a66'] : ['#fff', '#f5124f', '#0b0407'];
   document.body.insertAdjacentHTML('beforeend', `<div class="slash" aria-hidden="true">${c.map((x, i) => `<b style="--c:${x};--d:${i * 45}ms"></b>`).join('')}<span>${Who(w)}</span></div>`);
   const el = document.body.lastElementChild;

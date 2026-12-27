@@ -14,10 +14,16 @@
 - **JUNKYARD has a look of its own.** Black paper on a hot ground, everything on the slant, names cut out letter by letter, and a menu that snaps out where you point. The whole window goes with who you
   dress: Lucia in hot red, Jason in deep blue.
 - **So does ViceTools.** A yellow room full of old television sets, with stripes of retro colour. The dial at the top changes the channel.
-- **Who made it stands at the top now**, beside the name.
+- **Rather calm? "Simple look"** at the bottom left, or the palette at the top right, turns both windows to quiet graphite with one accent colour. Press it again for the bold look.
+- **Larger 3D views**, and the buttons over them no longer cover the head or the feet.
+- **Who made it stands at the top now**, beside the name, on black.
 - **What the batches made shows in JUNKYARD too.** Pick a character and their finished 3D model is there at once, also before your game is connected. Made by another copy of JUNKYARD? "3D pictures of everyone"
   has a button to choose its Renders folder. They show while more are being made.
+- **Everyone the batch made is in both apps, about 1,290 people more than before.** The game has many characters under a number instead of a name. They stand in the lists as "Woman F713D8CB" or
+  "Man 0007F78B", with their picture, their 3D model and what they wear. Search for clothes too: "high heels", "police", "cowboy hat". In ViceTools, "Known by number" shows only them.
+- Pieces the wardrobe has no name for now say what they are ("Sneakers", "Cargo trousers") instead of "Unnamed piece".
 - Fixed: ViceTools left the details of a character empty once a batch had made them.
+- Fixed: ViceTools showed a wrong hash for the creatures of the story.
 - **"What's new" greets you.** Both apps open on it at once and load behind it, under two palms with the washing hung between them: JUNKYARD at sunset, ViceTools in its workshop. Press Start, the
   palms part, and the window is there. Untick "Show this at every start" and it only comes after an update. It is also at the left, whenever you like.
 - **New logos.** JUNKYARD's is a pile of clothes on old wrecked cars, with a palm tree next to it. ViceTools' V has a sewing needle for its right arm. Their names light up in neon at the top.

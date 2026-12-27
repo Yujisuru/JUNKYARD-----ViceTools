@@ -13,15 +13,45 @@ import threading
 
 from PIL import Image
 
-from . import game, gltf, render, six, system
+from . import game, gltf, people, render, six, system
 
 LEADS = {"lucia": "player_story000_00", "jason": "player_story000_01"}
 KINDS = ("clothes", "people", "hair", "beards", "brows", "lashes", "makeup", "tattoos")
 CODE = re.compile(r"[0-9a-f]{8}")
+WOMAN = re.compile(r"^[a-z]+_([fm])_[a-z]_")  # what a character's own name says of the body: a_f_y_...
+GROWN_ON = re.compile(r"(?:nails|hair|stubble|mustache)[a-z]*_[a-z]{1,2}\d_|_?(?:sceyes|scmouth)_")
+BODY = re.compile(r"_([fm])(?:[a-z]{1,2})?\d_")  # and what the name of a head or a garment says: head_fr1_...
 SLOTS = {"Hair": "hair", "Beards": "beards", "Brows": "brows", "Lashes": "lashes", "Makeup": "makeup"}
 SIDE = 384  # of a tattoo's picture
 SPARE = 3 << 30  # so much of the drive stays free when 3D models are made in a row
 SKIN = re.compile(r"(?:^|_)(?:head|hand|feet|body)")
+
+
+def wears(r: dict) -> list[tuple[str, str]]:
+    """The pieces of a row of the batch: (code, the garment's model or -), without nails and body hair."""
+    codes, names = [str(c) for c in r.get("codes") or ()], [str(n) for n in r.get("clothes") or ()]
+    names = names if len(names) == len(codes) else ["-"] * len(codes)
+    return [(c, m.group(1) if (m := people.GARMENT.search(n)) else "-") for c, n in zip(codes, names) if CODE.fullmatch(c) and not GROWN_ON.search(n)]
+
+
+def listed() -> set[str]:
+    """The models of the app's own list."""
+    return {p["m"] for p in people.everyone().values() if p.get("m")}
+
+
+def called(model: str, w: str, names: dict[str, str]) -> str:
+    """What to call a character that only the game's files name."""
+    if model.startswith("0x"):
+        return f"{'Woman' if w == 'L' else 'Man'} {model[2:].upper()}"
+    if model.startswith("player_"):
+        return "Lucia" if w == "L" else "Jason"
+    own = names.get(model.removeprefix("hc_"))  # the game has some of the story's people twice
+    if own:
+        return own
+    m = re.sub(r"^(?:hc_)?(?:cs_)?(?:sc_)?|_\d+$", "", model)
+    m = re.sub(r"^[a-z]_[fm]_[a-z]_(?:aa_|kl_)?", "", m)
+    m = " ".join(x.upper() if x in ("xxl", "tv", "dj") else x.capitalize() for x in m.split("_") if x not in ("mixed", "low", "mid", "high", ""))
+    return f"{m} ({'F' if w == 'L' else 'M'})" if WOMAN.match(model) else m or model
 
 
 class Library:
@@ -29,6 +59,7 @@ class Library:
         self.app = app  # server.App or ViceTools'
         self.lock = threading.Lock()
         self._books: dict[str, tuple[float, dict]] = {}
+        self._more: tuple[dict | None, dict] = (None, {})
         self._scan: tuple[str, dict] = ("", {})
         self._spots: tuple[str, dict] = ("", {})
 
@@ -80,6 +111,37 @@ class Library:
         except (OSError, ValueError, KeyError, AttributeError):
             return folder, {}
 
+    def more(self) -> dict[str, dict]:
+        """The characters that a batch made and the app's own list doesn't have, laid out as that list has them (people.everyone): id -> row.
+        Most are known only by the number in the game's files, which is then their name."""
+        _f, made = self.book("characters")
+        if self._more[0] is not made:
+            known, names = set(), {}
+            for p in people.everyone().values():
+                if m := six.named(p.get("m") or ""):
+                    known |= {m, "0x" + render.hash_of(m)}
+                    names.setdefault(m, p["n"])
+            rows, used = [], {p["n"] for p in people.everyone().values()}
+            for m, r in made.items():
+                worn = [str(r.get("head") or ""), *map(str, r.get("clothes") or ())]
+                if m in known or "0x" + render.hash_of(m) in known or not people.MODEL.fullmatch(m) or any(people.CHILD.search(n) for n in worn):
+                    continue
+                w = WOMAN.search(m) or next(filter(None, map(BODY.search, worn)), None)
+                w = "L" if w and w.group(1) == "f" else "J"
+                rows.append({"i": f"made/{m}", "w": w, "m": m, "n": called(m, w, names), "k": "cast" if re.match(r"(?:cs|hc|player)_", m) else "people", "u": 1 if m.startswith("0x") else 0,
+                             "c": " ".join(c for c, _m in wears(r)), "o": " ".join(m for _c, m in wears(r))})
+            for p in sorted(rows, key=lambda p: (p["u"], p["n"].lower())):
+                n = 2
+                while p["n"] in used:
+                    p["n"], n = f"{re.sub(r' #[0-9]+$', '', p['n'])} #{n}", n + 1
+                used.add(p["n"])
+            self._more = made, {p["i"]: p for p in sorted(rows, key=lambda p: (p["u"], p["n"].lower()))}
+        return self._more[1]
+
+    def someone(self, key: str) -> dict | None:
+        """A character by the id the windows know them by: of the app's list, or of what a batch made."""
+        return people.everyone().get(key) or self.more().get(key)
+
     def scan(self) -> dict:
         """What SixNG listed of the player's game, or {}."""
         at = os.path.join(self.folder, f"list-{self._size()}.json")
@@ -94,7 +156,7 @@ class Library:
     def state(self) -> dict:
         """What there is to see: which items have a picture, a 3D model, and what was listed."""
         x = self.app.sixng()
-        f, people = self.book("characters")
+        _f, made = self.book("characters")
         g, hair = self.book("hairstyles")
         try:
             here = os.listdir(self.folder)
@@ -106,9 +168,9 @@ class Library:
             if m := re.fullmatch(r"([a-z]+-[0-9a-f]{8})\.([LJ])\.glb", n):
                 models[m[1]] = models.get(m[1], "") + m[2]
         return {"six": bool(x and x.ready()), "clothes": x.pictured()["have"] if x is not None and self._size() else [], "shots": shots, "none": none, "models": models, "scan": self.scan() or None,
-                "people": {m: {"whole": "whole" in r.get("files", {}), "where": r.get("where", ""), "head": r.get("head", ""), "looks": r.get("looks", 0)} for m, r in people.items()},
+                "people": {m: {"whole": "whole" in r.get("files", {}), "where": r.get("where", ""), "head": r.get("head", ""), "looks": r.get("looks", 0)} for m, r in [*made.items(), *((m, made[six.named(m)]) for m in listed() if six.named(m) != m and six.named(m) in made)]},
                 "hair": {r["hash"]: {"n": r.get("name", ""), "m": r.get("model", ""), "guid": k, "who": r.get("who", ""), "wearers": r.get("wearers", 0), "where": r.get("where", ""), "triangles": r.get("triangles", 0)} for k, r in hair.items() if CODE.fullmatch(str(r.get("hash", "")))},
-                "renders": {"folder": self.renders, "characters": len(people), "hairstyles": len(hair), "can": bool(bat("characters"))}}
+                "renders": {"folder": self.renders, "characters": len(made), "hairstyles": len(hair), "can": bool(bat("characters"))}}
 
     # --- one thing ---------------------------------------------------------------------------------------------------
 

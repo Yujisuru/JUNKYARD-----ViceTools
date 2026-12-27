@@ -24,6 +24,14 @@ function behind(shader) {
   shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  mvPosition.xyz *= 1.0 + 0.01 / length(mvPosition.xyz); gl_Position = projectionMatrix * mvPosition;');
 }
 
+// what lies over the picture has its own room: the buttons at the top, the tools at the left, the line at the bottom. -> {t, l, w, h}: the free part
+export function room(canvas) {
+  const p = canvas.parentElement, r = p.getBoundingClientRect(), of = s => { const q = p.querySelector(s)?.getBoundingClientRect(); return q?.width && q.height ? q : null; };
+  const over = of('.stage-tools'), side = of('.tools'), under = of('.tip');
+  const t = over ? over.bottom - r.top + 6 : 12, l = side ? side.right - r.left : 0, b = under ? r.bottom - under.top + 2 : 12;
+  return r.height - t - b < r.height * 0.45 || r.width - l < r.width * 0.45 ? {t: 0, l: 0, w: r.width, h: r.height} : {t, l, w: r.width - l, h: r.height - t - b};
+}
+export const watch = (canvas, f) => { const o = new ResizeObserver(f); o.observe(canvas.parentElement); for (const e of canvas.parentElement.querySelectorAll('.stage-tools, .tools, .tip')) o.observe(e); };
 export function createViewer(canvas) {
   let renderer;
   try {
@@ -46,7 +54,7 @@ export function createViewer(canvas) {
   const people = new THREE.Group(), clothes = new THREE.Group();
   scene.add(ring, floor, people, clothes);
   const loader = new GLTFLoader();
-  let dirty = true, foot = 0, size = 1.7, tween = null, padX = 0, padY = 0;
+  let dirty = true, foot = 0, size = 1.7, tween = null;
   orbit.addEventListener('change', () => { dirty = true; });
 
   function free(o) {
@@ -58,6 +66,9 @@ export function createViewer(canvas) {
     });
     o.removeFromParent();
   }
+  let led = 'lucia';
+  const tint = () => { ring.material.color.set(getComputedStyle(document.body).getPropertyValue('--ring').trim() || TUBE[led]); dirty = true; };
+  addEventListener('look-changed', tint);
   const parse = data => new Promise((ok, no) => loader.parse(data, '', g => ok(g.scene), no));
 
   function resize() {
@@ -65,13 +76,12 @@ export function createViewer(canvas) {
     if (!r.width || !r.height) return;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     renderer.setSize(r.width, r.height, false);
-    // the free part of the stage, beside the fit panel, is the picture's middle
-    const w = Math.max(r.width - padX, r.width * 0.4), h = Math.max(r.height - padY, r.height * 0.4);
+    const {t, l, w, h} = room(canvas);                                          // the free part is what the person stands in
     cam.aspect = w / h;
-    cam.setViewOffset(w, h, 0, 0, r.width, r.height);
+    cam.setViewOffset(w, h, -l, -t, r.width, r.height);
     dirty = true;
   }
-  new ResizeObserver(resize).observe(canvas.parentElement);
+  watch(canvas, resize);
 
   const PART = {face: [0.86, 1.01], close: [0.885, 0.985], top: [0.52, 0.86], legs: [0.05, 0.56], shoes: [0, 0.13]};
   const partBox = (name, foot, size) => { const [a, b] = PART[name], w = size * (name === 'shoes' ? 0.13 : name === 'close' ? 0.05 : 0.09); return Object.assign(new THREE.Box3(new THREE.Vector3(-w, foot + size * a, -w), new THREE.Vector3(w, foot + size * b, w)), {least: name === 'close' ? 0.22 : 0.34}); };
@@ -203,7 +213,8 @@ export function createViewer(canvas) {
       size = box.max.y - box.min.y;
       ring.position.y = foot;
       floor.position.y = foot - 0.001;
-      ring.material.color.set(getComputedStyle(document.body).getPropertyValue('--ring').trim() || TUBE[who]);
+      led = who;
+      tint();
       dirty = true;
     },
     lead(visible) { if (people.visible !== visible) { people.visible = visible; dirty = true; } },
@@ -261,9 +272,9 @@ export function createViewer(canvas) {
     stage(w = 900, h = 1200) {                                                // what the stage shows now, as a poster: the middle of its free part
       renderer.render(scene, cam);
       const c = renderer.domElement, r = c.parentElement.getBoundingClientRect(), k = c.width / r.width;
-      const fw = Math.max(r.width - padX, r.width * 0.4) * k, fh = Math.max(r.height - padY, r.height * 0.4) * k, sh = Math.min(fh, fw * h / w), sw = sh * w / h;
+      const free = room(c), fw = free.w * k, fh = free.h * k, sh = Math.min(fh, fw * h / w), sw = sh * w / h;
       const [out, x] = evening(w, h);
-      x.drawImage(c, (fw - sw) / 2, (fh - sh) / 2, sw, sh, 0, 0, w, h);
+      x.drawImage(c, free.l * k + (fw - sw) / 2, free.t * k + (fh - sh) / 2, sw, sh, 0, 0, w, h);
       dirty = true;
       return out.toDataURL('image/webp', 0.9);
     },
@@ -288,7 +299,6 @@ export function createViewer(canvas) {
       for (const t of pics) { t.dispose(); t.source?.data?.close?.(); }         // at once: hundreds are taken in a row
       return out.toDataURL('image/webp', 0.9);
     },
-    pad(x, y) { if (x !== padX || y !== padY) { padX = x; padY = y; resize(); } },
     keep(keys) { for (const [k, g] of on) if (!keys.has(k)) { free(g); on.delete(k); } dirty = true; },
     show(visible) { for (const [k, g] of on) g.visible = visible(k); dirty = true; },
     // a part of the body, from the front ('back': all of it from behind); the way the camera stands is kept

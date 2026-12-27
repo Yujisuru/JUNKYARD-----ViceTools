@@ -328,7 +328,7 @@ class App:
 
     def real_person(self, d: dict) -> dict:
         """The character as they really look, once the plain one is on the stage. -> {"none": True} without SixNG."""
-        p = people.everyone().get(str(d.get("id")))
+        p = self.library.someone(str(d.get("id")))
         if p is None:
             raise ValueError("that character isn't in the list")
         s = self.sixng()
@@ -343,7 +343,7 @@ class App:
 
     def person(self, d: dict) -> dict:
         """One of the game's characters in one of their outfits, or a ready-made look on its lead."""
-        p = people.everyone().get(str(d.get("id")))
+        p = self.library.someone(str(d.get("id")))
         if p is None:
             raise ValueError("that character isn't in the list")
         if self.job is not None and not self.job.done:
@@ -1106,6 +1106,8 @@ class Handler(BaseHTTPRequestHandler):
         a = self.app
         if path == "/api/lib":
             return self._json({**a.library.state(), "job": a.reading.row() if a.reading else None})
+        if path == "/api/lib/more":
+            return self._json({"people": list(a.library.more().values())})
         if path in ("/api/lib/picture", "/api/lib/model.glb"):
             data = a.library.picture(q["kind"], q["id"], q.get("view", "")) if path.endswith("picture") else a.library.model(q["kind"], q["id"], q.get("who", ""))
             return self._send(200, data, "image/webp" if path.endswith("picture") else "model/gltf-binary") if data else self._send(404, b"Its file is no longer in the Renders folder.", "text/plain")

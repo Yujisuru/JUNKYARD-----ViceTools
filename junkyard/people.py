@@ -7,6 +7,7 @@ a list of pieces and shapes, tagged "character" when it is a whole person, that 
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -100,6 +101,7 @@ def pairs(text: str) -> list[tuple[str, str]]:
     return [(c.partition(".")[0], c.partition(".")[2] or f"{vicemod.joaat('Base'):08x}") for c in text.split()]
 
 
+@functools.cache
 def everyone() -> dict[str, dict]:
     with open(DATA, encoding="utf-8") as f:
         d = json.load(f)

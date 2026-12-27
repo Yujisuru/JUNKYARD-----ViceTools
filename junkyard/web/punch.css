@@ -55,7 +55,7 @@ body.jy[data-who="jason"] {
 .jy .bar > .round { background: var(--p-ink); } .jy .bar > .round:hover { background: var(--p-paper); color: var(--p-ink); }
 
 /* the menu at the left */
-.jy .work { gap: 0; grid-template-columns: 16.5rem minmax(24rem, 1fr) clamp(21rem, 28vw, 33rem); }
+.jy .work { gap: 0; grid-template-columns: 16.5rem minmax(24rem, 1fr) clamp(22rem, 33vw, 40rem); }
 .jy .side { margin-inline-end: -.75rem; padding: .625rem 2rem .625rem .625rem; border: 0; background: var(--p-ink); clip-path: polygon(0 0, 100% 0, calc(100% - 1.75rem) 100%, 0 100%); }
 .jy .side > .who { grid-template-columns: 1fr 1fr; gap: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .jy .who button { min-block-size: 3rem; padding: 0; border-radius: 0; font-size: 1.5rem; font-weight: 900; color: var(--sg-text-3); background: var(--p-ink2); clip-path: polygon(.6rem 0, 100% 0, calc(100% - .6rem) 100%, 0 100%); transition: transform .14s var(--p-snap); } .jy .who button:hover { background: var(--p-ink3); color: var(--p-paper); }

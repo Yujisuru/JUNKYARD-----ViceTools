@@ -14,6 +14,8 @@ body.jy, body.vt {
 .logo b { color: var(--ny-pink); text-shadow: 0 0 16px color-mix(in oklab, var(--ny-pink) 60%, transparent); }
 .social:hover { color: var(--ny-cyan); }
 
+.when-simple, .simple .when-loud { display: none; } .simple .when-simple { display: inline; }
+
 /* who made it, beside the name; the way from an outfit to the game goes under it where the window isn't very wide */
 .by { flex: none; margin: 0; display: grid; font-size: .8125rem; line-height: 1.2; color: var(--sg-text-3); } .by a { color: inherit; text-decoration: none; } .by a:hover { text-decoration: underline; text-underline-offset: 2px; color: var(--sg-text-1); } .by b { font-weight: 700; color: var(--ny-cyan); }
 .bar { flex-wrap: wrap; } .turn { flex-basis: 100%; block-size: 0; }
@@ -96,7 +98,7 @@ body.jy, body.vt {
 @keyframes ny-ignite { 0% { opacity: 0; } 8% { opacity: 1; } 14% { opacity: .25; } 22% { opacity: 1; } 34% { opacity: .55; } 42%, 100% { opacity: 1; } }
 
 /* JUNKYARD's three columns */
-.jy .work { grid-template-columns: 15.25rem minmax(24rem, 1fr) clamp(20rem, 27vw, 32rem); }
+.jy .work { grid-template-columns: 15.25rem minmax(24rem, 1fr) clamp(21rem, 32vw, 39rem); }
 .jy .mid { display: flex; flex-direction: column; gap: .625rem; min-block-size: 0; min-inline-size: 0; }
 .jy .mid .drop { position: relative; inset: auto; padding: 1.5rem; border-radius: var(--sg-radius-lg); background: linear-gradient(120deg, color-mix(in oklab, var(--ny-pink) 20%, var(--sg-surface-1)), color-mix(in oklab, var(--ny-cyan) 14%, var(--sg-surface-1))); } .jy .mid .drop p { max-inline-size: 46rem; }
 .jy .tray { border: 1px solid var(--ny-edge); } .jy .hand { margin: 0; }

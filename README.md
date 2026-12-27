@@ -240,6 +240,7 @@ best 0.55 or newer, chosen in JUNKYARD's Setup.
 3. **Leave it running.** You can use the computer. Close the window to stop, and start it again to go on from there.
 4. **Look at them:** `Renders`, then `characters`, then `characters.html`. Names, hashes and places are in `characters.csv` too. ViceTools' library and JUNKYARD's
    pages for characters and hairstyles show the pictures and the 3D models by themselves. Were they made in another JUNKYARD folder? Press "3D pictures of everyone", then "Choose a Renders folder".
+   Characters that are only a number in the game show as "Woman F713D8CB" or "Man 0007F78B", and you can search for what they wear.
 
 On Linux the files are `Render characters` and `Render hairstyles`. On a Mac, type in Terminal, with JUNKYARD in Applications:
 `/Applications/JUNKYARD.app/Contents/MacOS/JUNKYARD render characters`. Options such as `--only mandy`, `--hours 6` and `--quality high` are in

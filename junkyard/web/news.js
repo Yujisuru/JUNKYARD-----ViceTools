@@ -8,8 +8,8 @@
     ['clipboard-check', 'Check my mod', 'Finds holes, tears and wrong bones before it goes to JUNKYARD, and fixes most.', 'workshop'],
     ['palette', 'Find its colours', 'Takes a print apart, so you can change one colour and keep the rest, folds and all.', 'workshop'],
     ['scissors', 'Hair, beards, makeup, tattoos', 'All in the library, with pictures, hash keys and 3D models.', 'library'],
-    ['sparkles', 'A look of its own', 'A yellow room full of old television sets. The dial changes the channel.', '']] : [
-    ['sparkles', 'A look for each of them', 'Lucia in hot red, Jason in deep blue: the whole window changes with who you dress.', ''],
+    ['sparkles', 'A look of its own', 'A yellow room full of old television sets. Too loud? "Simple look", at the bottom left.', '']] : [
+    ['sparkles', 'A look for each of them', 'Lucia in hot red, Jason in deep blue. Too loud? "Simple look", at the bottom left.', ''],
     ['scissors', 'Barber and tattoos', 'Every hairstyle, beard, makeup and tattoo, with pictures, hash keys and 3D models.', 'looks'],
     ['shirt', 'Real names on Cyberpunk mods', 'Drop in a whole Nexus download: its clothes come with their own names and icons.', 'mods'],
     ['camera', 'Everybody in 3D', 'Two batch files make every character and hairstyle, and they stand here and in ViceTools.', 'renders'],

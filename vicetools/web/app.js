@@ -3,6 +3,7 @@ import {shape} from './shapes.js';
 import {createStage} from './stage.js';
 import {say, moment} from './done.js';
 import {createLibrary} from './library.js';
+import {together} from './names.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -141,7 +142,12 @@ let lastTouch = 0;
 // ---- who wears it: the plain body, or someone from the player's own game
 const HALVES = {'Full body': 'TB', Swimsuit: 'TB', 'Trousers, shorts or skirt': 'B', Leggings: 'B', Underwear: 'B', Top: 'T', Shirt: 'T', Jacket: 'T', 'Sweater or hoodie': 'T', Gilet: 'T', 'Bra or bikini top': 'T'};
 const whose = () => S.p?.who || S.who;
-async function everyone() { S.cast ??= await fetch('characters.json').then(r => r.json()).then(c => [...c.people, ...c.looks].map(p => ({...p, t: ` ${p.n} ${p.m || ''} ${p.g || ''} `.toLowerCase()}))); return S.cast; }
+async function everyone(again) {                                              // the app's list, and everyone else that the batch made: most of those are only a number in the game
+  if (S.cast && !again) return S.cast;
+  const [c, {people: more}] = await Promise.all([fetch('characters.json').then(r => r.json()), api('/api/lib/more').catch(() => ({people: []}))]);
+  const names = new Map(more.length ? S.W.garments.flatMap(g => g.c.map(x => [x[0], g.n])) : []);
+  return S.cast = [...together(c.people, more, x => names.get(x)), ...c.looks].map(p => ({...p, t: ` ${p.n} ${p.m || ''} ${p.g || ''} `.toLowerCase()}));
+}
 function drawModel() {
   const el = $('#v-model'), ready = S.st?.game.ready, w = Who(whose()), v = S.model, p = v.includes('/') && S.cast?.find(x => x.i === v);
   el.innerHTML = `<option value="plain">Plain body</option>${ready ? `<option value="lead">${S.st.game.six ? `Real ${w}` : `${w} from your game`}</option>` : ''}${p ? `<option value="${esc(v)}">${esc(p.n)}</option>` : ''}${ready ? '<option value="else">Someone else...</option>' : ''}<option value="none">Nobody</option>`;
@@ -750,7 +756,7 @@ const lib = createLibrary({api, say, S, esc, icon, plural, shape, Who, everyone,
   })}});
 let snow = '';
 function zap() {   // from one page to the next, as a set changes its channel
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('simple')) return;
   if (!snow) {
     const c = Object.assign(document.createElement('canvas'), {width: 128, height: 128}), g = c.getContext('2d'), d = g.createImageData(128, 128);
     for (let i = 0; i < d.data.length; i += 4) { const v = 70 + Math.random() * 120; d.data.set([v, v, v, 255], i); }

@@ -27,6 +27,8 @@ To keep it off the internet, write `off` in a text file `update-from.txt` beside
 JUNKYARD and ViceTools open on **What's new** and load behind it. **Start** (or Enter, or Esc) takes you to the window, and "Show me" to the page in question. Untick **Show this at every start** and
 it only comes after an update. "What's new" at the bottom left opens it again. With "reduce motion" switched on in your system's settings nothing moves.
 
+**Two looks:** the bold one, and a simple one in quiet colours. "Simple look" at the bottom left, or the palette at the top right, switches between them. It goes for JUNKYARD and ViceTools together.
+
 ## Use
 
 1. **Import** a VRChat `.unitypackage`, `.fbx` or `.glb`, a Sims 4 `.package`, a Cyberpunk 2077 `.archive`, or the `.zip`, `.7z` or
@@ -114,7 +116,8 @@ outfits for Lucia and Jason (the story's, modded looks, costumes).
   up to 3 GB). Without it a character has the right clothes on a plain face, mostly without hair, because that is all vicerpf can read.
 - **Pictures of everybody:** `Render characters.bat` in the app's folder makes a picture and a small 3D model of every character, and `Render hairstyles.bat`
   one of every hairstyle ([how](../README.md#guide-every-character-and-hairstyle-in-3d)). Setup starts them too. Their pictures then show in this tab and in
-  ViceTools' library.
+  ViceTools' library, and so does everyone who is only a number in the game, about 1,290 people more ("Woman F713D8CB"). Search by what they wear:
+  "high heels", "police", "cowboy hat".
 
 ## Barber and tattoos
 

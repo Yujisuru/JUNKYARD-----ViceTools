@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import re
 import time
 
 import numpy as np
@@ -225,6 +226,37 @@ def test_renders_of_another_copy(game, tmp_path):
     for named in (at, at / "characters", at.parent, at.parent.parent):
         project.Project(str(game)).note_renders("")
         assert page.ok("/api/lib/bring", {"folder": str(named)}) | {"can": 0} == {"folder": str(at), "characters": 1, "hairstyles": 0, "can": 0}
-    assert list(page.ok("/api/lib")["people"]) == ["cs_mandy"]
+    assert list(page.ok("/api/lib")["people"]) == ["cs_mandy"] and page.ok("/api/lib/more")["people"] == []
     code, r = page.ask("/api/lib/bring", {"folder": str(tmp_path)})
     assert code == 400 and "Renders" in r["error"] and page.ok("/api/lib")["renders"]["characters"] == 1
+
+
+def test_people_the_list_has_no_name_for(game, tmp_path):
+    """A batch makes more characters than the app's list names: they are added, with what they wear, and no child ever is."""
+    at = tmp_path / "Renders"
+    (at / "characters").mkdir(parents=True)
+    row = lambda head, *clothes, **d: {"state": "ok", "name": "x", "head": head, "clothes": list(clothes), "codes": [f"{i + 0x10:08x}" for i in range(len(clothes))], "files": {}, **d}  # noqa: E731
+    rows = {"cs_mandy": row("head_fr1_a"), "hc_cs_mandy": row("head_fr1_cau_001_y_full"), "npc_nobody": row("", state="none"), "0x8ce923f7": row("x_head_fr1_gen_000_m_full"),
+            "0xf713d8cb": row("head_fr1_afr_029_y_full", "shoessneakers_fr1_003_low_full", "fingernailsbeauty_fr1_000_long_full", "player_story000_00_pantscargo_fr1_002_full"),
+            "0x0007f78b": row("head_mr1_cau_001_m_full", "hatcowboy_mr1_001_full"), "a_f_x_aa_tourist_swim_xxl_low_07": row(""), "cs_sc_alien": row("head_mo1_gen_000"),
+            "0x00000001": row("head_mk1_cau_001"), "0x00000002": row("head_fr1_a", "tshirtcrewneck_fi1_001_full"), "../../x": row("head_fr1_a")}
+    (at / "characters" / "list.json").write_text(json.dumps({"rows": rows}), encoding="utf-8")
+    project.Project(str(game)).note_renders(str(at))
+    for page in (Page(game), ToolsPage(game)):
+        more = {p["m"]: p for p in page.ok("/api/lib/more")["people"]}
+        assert list(more) == ["cs_sc_alien", "hc_cs_mandy", "a_f_x_aa_tourist_swim_xxl_low_07", "0x0007f78b", "0xf713d8cb"]
+        assert [p["n"] for p in more.values()] == ["Alien #2", "Mandy #2", "Tourist Swim XXL (F)", "Man 0007F78B", "Woman F713D8CB"]
+        assert [p["w"] for p in more.values()] == ["J", "L", "L", "J", "L"] and [p["k"] for p in more.values()] == ["cast", "cast", "people", "people", "people"]
+        assert more["0xf713d8cb"]["c"] == "00000010 00000012" and more["0xf713d8cb"]["o"] == "shoessneakers_fr1_003 pantscargo_fr1_002"
+        assert "npc_8ce923f7" in page.ok("/api/lib")["people"]  # the list's name for a creature that the batch knows by its number
+        assert page.app.library.someone("made/0xf713d8cb")["n"] == "Woman F713D8CB" and page.app.library.someone("made/0x00000001") is None
+
+
+def test_names_of_pieces():
+    """The words for a garment's model name a slot that the wardrobe has."""
+    with open(os.path.join(WEB, "names.js"), encoding="utf-8") as f:
+        text = f.read()
+    with open(os.path.join(WEB, "wardrobe.json"), encoding="utf-8") as f:
+        slots = set(json.load(f)["slots"])
+    named = set(re.findall(r"\w+: \['([^']+)', '", text))
+    assert len(named) > 20 and named <= slots, named - slots

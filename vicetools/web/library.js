@@ -25,7 +25,7 @@ const MARK = {
   story: [...half, 'What they wear can be replaced: dress them under Characters in JUNKYARD. Their face, body and voice stay the game\'s.'],
   npc: [...half, 'What they wear can be replaced, and then everyone in that garment changes. Their face and body stay the game\'s.']};
 const joaat = s => { let h = 0; for (const c of new TextEncoder().encode(s.toLowerCase())) { h = (h + c) >>> 0; h = (h + (h << 10)) >>> 0; h = (h ^ (h >>> 6)) >>> 0; } h = (h + (h << 3)) >>> 0; h = (h ^ (h >>> 11)) >>> 0; return ((h + (h << 15)) >>> 0).toString(16).padStart(8, '0'); };
-const modelHash = m => /^0x[0-9a-f]{8}$/.test(m) ? m.slice(2) : joaat(m);
+const modelHash = m => /^(?:0x|npc_|ped_(?:0x)?)([0-9a-f]{8})$/.exec(m)?.[1] || joaat(m);
 
 export function createLibrary({api, say, S, esc, icon, plural, shape, Who, everyone, work}) {
   const $ = (s, r = document) => r.querySelector(s), L = {cat: 'clothes', who: 'L', chip: '', q: '', shown: 90, at: null, d: null, st: null, sets: new Map(), hue: 0, view: null, asked: 0, places: new Map(), body: ''};
@@ -53,9 +53,9 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
       out = S.W.garments.filter(g => { const s = S.W.slots[g.s]; return cat === 'clothes' ? !other.includes(s) : SLOTS[cat].includes(s); })
         .map(g => ({id: g.k, n: g.n, w: g.w, g, kind: 'clothes', h: g.c[0][0], m: g.m, chip: S.W.slots[g.s], hs: g.c.map(c => c[0]), draw: shape(g.d), c: g.c[0][2], pics: g.c.map(c => have.has(c[0]) ? pic('clothes', c[0]) : '')}));
     } else if (cat === 'story' || cat === 'npc') {
-      out = S.cast.filter(p => p.m && (p.k === 'people') === (cat === 'npc')).map(p => { const r = st.people[p.m]; return {id: p.i, n: p.n, w: p.w, p, kind: 'people', h: modelHash(p.m), m: p.m, chip: p.k === 'monster' ? 'Creatures' : cat === 'story' ? 'People' : p.w === 'L' ? 'Women' : 'Men', r, pics: [r ? pic('people', p.m) : '']}; });
+      out = S.cast.filter(p => p.m && (p.k === 'people') === (cat === 'npc')).map(p => { const r = st.people[p.m]; return {id: p.i, n: p.n, w: p.w, p, kind: 'people', h: modelHash(p.m), m: p.m, chip: p.k === 'monster' ? 'Creatures' : cat === 'story' ? 'People' : p.u ? 'Known by number' : p.w === 'L' ? 'Women' : 'Men', r, pics: [r ? pic('people', p.m) : '']}; });
     } else out = lookList(cat, {d, st, pic});
-    for (const x of out) x.t = wordsOf(x) + (x.g ? ` ${x.hs.join(' ')} ${x.g.c.map(c => c[1]).join(' ')} `.toLowerCase() : '');
+    for (const x of out) x.t = wordsOf(x) + (x.g ? ` ${x.hs.join(' ')} ${x.g.c.map(c => c[1]).join(' ')} `.toLowerCase() : x.p ? x.p.t : '');
     L.sets.set(cat, out);
     return out;
   }
@@ -66,7 +66,7 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
     $('#lib-side').innerHTML = CATS.map(([h, rows]) => `<section class="sec"><h2 class="sec-h"><span>${h}</span></h2><div class="sec-b">${rows.map(([k, n, i]) => `<button type="button" class="nav" data-cat="${k}" aria-current="${L.cat === k}">${icon(i)}<span>${n}</span><small>${k === 'makeup' && !L.st.scan ? '' : items(k).length.toLocaleString()}</small></button>`).join('')}</div></section>`).join('')
       + `<div class="side-foot"><button type="button" class="nav" data-mode="learn">${icon('graduation-cap')}<span>What works, step by step</span></button>${foot()}</div>`;
   }
-  const foot = () => `<button type="button" class="nav" data-news>${icon('sparkles')}<span>What's new</span></button><button type="button" class="nav discord" data-link="https://discord.gg/FtReAqN5Nh">${icon('messages-square')}<span>Join the Discord</span>${icon('external-link', 's')}</button><button type="button" class="nav" data-link="https://github.com/Yujisuru/JUNKYARD-----ViceTools/issues">${icon('github')}<span>Problems and help</span>${icon('external-link', 's')}</button>`;
+  const foot = () => `<button type="button" class="nav" data-news>${icon('sparkles')}<span>What's new</span></button><button type="button" class="nav" data-look-switch title="Switch between the loud look and the simple one">${icon('palette')}<span class="when-loud">Simple look</span><span class="when-simple">Bold look</span></button><button type="button" class="nav discord" data-link="https://discord.gg/FtReAqN5Nh">${icon('messages-square')}<span>Join the Discord</span>${icon('external-link', 's')}</button><button type="button" class="nav" data-link="https://github.com/Yujisuru/JUNKYARD-----ViceTools/issues">${icon('github')}<span>Problems and help</span>${icon('external-link', 's')}</button>`;
   const initials = n => esc(n.replace(/[^\p{L} ]/gu, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?');
   const blank = x => x.draw ? `<span style="display:contents${x.c ? ';--c:' + x.c : ''}">${x.draw}</span>` : x.kind === 'people' ? `<span class="avatar big">${initials(x.n)}</span>` : blankOf(x, icon);
   const picture = (x, i = 0) => x.pics[i] ? `<img loading="lazy" alt="" src="${x.pics[i]}">` : blank(x);
@@ -78,7 +78,7 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
     el.innerHTML = `<header class="lib-head"><div><h2>${label(L.cat)}</h2><p><span class="mark ${mark[0]}">${icon(mark[2])}${mark[1]}</span> ${plural(list.length, 'item')}${L.who ? ` for ${L.who === 'L' ? 'Lucia' : 'Jason'}${L.cat === 'npc' || L.cat === 'story' ? '\'s body' : ''}` : ''}</p></div>
         <label class="search">${icon('search')}<input id="lq" type="search" value="${esc(L.q)}" placeholder="Name, hash key or model" autocomplete="off" spellcheck="false" aria-label="Search ${label(L.cat).toLowerCase()}"></label>
         <div class="chips">${[['', 'Everyone'], ['L', 'Lucia'], ['J', 'Jason']].map(([k, n]) => `<button type="button" class="chip" data-for="${k}" aria-pressed="${L.who === k}">${n}</button>`).join('')}${chips.size > 1 ? '<i class="rule"></i>' + [['', rows.length], ...[...chips].sort((a, b) => b[1] - a[1])].map(([c, n]) => `<button type="button" class="chip" data-chip="${esc(c)}" aria-pressed="${L.chip === c}">${esc(c || 'All')} <small>${n.toLocaleString()}</small></button>`).join('') : ''}</div><div id="lib-note">${notice()}</div></header>
-      <div class="lib-scroll"><div class="lib-grid ${L.cat}">${list.slice(0, L.shown).map((x, i) => `<article class="card2" aria-current="${L.at === x.id}" style="--i:${Math.min(i, 24)}"><button type="button" class="face" data-item="${esc(x.id)}"><span class="pic">${picture(x)}</span><b>${esc(x.n)}</b></button><button type="button" class="key" data-copy="${x.h}" title="Copy the hash key">${x.h.toUpperCase()}</button><small>${esc(x.g ? `${x.chip}${x.g.c.length > 1 ? `, ${x.g.c.length} colours` : ''}` : x.kind === 'people' ? x.m : x.style || x.chip)}</small></article>`).join('')}</div>
+      <div class="lib-scroll"><div class="lib-grid ${L.cat}">${list.slice(0, L.shown).map((x, i) => `<article class="card2" aria-current="${L.at === x.id}" style="--i:${Math.min(i, 24)}"><button type="button" class="face" data-item="${esc(x.id)}"><span class="pic">${picture(x)}</span><b>${esc(x.n)}</b></button><button type="button" class="key" data-copy="${x.h}" title="Copy the hash key">${x.h.toUpperCase()}</button><small>${esc(x.g ? `${x.chip}${x.g.c.length > 1 ? `, ${x.g.c.length} colours` : ''}` : x.kind === 'people' ? x.p.b || x.m : x.style || x.chip)}</small></article>`).join('')}</div>
         ${list.length > L.shown ? `<button type="button" class="soft more" data-lib="more">Show more of ${list.length.toLocaleString()}</button>` : list.length ? '' : `<p class="none">${L.cat === 'makeup' && !L.st.scan ? 'Makeup has no list of its own here: ViceTools reads it out of your game.' : 'Nothing fits that.'}</p>`}</div>`;
     if (keep) $('.lib-scroll', el).scrollTop = top;
     if (focus) { $('#lq').focus(); $('#lq').setSelectionRange(at, at); }
@@ -108,7 +108,7 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
         ${row('Where it is', at || sell, sell ? 'texture store in the game\'s folder' : at?.includes('@') ? 'archive and place in it' : at ? 'archive and file' : '')}${at || sell ? '' : `<div class="keyrow"><dt>Where it is</dt><dd>${x.kind === 'tattoos' ? 'in a texture store (.ttpf) under data/ttdb' : 'in packs.rpf'}<small>${L.st.six ? 'the exact place isn\'t known for this one' : 'connect your game in JUNKYARD, with SixNG, for the exact place'}</small></dd></div>`}
         ${x.o || x.r?.who ? `<div class="keyrow"><dt>Worn by</dt><dd>${esc(x.o || x.r.who)}${x.r?.wearers > 1 ? `<small>and in ${plural(x.r.wearers - 1, 'more look')}</small>` : ''}</dd></div>` : ''}${worn.length ? `<div class="keyrow"><dt>Worn by</dt><dd>${worn.map(p => esc(p.n)).join(', ')}</dd></div>` : ''}</dl>
       <p class="hint">${mark[3]}</p>
-      <div class="btns">${x.g ? `<button type="button" class="main" data-lib="make">${icon('hammer')}Make a mod from it</button>` : ''}${x.kind === 'hair' ? `<button type="button" class="main" data-lib="bring">${icon('file-up')}Bring in a hair model</button>` : ''}${x.kind === 'people' ? `<button type="button" class="main" data-lib="stage">${icon('person-standing')}Try my piece on ${esc(x.n.split(' ')[0])}</button>` : ''}
+      <div class="btns">${x.g ? `<button type="button" class="main" data-lib="make">${icon('hammer')}Make a mod from it</button>` : ''}${x.kind === 'hair' ? `<button type="button" class="main" data-lib="bring">${icon('file-up')}Bring in a hair model</button>` : ''}${x.kind === 'people' ? `<button type="button" class="main" data-lib="stage">${icon('person-standing')}Try my piece on ${x.p.u ? x.w === 'L' ? 'her' : 'him' : esc(x.n.split(' ')[0])}</button>` : ''}
         ${WORN.includes(x.kind) && L.st.six && (x.r || x.kind === 'tattoos' || !taker.solid(x, wearer(x))) ? `<button type="button" class="soft" data-lib="on">${icon('user-round')}See it on ${wearer(x) === 'jason' ? 'Jason' : 'Lucia'}</button>` : ''}
         ${x.r || WORN.includes(x.kind) && taker.solid(x, wearer(x)) ? `<a class="soft" download="${esc((x.m || x.h).replace(/[^\w-]/g, '_'))}.glb" href="/api/lib/model.glb?${new URLSearchParams({kind: x.kind, id: x.kind === 'people' ? x.m : x.h, who: wearer(x)})}">${icon('file-down')}3D model</a>` : ''}${x.pics[x.g ? L.hue : 0] ? `<a class="soft" download="${esc(h)}.webp" href="${x.pics[x.g ? L.hue : 0]}">${icon('image')}Picture</a>` : ''}</div>`;
   }
@@ -275,10 +275,11 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
   };
   const input = t => { if (t.id !== 'lq') return false; clearTimeout(late); late = setTimeout(() => { L.q = $('#lq').value; L.shown = 90; grid(); }, 140); return true; };
   let ready = null;
+  const made = () => `${L.st.renders.folder}|${L.st.renders.characters}`;
   return {
     click, input,
     open: guard(async page => {
-      ready ??= (async () => { const [d, st] = await Promise.all([fetch('library.json').then(r => r.json()), api('/api/lib'), everyone()]); L.d = d; L.st = st; })();
+      ready ??= (async () => { const [d, st] = await Promise.all([fetch('library.json').then(r => r.json()), api('/api/lib'), everyone()]); L.d = d; L.st = st; L.made = made(); })();
       try { await ready; } catch (e) { ready = null; throw e; }
       if (page === 'learn') { learn(); return; }
       if (!L.view) {
@@ -291,6 +292,7 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
         if (once) follow();
       } else {
         L.st = await api('/api/lib');
+        if (L.made !== made()) { await everyone(true); L.made = made(); }     // the batch went on, or another Renders folder was chosen
         L.sets.clear();
         side(); grid(true); detail();
       }

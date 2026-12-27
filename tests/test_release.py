@@ -49,6 +49,7 @@ def test_whats_new_is_about_this_version():
         text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html))
         line = "Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)"  # at the top, and in the footer, where its licence wants it
         assert '<script src="news.js"></script>' in html and text.count(line) == 2 and line in html and "A modified version, not the official one" in text
+        assert all(html.count(x) == 1 for x in ('id="loud"', 'id="simple" disabled', '<script src="theme.js"></script>')) and "data-look-switch" in html and html.index('id="loud"') < html.index('theme.js') < html.index("<body")
         assert "JUNKYARD + ViceTools Features and Development by 3ˣ‿ˣSTYLE" in text and "UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)" in text
 
 

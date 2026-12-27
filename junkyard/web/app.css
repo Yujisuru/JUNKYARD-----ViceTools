@@ -68,7 +68,7 @@ select.chip.on { color: var(--sg-text-1); border-color: var(--tube); }
 #view:active { cursor: grabbing; }
 #view:focus-visible { outline-offset: -3px; }
 .no3d { position: absolute; inset: auto 1rem 1rem; color: var(--sg-text-3); font-size: .875rem; }
-.stage-tools { position: absolute; inset-block-start: .75rem; inset-inline-start: .75rem; display: flex; gap: .375rem; }
+.stage-tools { position: absolute; inset-block-start: .75rem; inset-inline: .75rem; display: flex; flex-wrap: wrap; gap: .375rem; pointer-events: none; } .stage-tools > * { pointer-events: auto; }
 .drop { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: .75rem; padding: 1.5rem; text-align: center; background: rgb(8 7 13 / .62); }
 .drop::before { content: ""; position: absolute; inset: .875rem; border: 2px dashed rgb(255 255 255 / .2); border-radius: var(--sg-radius-md); pointer-events: none; }
 .drop h2 { font-size: 1.75rem; }
