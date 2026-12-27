@@ -3,7 +3,7 @@
 JUNKYARD (called VRC2GTAVI up to 0.19) reads and writes formats others worked out. Code that follows them says where in its comments.
 
 - **JUNKYARD + ViceTools Features and Development by 3ˣ‿ˣSTYLE**
-- **UI inspiration by Boyley1996's LeonidaLabsSE** (https://github.com/Boyley1996): the sidebar, the stage in the middle and the bar at the bottom follow its idea. None of its
+- **Base UI inspiration by Boyley1996's LeonidaLabsSE** (https://github.com/Boyley1996): the sidebar, the stage in the middle and the bar at the bottom follow its idea. None of its
   code or pictures are used.
 - The logos, the palms, the washing and ViceTools' room of "What's new" are drawn for these two apps in tools/make_art.py. They show no game's characters, logos or footage.
 - **s4pi / s4pe (Sims4Tools)**: Peter Jones, Rick, ChaosMageX, andrewtavera, granthes, snaitf, Kuree,

@@ -99,7 +99,7 @@ game, a few at a time, and the app photographs them and keeps them. Nothing from
 
 ## Characters
 
-The **Characters** tab has 1,448 of the game's characters (the story's, creatures, and people of the city) and 434 ready-made
+The **Characters** tab has 1,448 of the game's characters (the story's, creatures, and NPCs) and 434 ready-made
 outfits for Lucia and Jason (the story's, modded looks, costumes).
 
 - **Find** one by name, by the game's name (`cs_vicki`), or by the number of a look (1 to 2379, as XENO Custom Build counts them).

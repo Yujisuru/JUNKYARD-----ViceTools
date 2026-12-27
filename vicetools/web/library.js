@@ -7,7 +7,7 @@ const CATS = [
   ['Wear', [['clothes', 'Clothes', 'shirt'], ['shoes', 'Shoes and socks', 'footprints'], ['accessories', 'Accessories', 'gem'], ['under', 'Underwear and swim', 'waves']]],
   ['Head', LISTS.filter(c => c[0] !== 'tattoos')],
   ['Skin', LISTS.filter(c => c[0] === 'tattoos')],
-  ['People', [['story', 'Story characters', 'crown'], ['npc', 'NPCs and peds', 'users']]]];
+  ['People', [['story', 'Story characters', 'crown'], ['npc', 'NPCs', 'users']]]];
 const SLOTS = {shoes: ['Shoes', 'Socks'], under: ['Bra or bikini top', 'Underwear', 'Swimsuit'],
   accessories: ['Hat', 'Helmet', 'Headphones', 'Mask', 'Glasses', 'Watch', 'Bracelet', 'Rings', 'Necklace', 'Earrings', 'Neckwear', 'Gloves', 'Belts and straps', 'Bag', 'Body armour', 'Costume pieces']};
 const yes = ['yes', 'Works', 'circle-check'], half = ['half', 'Partly', 'triangle-alert'], look = ['look', 'To look at', 'eye'];

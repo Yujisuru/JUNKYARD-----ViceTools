@@ -730,7 +730,7 @@ const removeSwap = guard(async id => {
 });
 
 // ---- the game's characters: what each one wears, shown from the player's own game, and swaps that show on them
-const LEAD = {L: 'lucia', J: 'jason'}, KINDS = [['cast', 'Story'], ['people', 'City'], ['looks', 'Outfits']];
+const LEAD = {L: 'lucia', J: 'jason'}, KINDS = [['cast', 'Story'], ['people', 'NPCs'], ['looks', 'Outfits']];
 const isLook = p => p.i.startsWith('look/');
 const who = () => S.person && S.cast?.by.get(S.person);
 const castOn = () => S.tab === 'people' ? who() || null : null;               // the Characters tab is about them; on the stage they stay in every tab
@@ -1546,7 +1546,7 @@ const CREDITS = `<div class="dlg"><header><h2 id="credits-t">Credits</h2><button
   <p><a href="https://github.com/NotHGM/save-garage">Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)</a></p>
   <p>JUNKYARD is a modified version, not the official Save Garage, and NotHGM doesn't make, check or support it. The wardrobe's garments, names, colours and item codes, and the look of the window, are Save Garage's work (GPL-3.0 with the terms in NOTICE-SaveGarage.txt). If you like it, <a href="https://savegarage.dev/support">support the original</a>.</p>
   <ul class="plain"><li>JUNKYARD + ViceTools Features and Development by 3ˣ‿ˣSTYLE.</li>
-  <li><a href="https://github.com/Boyley1996">UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)</a></li>
+  <li><a href="https://github.com/Boyley1996">Base UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)</a></li>
   <li><a href="https://github.com/0x000NULL/vicerpf">vicerpf</a> by 0x000NULL (MIT) reads your game and installs the swaps. You download it yourself.</li>
   <li><a href="https://github.com/FrosttysBots/VicePeds">VicePeds</a> by FrosttysBots (MIT) found how a new mesh and its picture go into GTA VI clothes.</li>
   <li>The mods list, collections, priorities, options, conflicts, changed items and packs follow the ideas of <a href="https://github.com/xivdev/Penumbra">Penumbra</a> and <a href="https://github.com/TexTools/FFXIV_TexTools_UI">TexTools</a> for Final Fantasy XIV, and so does the fitting: clothes carried from the body they were made for to the lead's, and skin hidden under them. None of their code is used.</li>

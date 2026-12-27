@@ -39,7 +39,7 @@
       <div class="in-panel"><header><h2 aria-label="What's new">${tiles('What\'s new', 2)}</h2><p>${NAME} ${VERSION}</p></header>
         <ul>${NEWS.map(([i, t, d, go], k) => `<li style="--n:${k}">${go ? `<button type="button" data-in-go="${go}">` : '<div>'}<svg class="i"><use href="#${i}"/></svg><span><b>${t}</b><small>${d}</small></span>${go ? '<em>Show me</em></button>' : '</div>'}</li>`).join('')}</ul>
         <footer><button type="button" class="in-start" data-in-go="">Start ${NAME}</button><label><input type="checkbox" id="in-every"${kept('news-every') === 'no' ? '' : ' checked'}> Show this at every start</label><button type="button" class="in-more" data-link="https://github.com/Yujisuru/JUNKYARD-----ViceTools/releases">Everything that changed</button></footer>
-        <p class="in-by">JUNKYARD + ViceTools Features and Development by 3ˣ‿ˣSTYLE<br><button type="button" data-link="https://github.com/Boyley1996">UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)</button></p></div>`;
+        <p class="in-by">JUNKYARD + ViceTools Features and Development by 3ˣ‿ˣSTYLE<br><button type="button" data-link="https://github.com/Boyley1996">Base UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)</button></p></div>`;
 
   const hold = on => { for (const x of document.body.children) if (x !== el) x.inert = on; };
   let loaded = false, from = null, done;

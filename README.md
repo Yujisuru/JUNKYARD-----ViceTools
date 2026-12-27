@@ -504,7 +504,7 @@ Those tables are changed here, and JUNKYARD is not an official Astra XO. See [NO
 
 **JUNKYARD + ViceTools Features and Development by 3ˣ‿ˣSTYLE**
 
-UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)
+Base UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)
 
 It stands on the work of vicerpf (0x000NULL), VicePeds (FrosttysBots), SixNG (holdmysocks), Kerosene and ViceHook, s4pi and TS4SimRipper, and on the
 ideas of Penumbra and TexTools. Everyone is in [CREDITS.md](CREDITS.md).

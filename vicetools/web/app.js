@@ -214,7 +214,7 @@ function dressPerson() {                                                        
 }
 async function choosePerson() {
   const w = whose() === 'jason' ? 'J' : 'L', all = (await everyone()).filter(p => p.w === w), d = $('#dlg');
-  const rows = q => { const k = q.toLowerCase().split(/\s+/).filter(Boolean); return all.filter(p => k.every(x => p.t.includes(x))).slice(0, 60).map(p => `<button type="button" class="rowb plainrow" data-answer="${esc(p.i)}"><span><b>${esc(p.n)}</b><span class="sub">${p.i.startsWith('look/') ? `${Who(whose())}, ${esc(p.g)}` : p.k === 'cast' ? 'Story' : 'City'}</span></span></button>`).join('') || '<p class="none">Nobody found.</p>'; };
+  const rows = q => { const k = q.toLowerCase().split(/\s+/).filter(Boolean); return all.filter(p => k.every(x => p.t.includes(x))).slice(0, 60).map(p => `<button type="button" class="rowb plainrow" data-answer="${esc(p.i)}"><span><b>${esc(p.n)}</b><span class="sub">${p.i.startsWith('look/') ? `${Who(whose())}, ${esc(p.g)}` : p.k === 'cast' ? 'Story' : 'NPC'}</span></span></button>`).join('') || '<p class="none">Nobody found.</p>'; };
   d.innerHTML = `<div class="dlg"><header><h2 id="dlg-t">Who wears it?</h2><button type="button" class="round" data-close aria-label="Close">${icon('x')}</button></header><p>People from your own game with ${Who(whose())}'s body.</p><label class="search">${icon('search')}<input id="pq" type="search" placeholder="Name" autocomplete="off" spellcheck="false"></label><div class="pickmesh" id="prows">${rows('')}</div></div>`;
   $('#pq').addEventListener('input', e => { $('#prows').innerHTML = rows(e.target.value); });
   d.returnValue = '';
@@ -589,7 +589,7 @@ function ask({title, text = '', label = '', value = '', buttons = [['ok', 'OK', 
 }
 const CREDITS = `<ul class="plain"><li><a href="https://github.com/NotHGM/save-garage">Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)</a>: the wardrobe's garments, names, colours and codes, and the look of the window. A modified version, not the official Save Garage.</li>
   <li>JUNKYARD + ViceTools Features and Development by 3ˣ‿ˣSTYLE.</li>
-  <li><a href="https://github.com/Boyley1996">UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)</a></li>
+  <li><a href="https://github.com/Boyley1996">Base UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)</a></li>
   <li>The idea of a workshop beside a mod manager is that of <a href="https://github.com/TexTools/FFXIV_TexTools_UI">TexTools</a> and <a href="https://github.com/xivdev/Penumbra">Penumbra</a> for Final Fantasy XIV. None of their code is used, and they have no part in this.</li>
   <li><a href="https://github.com/0x000NULL/vicerpf">vicerpf</a> by 0x000NULL reads the game's models, and <a href="https://github.com/holdmysocks/SixNG">SixNG</a> by holdmysocks gives them their real colours. You download both yourself.</li>
   <li>How garments are built and hide the skin was found by <a href="https://github.com/FrosttysBots/VicePeds">VicePeds</a> (FrosttysBots) and SixNG.</li>
