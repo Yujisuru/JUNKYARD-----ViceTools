@@ -11,7 +11,9 @@
 - **"Check my mod"** looks a piece over before it goes to JUNKYARD: parts that hang on no bone, cloth that tears in a pose, skin that pokes through, small holes, loose bits, a piece that is inside out, pictures that are missing, coarse or
   clear, too many triangles, no slot, options that look the same. Each comes with what to do, most with a button that does it. "Send to JUNKYARD" checks first.
 - Two new tools in ViceTools: close small holes, and take loose bits away.
-- **New logos, in neon.** JUNKYARD's J is the hook of a scrapyard crane, over stacks of old cars at sunset. ViceTools' V has a sewing needle for its right arm.
+- **"What's new" greets you.** Both apps open on it at once and load behind it, under two palms with the washing hung between them: JUNKYARD at sunset, ViceTools in its workshop. Press Start, the
+  palms part, and the window is there. Untick "Show this at every start" and it only comes after an update. It is also at the left, whenever you like.
+- **New logos.** JUNKYARD's is a pile of clothes on old wrecked cars, with a palm tree next to it. ViceTools' V has a sewing needle for its right arm. Their names light up in neon at the top.
 - **A new look for both windows.** Your mods in sections at the left, the model on a stage in the middle, the wardrobe at the right, and one bar at the bottom that counts your changes.
 - **It says when something is done.** Installed, saved, sent and undone each get a clear message, with what to do next.
 - **Undo and Undo all.** The bar lists every change since your last install. Take back the last one, or all of them.

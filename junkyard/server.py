@@ -30,7 +30,7 @@ PAGE = "https://github.com/Yujisuru/JUNKYARD-----ViceTools"  # the source, the d
 DISCORD = "https://discord.gg/FtReAqN5Nh"
 LINKS = (PAGE, PAGE + "/releases", PAGE + "/issues", PAGE + "/issues/new/choose", DISCORD, "https://github.com/NotHGM/save-garage", "https://savegarage.dev/support", "https://github.com/0x000NULL/vicerpf",
          "https://github.com/FrosttysBots/VicePeds", "https://github.com/xivdev/Penumbra", "https://github.com/TexTools/FFXIV_TexTools_UI",
-         "https://github.com/jazzbuzz/astraxo-gta6-save-editor", "https://github.com/Loomirr/VIceStudio", "https://github.com/CmarNYC-Tools/TS4SimRipper", "https://github.com/s4ptacle/Sims4Tools", "https://github.com/ACDevkit/Kerosene", "https://github.com/0x000NULL/vicehook", "https://github.com/holdmysocks/SixNG/releases", "https://github.com/holdmysocks/SixNG")
+         "https://github.com/jazzbuzz/astraxo-gta6-save-editor", "https://github.com/Loomirr/VIceStudio", "https://github.com/CmarNYC-Tools/TS4SimRipper", "https://github.com/s4ptacle/Sims4Tools", "https://github.com/ACDevkit/Kerosene", "https://github.com/0x000NULL/vicehook", "https://github.com/holdmysocks/SixNG/releases", "https://github.com/holdmysocks/SixNG", "https://github.com/Boyley1996")
 PLAIN = (ValueError, KeyError, OSError, outfits.OutfitError, source.SourceError, unitypkg.UnityPackageError, game.GameError,
          build.BuildError, fitting.FitError, packs.PackError, fbx.FbxError, gltf.GltfError, kits.KitError, part.PartError)
 MAX_UPLOAD = 6 << 30

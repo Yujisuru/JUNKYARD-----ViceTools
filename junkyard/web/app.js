@@ -1504,7 +1504,9 @@ addEventListener('drop', guard(async e => { if (!files(e)) return; e.preventDefa
 const CREDITS = `<div class="dlg"><header><h2 id="credits-t">Credits</h2><button type="button" class="round" data-close aria-label="Close">${icon('x')}</button></header>
   <p><a href="https://github.com/NotHGM/save-garage">Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)</a></p>
   <p>JUNKYARD is a modified version, not the official Save Garage, and NotHGM doesn't make, check or support it. The wardrobe's garments, names, colours and item codes, and the look of the window, are Save Garage's work (GPL-3.0 with the terms in NOTICE-SaveGarage.txt). If you like it, <a href="https://savegarage.dev/support">support the original</a>.</p>
-  <ul class="plain"><li><a href="https://github.com/0x000NULL/vicerpf">vicerpf</a> by 0x000NULL (MIT) reads your game and installs the swaps. You download it yourself.</li>
+  <ul class="plain"><li>JUNKYARD + ViceTools Features and Development by 3ˣ‿ˣSTYLE.</li>
+  <li><a href="https://github.com/Boyley1996">UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)</a></li>
+  <li><a href="https://github.com/0x000NULL/vicerpf">vicerpf</a> by 0x000NULL (MIT) reads your game and installs the swaps. You download it yourself.</li>
   <li><a href="https://github.com/FrosttysBots/VicePeds">VicePeds</a> by FrosttysBots (MIT) found how a new mesh and its picture go into GTA VI clothes.</li>
   <li>The mods list, collections, priorities, options, conflicts, changed items and packs follow the ideas of <a href="https://github.com/xivdev/Penumbra">Penumbra</a> and <a href="https://github.com/TexTools/FFXIV_TexTools_UI">TexTools</a> for Final Fantasy XIV, and so does the fitting: clothes carried from the body they were made for to the lead's, and skin hidden under them. None of their code is used.</li>
   <li><a href="https://github.com/holdmysocks/SixNG">SixNG</a> by holdmysocks (GPL-3.0) shows the clothes with their real colours and prints, and the characters with their real face, skin and hair, from your own game. It is optional and you download it yourself.</li>
@@ -1548,4 +1550,5 @@ const CREDITS = `<div class="dlg"><header><h2 id="credits-t">Credits</h2><button
   if (o) await guard(openOutfit)(o.id);
   if (st.job && !st.job.done) follow(st.job.what);
   ping();
-})().catch(e => toast(e.message, 'bad'));
+})().catch(e => toast(e.message, 'bad')).finally(() => window.WHATSNEW?.ready());
+addEventListener('news-go', e => { if (e.detail === 'renders') openSetup(); else setTab(e.detail); });

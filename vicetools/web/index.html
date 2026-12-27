@@ -10,10 +10,12 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="look.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="news.css">
 </head>
 <body class="vt">
+<script src="news.js"></script>
 <header class="bar">
-  <h1 class="logo"><img src="logo.svg" alt="" width="34" height="34"><span>Vice<b>Tools</b></span></h1>
+  <h1 class="logo" aria-label="ViceTools"><img src="logo.svg" alt="" width="40" height="40"><span class="neon" aria-hidden="true"><i data-l="V" style="--n:0">V</i><i data-l="i" style="--n:1">i</i><i data-l="c" style="--n:2">c</i><i data-l="e" style="--n:3">e</i><i data-l="T" style="--n:4">T</i><i data-l="o" style="--n:5">o</i><i data-l="o" style="--n:6">o</i><i data-l="l" style="--n:7">l</i><i data-l="s" style="--n:8">s</i></span></h1>
   <nav class="modes" id="modes" aria-label="Pages">
     <button type="button" data-mode="library" aria-current="true"><svg class="i"><use href="#library"/></svg>Library</button>
     <button type="button" data-mode="workshop"><svg class="i"><use href="#hammer"/></svg>Workshop</button>
@@ -95,7 +97,8 @@
 </main>
 <p class="legal">
   <a href="https://github.com/NotHGM/save-garage">Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)</a>.
-  A modified version, not the official one, and not made, checked or supported by NotHGM. <button type="button" id="credits-open">Credits</button>
+  A modified version, not the official one, and not made, checked or supported by NotHGM. <button type="button" id="credits-open">Credits</button><br>
+  JUNKYARD + ViceTools Features and Development by 3ˣ‿ˣSTYLE. <a href="https://github.com/Boyley1996">UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)</a>
 </p>
 <dialog id="dlg" aria-labelledby="dlg-t"></dialog>
 <div class="passed" id="passed" role="status" hidden></div>

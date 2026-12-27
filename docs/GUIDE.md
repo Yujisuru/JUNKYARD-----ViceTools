@@ -22,6 +22,11 @@ Everything the app does, page by page. For a first look see the [README](../READ
 
 To keep it off the internet, write `off` in a text file `update-from.txt` beside the updater. A page of your own (`owner/name` on GitHub) can stand there too.
 
+## The start
+
+JUNKYARD and ViceTools open on **What's new** and load behind it. **Start** (or Enter, or Esc) takes you to the window, and "Show me" to the page in question. Untick **Show this at every start** and
+it only comes after an update. "What's new" at the bottom left opens it again. With "reduce motion" switched on in your system's settings nothing moves.
+
 ## Use
 
 1. **Import** a VRChat `.unitypackage`, `.fbx` or `.glb`, a Sims 4 `.package`, a Cyberpunk 2077 `.archive`, or the `.zip`, `.7z` or

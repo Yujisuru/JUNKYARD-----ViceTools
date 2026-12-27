@@ -27,7 +27,7 @@ WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 LINKS = (*shared.LINKS, "https://www.blender.org/download/", "https://github.com/sentfromspacevr/robust-weight-transfer")
 PLAIN = (*shared.PLAIN, M.MeshError, store.StoreError, exchange.ExchangeError, items.ItemError, pack.PackError, layers.LayerError)
 # files of the window that are JUNKYARD's: the wardrobe, the look, the icons, the 3D library
-THEIRS = re.compile(r"(tokens\.css|app\.css|look\.css|done\.js|lists\.js|viewer\.js|shapes\.css|shapes\.js|icons\.svg|icons-LICENSE\.txt|wardrobe\.json|wardrobe-others\.json|characters\.json|library\.json|fonts/[\w.-]+|vendor/[\w./-]+)")
+THEIRS = re.compile(r"(tokens\.css|app\.css|look\.css|done\.js|lists\.js|news\.js|news\.css|news/[\w.-]+|viewer\.js|shapes\.css|shapes\.js|icons\.svg|icons-LICENSE\.txt|wardrobe\.json|wardrobe-others\.json|characters\.json|library\.json|fonts/[\w.-]+|vendor/[\w./-]+)")
 
 
 class Settings(project.Project):

@@ -23,4 +23,4 @@ packages = ["junkyard", "vicetools"]
 
 [tool.setuptools.package-data]
 vicetools = ["web/*"]
-junkyard = ["data/*", "native/*", "web/*", "web/fonts/*", "web/vendor/three/*", "web/vendor/three/build/*", "web/vendor/three/examples/jsm/*/*"]
+junkyard = ["data/*", "native/*", "web/*", "web/fonts/*", "web/news/*", "web/vendor/three/*", "web/vendor/three/build/*", "web/vendor/three/examples/jsm/*/*"]

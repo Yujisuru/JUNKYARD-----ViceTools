@@ -582,6 +582,8 @@ function ask({title, text = '', label = '', value = '', buttons = [['ok', 'OK', 
   return new Promise(ok => { d.addEventListener('close', () => ok(d.returnValue ? (label && d.returnValue === 'ok' ? $('#ask-v').value.trim() : d.returnValue) : null), {once: true}); });      // null: closed
 }
 const CREDITS = `<ul class="plain"><li><a href="https://github.com/NotHGM/save-garage">Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)</a>: the wardrobe's garments, names, colours and codes, and the look of the window. A modified version, not the official Save Garage.</li>
+  <li>JUNKYARD + ViceTools Features and Development by 3ˣ‿ˣSTYLE.</li>
+  <li><a href="https://github.com/Boyley1996">UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)</a></li>
   <li>The idea of a workshop beside a mod manager is that of <a href="https://github.com/TexTools/FFXIV_TexTools_UI">TexTools</a> and <a href="https://github.com/xivdev/Penumbra">Penumbra</a> for Final Fantasy XIV. None of their code is used, and they have no part in this.</li>
   <li><a href="https://github.com/0x000NULL/vicerpf">vicerpf</a> by 0x000NULL reads the game's models, and <a href="https://github.com/holdmysocks/SixNG">SixNG</a> by holdmysocks gives them their real colours. You download both yourself.</li>
   <li>How garments are built and hide the skin was found by <a href="https://github.com/FrosttysBots/VicePeds">VicePeds</a> (FrosttysBots) and SixNG.</li>
@@ -951,4 +953,5 @@ async function ping() {
   try { last = localStorage.getItem('vt-project') || ''; } catch { /* not kept */ }
   const p = S.st.projects.find(x => x.id === (last || S.st.kept.last)) || null;
   if (p) await openProject(p.id);
-})().catch(e => toast(e.message, 'bad'));
+})().catch(e => toast(e.message, 'bad')).finally(() => window.WHATSNEW?.ready());
+addEventListener('news-go', e => setMode(e.detail));

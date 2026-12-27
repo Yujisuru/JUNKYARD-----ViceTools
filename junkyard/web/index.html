@@ -9,10 +9,12 @@
 <link rel="stylesheet" href="shapes.css">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="news.css">
 </head>
 <body class="jy" data-who="lucia">
+<script src="news.js"></script>
 <header class="bar">
-  <h1 class="logo"><img src="logo.svg" alt="" width="34" height="34"><span>JUNK<b>YARD</b></span></h1>
+  <h1 class="logo" aria-label="JUNKYARD"><img src="icon.svg" alt="" width="40" height="40"><span class="neon" aria-hidden="true"><i data-l="J" style="--n:0">J</i><i data-l="U" style="--n:1">U</i><i data-l="N" style="--n:2">N</i><i data-l="K" style="--n:3">K</i><i data-l="Y" style="--n:4">Y</i><i data-l="A" style="--n:5">A</i><i data-l="R" style="--n:6">R</i><i data-l="D" style="--n:7">D</i></span></h1>
   <ol class="rail" id="rail" aria-label="From an outfit to the game"></ol>
   <button type="button" class="pill" id="game-pill"><i class="dot"></i><span>Checking your game</span></button>
   <button type="button" class="round social" data-link="https://discord.gg/FtReAqN5Nh" title="Join the Discord" aria-label="Join the Discord"><svg class="i"><use href="#messages-square"/></svg></button>
@@ -71,6 +73,7 @@
       </div>
     </section>
     <div class="side-foot">
+      <button type="button" class="nav" data-news><svg class="i"><use href="#sparkles"/></svg><span>What's new</span></button>
       <button type="button" class="nav discord" data-link="https://discord.gg/FtReAqN5Nh"><svg class="i"><use href="#messages-square"/></svg><span>Join the Discord</span><svg class="i s"><use href="#external-link"/></svg></button>
       <button type="button" class="nav" data-link="https://github.com/Yujisuru/JUNKYARD-----ViceTools/issues"><svg class="i"><use href="#github"/></svg><span>Problems and help</span><svg class="i s"><use href="#external-link"/></svg></button>
     </div>
@@ -152,7 +155,8 @@
 </footer>
 <p class="legal">
   <a href="https://github.com/NotHGM/save-garage">Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)</a>.
-  A modified version, not the official one, and not made, checked or supported by NotHGM. <button type="button" id="credits-open">Credits</button>
+  A modified version, not the official one, and not made, checked or supported by NotHGM. <button type="button" id="credits-open">Credits</button><br>
+  JUNKYARD + ViceTools Features and Development by 3ˣ‿ˣSTYLE. <a href="https://github.com/Boyley1996">UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)</a>
 </p>
 
 <dialog id="setup" aria-labelledby="setup-t"></dialog>
