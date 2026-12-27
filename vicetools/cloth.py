@@ -193,7 +193,10 @@ def seams(rgba: np.ndarray, m: M.Mesh, wide: float, colour: str | None = None, a
     px = size / wide
     # the turned-in edge has no place of its own on the picture: leave it out
     u, v = m.uv[m.f[:, 1]] - m.uv[m.f[:, 0]], m.uv[m.f[:, 2]] - m.uv[m.f[:, 0]]
-    m = M.pick(m, np.abs(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]) > 1e-10)
+    flat = np.abs(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]) > 1e-10
+    if not flat.any():  # a model that came without a layout has no edges to stitch
+        return rgba
+    m = M.pick(m, flat)
     k = 2 if size <= 1024 else 1
     im = Image.fromarray(rgba[..., :3]).resize((size * k, size * k), Image.BICUBIC) if k > 1 else Image.fromarray(rgba[..., :3])
     over = Image.new("RGBA", im.size, (0, 0, 0, 0))

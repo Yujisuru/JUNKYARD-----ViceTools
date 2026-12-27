@@ -441,6 +441,8 @@ class Project:
         stays. Pieces of different mods can; the mods' priorities say which one shows (`effective`)."""
         with self.lock:
             old = next((s for s in self.swaps if s["id"] == d.get("id")), None)
+            if old is None and d.get("id") and not d.get("outfit"):  # a change to one that was taken back meanwhile
+                raise KeyError("that swap isn't there any more")
             s = dict(old or {"id": uuid.uuid4().hex[:8], "on": True, "adjust": {}, "model": "", "fit": None})
             for k in ("outfit", "model", "mesh", "who", "garment", "gta", "gta_model", "slot", "piece"):
                 if k in d:

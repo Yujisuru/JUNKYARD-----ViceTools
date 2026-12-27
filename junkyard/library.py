@@ -129,7 +129,7 @@ class Library:
                 w = WOMAN.search(m) or next(filter(None, map(BODY.search, worn)), None)
                 w = "L" if w and w.group(1) == "f" else "J"
                 rows.append({"i": f"made/{m}", "w": w, "m": m, "n": called(m, w, names), "k": "cast" if re.match(r"(?:cs|hc|player)_", m) else "people", "u": 1 if m.startswith("0x") else 0,
-                             "c": " ".join(c for c, _m in wears(r)), "o": " ".join(m for _c, m in wears(r))})
+                             "c": " ".join(c for c, _m in wears(r)), "models": " ".join(m for _c, m in wears(r))})
             for p in sorted(rows, key=lambda p: (p["u"], p["n"].lower())):
                 n = 2
                 while p["n"] in used:

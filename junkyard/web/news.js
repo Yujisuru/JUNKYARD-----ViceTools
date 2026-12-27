@@ -2,7 +2,7 @@
 // A plain script at the top of the page, so that it is there at once. The app says WHATSNEW.ready() when it has loaded.
 // Every drawing is made for these two apps (tools/make_art.py); nothing of the game is used.
 (() => {
-  const VERSION = '0.26.0', VT = document.body.classList.contains('vt'), NAME = VT ? 'ViceTools' : 'JUNKYARD', KEY = VT ? 'vt-' : 'jy-';
+  const VERSION = '0.26.1', VT = document.body.classList.contains('vt'), NAME = VT ? 'ViceTools' : 'JUNKYARD', KEY = VT ? 'vt-' : 'jy-';
   const NEWS = VT ? [
     ['layers', 'Paint in layers', 'Colours, fabrics, trims and pictures lie on top of each other. Change any of them later.', 'workshop'],
     ['clipboard-check', 'Check my mod', 'Finds holes, tears and wrong bones before it goes to JUNKYARD, and fixes most.', 'workshop'],
@@ -13,7 +13,7 @@
     ['scissors', 'Barber and tattoos', 'Every hairstyle, beard, makeup and tattoo, with pictures, hash keys and 3D models.', 'looks'],
     ['shirt', 'Real names on Cyberpunk mods', 'Drop in a whole Nexus download: its clothes come with their own names and icons.', 'mods'],
     ['camera', 'Everybody in 3D', 'Two batch files make every character and hairstyle, and they stand here and in ViceTools.', 'renders'],
-    ['circle-check', 'Works with larp-more-better 0.9.0', 'And the "2.93 TiB" error at Install is gone.', '']];
+    ['circle-check', 'Fixed in 0.26.1', 'Picking a character works again, and the window no longer freezes once its pictures are taken.', '']];
   const kept = (k, v) => { try { return v === undefined ? localStorage.getItem(KEY + k) : localStorage.setItem(KEY + k, v); } catch { return null; } };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = ms => new Promise(ok => setTimeout(ok, ms));
   let again = false;   // F5 is no new start

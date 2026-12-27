@@ -263,7 +263,9 @@ class App(shared.App):
         """A new part cut from the body, or one of those with other sliders."""
         b = self.body(w.now["who"])
         old = w.part(d["part"]) if d.get("part") else None
-        kind = old["pattern"]["kind"] if old and old.get("pattern") else d.get("kind")
+        if old is not None and not old.get("pattern"):
+            raise store.StoreError("This part was changed by hand since it was cut, so the sliders don't fit it any more. Undo goes back to them.")
+        kind = old["pattern"]["kind"] if old else d.get("kind")
         m, wide, sliders = patterns.make(b, kind, {**(old["pattern"]["sliders"] if old and old.get("pattern") else {}), **(d.get("sliders") or {})})
         w.step("the pattern", f"pattern {old['id']}" if old else "")
         slot = patterns.KINDS[kind]["slot"]

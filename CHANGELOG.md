@@ -1,5 +1,17 @@
 # What changed
 
+## 0.26.1
+
+- **Fixed: picking a character said "p.o?.split is not a function".** It came with 0.26.0 and hit every character of the app's own list.
+- **Fixed: JUNKYARD could freeze for good with SixNG.** It happened once there was no picture of the clothes left to take, after six had failed in a row, or when pictures were switched off while one was being taken.
+- **Fixed: in ViceTools' library, the 3D model was too large and off to the side** on screens that Windows shows at 125% or 150%.
+- Searching for a character finds names first, then what people wear, and now for everyone: "cowboy hat", "high heels", "police".
+- Fixed: typing in the search before the characters were there broke the page.
+- Fixed in ViceTools: a change that was still on its way when you opened another project could go to the wrong one, or bring the first one back. Moving two sliders quickly could lose the first.
+- Fixed in ViceTools: errors when a part was deleted, moved or painted on while another change was still running, and with fabrics on a model that has no picture layout.
+- Fixed: saving a pack twice in a row, the help report while your game was being read, and options, "see" and "go to" on something that had just been removed.
+- Both windows are now opened and clicked through by a test before each release.
+
 ## 0.26.0
 
 - **ViceTools works in layers.** Put colours, fabrics, trims, fades, pictures and tints on top of each other, and recolour, hide, move or swap each one whenever you like. The brush paints on a layer of its own, or says where a layer shows.

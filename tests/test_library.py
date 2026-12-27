@@ -11,7 +11,7 @@ from PIL import Image
 
 from junkyard import gltf, library, project, six, studio
 from tests.test_server import Page
-from tests.test_vicetools import Page as ToolsPage
+from tests.test_vicetools import Tools as ToolsPage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAKE = os.path.join(HERE, "fake_six.py")
@@ -247,7 +247,10 @@ def test_people_the_list_has_no_name_for(game, tmp_path):
         assert list(more) == ["cs_sc_alien", "hc_cs_mandy", "a_f_x_aa_tourist_swim_xxl_low_07", "0x0007f78b", "0xf713d8cb"]
         assert [p["n"] for p in more.values()] == ["Alien #2", "Mandy #2", "Tourist Swim XXL (F)", "Man 0007F78B", "Woman F713D8CB"]
         assert [p["w"] for p in more.values()] == ["J", "L", "L", "J", "L"] and [p["k"] for p in more.values()] == ["cast", "cast", "people", "people", "people"]
-        assert more["0xf713d8cb"]["c"] == "00000010 00000012" and more["0xf713d8cb"]["o"] == "shoessneakers_fr1_003 pantscargo_fr1_002"
+        assert more["0xf713d8cb"]["c"] == "00000010 00000012" and more["0xf713d8cb"]["models"] == "shoessneakers_fr1_003 pantscargo_fr1_002"
+        listed = page.ok("/characters.json")["people"]  # both kinds stand in one list: what they share means the same
+        for k in {k for p in more.values() for k in p} & {k for p in listed for k in p}:
+            assert {type(p[k]) for p in more.values()} <= {type(p[k]) for p in listed if k in p}, k
         assert "npc_8ce923f7" in page.ok("/api/lib")["people"]  # the list's name for a creature that the batch knows by its number
         assert page.app.library.someone("made/0xf713d8cb")["n"] == "Woman F713D8CB" and page.app.library.someone("made/0x00000001") is None
 

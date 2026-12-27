@@ -3,7 +3,7 @@ import {shape} from './shapes.js';
 import {createViewer} from './viewer.js';
 import {createPacks} from './packs.js';
 import {createLooks} from './looks.js';
-import {pieceName, together} from './names.js';
+import {pieceName, together, people} from './names.js';
 import {say, moment} from './done.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -128,8 +128,9 @@ async function takePhotos() {
   if (taking || !S.photos || !view || !S.game?.ready) return;
   taking = true;
   try {
-    for (;;) {
-      const todo = inSight().filter(({g, i}) => shelf.get(g.id) !== '' && !photo(g, i)).slice(0, 8), ask = todo.filter(x => !shelf.has(x.g.id));
+    const tried = new Set();
+    while (S.photos) {
+      const todo = inSight().filter(({g, i}) => shelf.get(g.id) !== '' && !photo(g, i) && !tried.has(`${g.id}|${i}`)).slice(0, 8), ask = todo.filter(x => !shelf.has(x.g.id));
       if (!todo.length) break;
       if (ask.length) {
         $('#taking').hidden = false;
@@ -138,6 +139,7 @@ async function takePhotos() {
         for (const {g} of ask) shelf.set(g.id, r.made[g.id] || '');
       }
       for (const {g, i} of todo) {
+        tried.add(`${g.id}|${i}`);
         const k = shelf.get(g.id), c = g.c[i]?.[2] || '';
         if (!k || !S.photos) continue;
         if (!shots.get(`${k}|${c}`)) shots.set(`${k}|${c}`, await view.photograph(await api('/api/garment.glb?' + new URLSearchParams({key: k, c}))));
@@ -178,7 +180,7 @@ function takeReal() {
   clearTimeout(real.later);
   if (!real.on || !S.photos || !view || taking) return;
   if (performance.now() - (real.pace.at(-1) || 0) > 60000) real.pace = [];
-  while (real.busy < (real.done ? real.lanes : 1)) { real.busy++; lane(); }     // the first one alone: SixNG may still be making its list of clothes
+  for (let n = (real.done ? real.lanes : 1) - real.busy; n > 0; n--) { real.busy++; lane(); }     // the first one alone: SixNG may still be making its list of clothes. Counted beforehand: a lane that finds nothing to do is over at once
 }
 async function lane() {
   let more = 0;
@@ -508,7 +510,7 @@ async function openOutfit(id, again) {
   dress();
 }
 // change a mod's settings in this collection; colour and model need its pieces read again
-let modWait = 0;
+let modWait = 0, modDue = null;
 const setMod = guard(async (id, settings, soon, again) => {
   const m = setOf(id);
   for (const [k, v] of Object.entries(settings)) if (k === 'shapes' || k === 'materials' || k === 'colours') { m[k] = {...m[k], ...v}; for (const n in m[k]) if (m[k][n] === null) delete m[k][n]; } else m[k] = v;
@@ -516,7 +518,10 @@ const setMod = guard(async (id, settings, soon, again) => {
   if (!soon) { await send(); return; }
   drawDock();
   clearTimeout(modWait);
-  modWait = setTimeout(guard(async () => { S.st = await api('/api/mod', {id, settings: {shapes: m.shapes, materials: m.materials}}); drawDock(); drawPictures(); dress(); }), 260);
+  const last = modDue, keep = guard(async () => { if (!modOf(id)) return; S.st = await api('/api/mod', {id, settings: {shapes: m.shapes, materials: m.materials}}); drawDock(); drawPictures(); dress(); });
+  modDue = {id, keep};
+  modWait = setTimeout(() => { modDue = null; keep(); }, 260);
+  if (last && last.id !== id) last.keep();                                     // another mod's change was still waiting
 });
 function selectPiece(key, go = true) {
   S.piece = S.piece === key && go ? null : key;
@@ -550,14 +555,24 @@ function drawFit() {
     <button type="button" class="soft" data-do="reset-fit">${icon('rotate-ccw')}Reset the fit</button><button type="button" class="soft" data-do="vt-piece" data-key="${esc(p.key)}">${icon('pencil-ruler')}Edit in ViceTools</button></div>`;
   el._words = words;
 }
-let wait = 0;
+let wait = 0, fitDue = null;
 function changeFit(change) {
   const p = S.piece && pieceOf(S.piece);
   if (!p) return;
   const s = swapFor(p), now = setting(p), next = change({fit: now.fit, adjust: {...now.adjust}});
   if (s) Object.assign(s, next); else S.draft.set(S.who + p.key, next);
   clearTimeout(wait);
-  wait = setTimeout(guard(async () => { if (s) S.st = (await api('/api/swap', {id: s.id, ...next})).state; drawDock(); dress(); }), 220);
+  const last = fitDue, key = s?.id || S.who + p.key, keep = guard(async () => {
+    if (s && S.st.swaps.some(x => x.id === s.id)) {
+      try { S.st = (await api('/api/swap', {id: s.id, ...next})).state; }
+      catch (e) { if (!/isn't there any more/.test(e.message)) throw e; S.st = await api('/api/state'); draw(); }   // taken back in the same moment
+    }
+    drawDock();
+    dress();
+  });
+  fitDue = {key, keep};
+  wait = setTimeout(() => { fitDue = null; keep(); }, 220);
+  if (last && last.key !== key) last.keep();                                   // another piece's was still waiting
 }
 
 // ---- swaps
@@ -761,7 +776,7 @@ function wornNow() {                                                          //
   const p = who();
   if (!p) return [];
   const r = S.stage?.id === p.i ? S.stage.r : null, codes = r ? r.outfits[r.outfit] : p.c.split(' ').filter(Boolean).map(c => c.slice(0, 8));
-  const o = p.o?.split(' ') || [], c = p.c.split(' ').filter(Boolean);           // what a batch noted of them
+  const o = (p.models || '').split(' '), c = p.c.split(' ').filter(Boolean);           // what a batch noted of them
   return codes.map(code => ({...garmentOf(code, r?.models[code] || o[c.findIndex(x => x.startsWith(code))]), code}));
 }
 const half = p => HALVES[p] || '', OUTER = new Set(['Jacket', 'Sweater or hoodie', 'Gilet']);
@@ -795,6 +810,7 @@ function leaveCharacter() { S.person = null; S.stage = null; S.batch = null; S.g
 let asking = 0;
 const showCharacter = guard(async (id, outfit = 0) => {
   const p = S.cast.by.get(id), my = ++asking, same = S.person === id;
+  if (!p) return;
   S.person = id;
   S.worn = outfit;
   S.garment = null;
@@ -899,16 +915,17 @@ const placeOnCharacter = async () => {
   toast(`${n ? `${plural(n, 'piece')} placed on what ${p.n} wears.` : `Nothing new to place on ${p.n}.`}${rest ? ` ${rest}.` : ''}`, n ? 'good' : '');
 };
 function castFound() {
-  const q = S.cq.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean), n = /^#?\d+$/.test(q) ? +q.replace('#', '') : null, w = letter();
+  const q = S.cq.trim().toLowerCase(), n = /^#?\d+$/.test(q) ? +q.replace('#', '') : null, w = letter();
   if (!q) return S.cast.all.filter(p => p.w === w && (S.castKind === 'looks' ? isLook(p) : !isLook(p) && (S.castKind === 'people') === (p.k === 'people')));
-  const rows = S.cast.all.filter(p => n !== null && p.x?.includes(n) || words.every(x => p.t.includes(x)));
-  return n === null ? rows : rows.sort((a, b) => (b.x?.includes(n) || 0) - (a.x?.includes(n) || 0));
+  const rows = people(S.cast.all, q);
+  return n === null ? rows : [...new Set([...S.cast.all.filter(p => p.x?.includes(n)), ...rows])];
 }
 function drawCastList() {
+  if (!S.cast) return;                                                         // still on its way
   const rows = castFound(), q = S.cq.trim(), num = /^#?\d+$/.test(q) ? +q.replace('#', '') : null;
   $('#cast-kinds').innerHTML = KINDS.map(([k, n]) => `<button type="button" class="chip" data-kind="${k}" aria-pressed="${!q && S.castKind === k}">${n}</button>`).join('');
   let group = '';
-  const about = p => isLook(p) ? (q ? `Outfit for ${Who(LEAD[p.w])}, ${p.g}` : '') : num !== null && p.x?.includes(num) ? `${Who(LEAD[p.w])}'s look ${num}` : p.k === 'monster' ? 'Creature' : p.u ? p.b : q ? `On ${Who(LEAD[p.w])}'s body` : '';
+  const about = p => isLook(p) ? (q ? `Outfit for ${Who(LEAD[p.w])}, ${p.g}` : '') : num !== null && p.x?.includes(num) ? `${Who(LEAD[p.w])}'s look ${num}` : p.k === 'monster' ? 'Creature' : p.u ? p.b : q && p.on && !p.t.includes(q.toLowerCase()) && p.on.includes(q.toLowerCase()) ? p.on.split(', ').find(x => x.includes(q.toLowerCase())) || '' : q ? `On ${Who(LEAD[p.w])}'s body` : '';
   $('#cast-list').innerHTML = rows.slice(0, S.castShown).map(p => {
     const head = !q && isLook(p) && p.g !== group ? `<h4>${esc(group = p.g)}</h4>` : '';
     return `${head}<div class="m-row ${p.i === S.person ? 'on' : ''}"><button type="button" data-person="${esc(p.i)}" aria-current="${p.i === S.person}">${avatar(p)}<span><b>${esc(p.n)}</b>${about(p) ? `<span>${esc(about(p))}</span>` : ''}</span></button></div>`;
@@ -1106,13 +1123,13 @@ function modClick(b, d) {
   else if (d.coll) collMenu();
   else if (d.ask) $('#ask').close(d.ask);
   else if (d.mod) { S.piece = null; S.editPiece = null; openOutfit(d.mod); }
-  else if (d.option) { const o = modOf(S.outfit), g = o.groups.find(x => x.name === d.group), on = picked(o, g), now = g.type === 'many' ? (on.includes(d.option) ? on.filter(x => x !== d.option) : [...on, d.option]) : [d.option], x = g.options.find(y => y.name === d.option); setMod(S.outfit, {options: {...setOf(S.outfit).options, [g.name]: now}}, false, !!(x?.variant || x?.colours)); }
+  else if (d.option) { const o = modOf(S.outfit), g = o?.groups?.find(x => x.name === d.group); if (!g) return; const on = picked(o, g), now = g.type === 'many' ? (on.includes(d.option) ? on.filter(x => x !== d.option) : [...on, d.option]) : [d.option], x = g.options.find(y => y.name === d.option); setMod(S.outfit, {options: {...setOf(S.outfit).options, [g.name]: now}}, false, !!(x?.variant || x?.colours)); }
   else if (d.choose) setMod(S.outfit, d.choose === 'model' ? {model: d.v, variant: ''} : {variant: d.v});
   else if (d.tint) setMod(S.outfit, {colours: {[d.mesh]: d.tint}});
   else if (d.editPiece) { S.editPiece = d.editPiece; drawMods(); }
   else if (d.place) { setTab('wardrobe'); selectPiece(d.place, false); }
-  else if (d.goto) { const s = S.st.swaps.find(x => x.id === d.goto); (async () => { if (s.who !== S.who) setWho(s.who); if (S.outfit !== s.outfit) await openOutfit(s.outfit); setTab('wardrobe'); selectPiece(`${s.outfit}|${s.model || ''}|${s.mesh}`, false); })(); }
-  else if (d.win) { const s = S.st.swaps.find(x => x.id === d.win), e = eff(s.id), o = (e.by ? [e.by] : e.over).map(id => setOf(S.st.swaps.find(x => x.id === id)?.outfit).priority); setMod(s.outfit, {priority: e.by ? Math.max(...o) + 1 : Math.min(...o) - 1}); }
+  else if (d.goto) { const s = S.st.swaps.find(x => x.id === d.goto); if (s) (async () => { if (s.who !== S.who) setWho(s.who); if (S.outfit !== s.outfit) await openOutfit(s.outfit); setTab('wardrobe'); selectPiece(`${s.outfit}|${s.model || ''}|${s.mesh}`, false); })(); }
+  else if (d.win) { const s = S.st.swaps.find(x => x.id === d.win); if (!s) return; const e = eff(s.id), o = (e.by ? [e.by] : e.over).map(id => setOf(S.st.swaps.find(x => x.id === id)?.outfit).priority); setMod(s.outfit, {priority: e.by ? Math.max(...o) + 1 : Math.min(...o) - 1}); }
   else if (d.modCopy) guard(async () => { const r = await api('/api/mod/copy', {id: d.modCopy}); S.st = r.state; await openOutfit(r.id); toast('Copied. Give the copy another colour and other garments.', 'good'); })();
   else if (d.pic) choosePicture(d.pic);
   else if (d.matReset) setMod(S.outfit, {materials: {[d.matReset]: null}});
@@ -1436,7 +1453,7 @@ document.addEventListener('click', e => {
   else if (d.g) { S.garment = S.garment === d.g ? null : d.g; if (d.hue) S.hue.set(d.g, +d.hue); drawWardrobe(); $(`#grid [data-g="${CSS.escape(d.g)}"]`)?.scrollIntoView({block: 'nearest'}); }
   else if (d.code) { S.hue.set(S.garment, +d.n); drawWardrobe(); copy(d.code.toUpperCase()); }
   else if (d.piece) selectPiece(d.piece);
-  else if (d.see) { const x = pieceOf(d.see), k = spot(x); if (b.closest('.piece').classList.contains('off') && !S.hidden.has(k)) return selectPiece(x.key, false); if (S.hidden.has(k)) S.hidden.delete(k); else S.hidden.add(k); drawPieces(); showPieces(); }
+  else if (d.see) { const x = pieceOf(d.see); if (!x) return; const k = spot(x); if (b.closest('.piece').classList.contains('off') && !S.hidden.has(k)) return selectPiece(x.key, false); if (S.hidden.has(k)) S.hidden.delete(k); else S.hidden.add(k); drawPieces(); showPieces(); }
   else if (d.put) put(d.put, S.garment);
   else if (d.edit) { const s = S.st.swaps.find(x => x.id === d.edit); if (s) (async () => { if (S.outfit !== s.outfit) await openOutfit(s.outfit); if (!castOn()) setTab('wardrobe'); selectPiece(`${s.outfit}|${s.model || ''}|${s.mesh}`, false); })(); }
   else if (d.remove) { e.stopPropagation(); removeSwap(d.remove).then(() => drawSwaps()); }

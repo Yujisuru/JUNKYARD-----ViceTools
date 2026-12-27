@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import io
 import json
 import mimetypes
@@ -77,7 +78,7 @@ class App:
         self.bye: str | bool = False  # the page that said it is closing
         self.news = {"n": 0, "ids": [], "names": []}  # what ViceTools sent last
         self.waiting: dict[str, dict] = {}  # packs that are open to choose from
-        self.made_pack: tuple | None = None  # (number, file, name) of the last pack that was written
+        self.made_packs: dict[str, tuple[str, str]] = {}  # number -> (file, name) of the packs that were written last
         self.quit = threading.Event()
 
     # --- the game ----------------------------------------------------------------------------------------------------
@@ -633,24 +634,28 @@ class App:
     def pack_drop(self, t) -> None:
         """Closed: a pack that was dropped on the window was copied for this, and isn't needed any more."""
         w = self.waiting.pop(str(t), None)
-        if w and w["batch"] and not any(x["batch"] == w["batch"] for x in self.waiting.values()):
+        if w and w["batch"] and not any(x["batch"] == w["batch"] for x in list(self.waiting.values())):
             self._drop(w["path"])
 
     def pack_make(self, d: dict) -> dict:
         """Write a pack of mods of the collection in use; it is fetched under its number afterwards."""
         folder = os.path.join(self.folder, "packs")
-        shutil.rmtree(folder, ignore_errors=True)  # the one before was saved long ago
-        os.makedirs(folder, exist_ok=True)
         t = secrets.token_hex(6)
         at = os.path.join(folder, t + packs.ENDING)
         rows = [{"id": str(m["id"]), "files": m.get("files") is True} for m in d["mods"] if isinstance(m, dict)]
         about = {k: d.get(k) for k in ("name", "author", "note", "version", "cover")}
-        with self.lock:
+        with self.lock:  # one after the other, also when the button is pressed twice
+            os.makedirs(folder, exist_ok=True)
+            keep = {os.path.basename(a) for a, _n in list(self.made_packs.values())[-1:]}  # the one before may still be on its way to the downloads
+            for n in os.listdir(folder):
+                if n not in keep:
+                    with contextlib.suppress(OSError):
+                        os.remove(os.path.join(folder, n))
             got = packs.write(self.project, rows, self.pictures, at, about, d["shots"] if isinstance(d.get("shots"), dict) else None)
             home = self.project.collection if d.get("of") != "mod" else self.project.outfit(rows[0]["id"])
             home["pack"] = {**{k: str(about[k] or "")[:2000] for k in about}, "mods": rows}  # filled in the next time
             self.project.save()
-        self.made_pack = (t, at, got["name"])
+            self.made_packs[t] = at, got["name"]
         return {"t": t, "size": os.path.getsize(at), **got}
 
     def _drop(self, path: str | None) -> None:
@@ -934,7 +939,7 @@ class App:
                     rows += [f"  in the game, {short(m)}, Kerosene's menu: {alert.menu(m)}:"] + [f"    {short(x)}" for x in alert.log_lines(m)]
         except OSError as e:
             rows.append(f"Launchers: not read ({e})")
-        for who, b in self.bodies.items():
+        for who, b in list(self.bodies.items()):
             limbs = getattr(b.landmarks, "limbs", None) or {}
             rows.append(f"{who}, {'real' if b.real else 'stand-in'}: " + "; ".join(f"{k} {s} " + " > ".join(f"{n} {' '.join(f'{v:.3f}' for v in at)}" for n, at in c) for (k, s), c in limbs.items())
                         + "; " + ", ".join(f"{k} {' '.join(f'{v:.3f}' for v in at)}" for k, at in (getattr(b.landmarks, "points", None) or {}).items()))
@@ -1178,8 +1183,8 @@ class Handler(BaseHTTPRequestHandler):
             meshes = [q["mesh"]] if "mesh" in q else [p["mesh"] for p in o.pieces(m["model"], m["variant"] or None) if not p["body"]]
             return self._file(o.model_glb(meshes, m["model"], lambda mesh: a.colour_of(o, m, mesh)), "model/gltf-binary", f"{a.project.outfit(q['outfit'])['name']} {outfits.tidy(q.get('mesh', ''))}.glb")
         if path == "/api/pack/file":
-            t, at, name = a.made_pack or ("", "", "")
-            if not t or q["t"] != t or not os.path.isfile(at):
+            at, name = a.made_packs.get(q["t"], ("", ""))
+            if not os.path.isfile(at):
                 raise ValueError("that pack isn't here any more: save it again")
             return self._from_disk(at, name)
         if path == "/api/pack/picture":

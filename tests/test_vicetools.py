@@ -630,3 +630,21 @@ def test_its_file_for_blender(weighted):
     v, first, mine = weighted
     got = v.ok("/api/weights.glb?" + urllib.parse.urlencode({**first, "adjust": "{}"}))
     assert got[:4] == b"glTF" and b"SKEL_Pelvis" in got and b"not part of the piece" in got
+
+
+def test_sliders_of_a_part_that_was_changed(tools):
+    """A slider that was on its way when the part was changed by hand: said plainly, and the part stays as it is."""
+    p = tools.new("top")
+    part = p["parts"][0]["id"]
+    now = tools.ok("/api/change", {"id": p["id"], "part": part, "do": "finer"})["project"]
+    assert not now["parts"][0].get("pattern")
+    code, r = tools.ask("/api/pattern", {"id": p["id"], "part": part, "sliders": {"length": 0.5}})
+    assert code == 400 and "changed by hand" in r["error"]
+
+
+def test_stitches_without_a_layout():
+    """A model that came without a picture layout has no edges to stitch: the fabric is left as it is."""
+    b = body.stand_in("lucia")
+    m = patterns.make(b, "top")[0]
+    cloth_ = np.full((64, 64, 4), 200, np.uint8)
+    assert (cloth.seams(cloth_, M.Mesh(m.p, m.f, np.zeros_like(m.uv), m.names, m.bi, m.bw), 1.0) == cloth_).all()

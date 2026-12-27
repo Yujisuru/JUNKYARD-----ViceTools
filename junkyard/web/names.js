@@ -23,12 +23,19 @@ export function pieceName(model) {                                             /
   return {n: n[0].toUpperCase() + n.slice(1), s};
 }
 
-// Everyone that a batch made and the app's list doesn't have, with what they wear in words: into the list, those with a name first.
+// Everyone that a batch made and the app's list doesn't have, put into the list, those with a name first. And for each what they wear, in words.
 export function together(own, more, known) {                                   // known: code -> a garment's name in the wardrobe
-  for (const p of more) {
-    const o = p.o.split(' '), on = [...new Set(p.c.split(' ').map((c, i) => known(c) || pieceName(o[i])?.n).filter(Boolean))];
-    p.b = on.slice(0, 3).join(', ');
-    p.g = on.join(' ');
+  for (const p of [...own, ...more]) {
+    const m = (p.models || '').split(' '), on = [...new Set(p.c.split(' ').map((c, i) => known(c.slice(0, 8)) || pieceName(m[i])?.n).filter(Boolean))];
+    if (p.models !== undefined) p.b = on.slice(0, 3).join(', ');
+    p.on = on.join(', ').toLowerCase();
   }
   return more.length ? [...own, ...more].sort((a, b) => (a.u || 0) - (b.u || 0) || a.n.localeCompare(b.n)) : own;
+}
+
+// The people that a search means: by name, model or number first, then by what they wear. "high heels" stays together there.
+export function people(list, q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean), said = words.join(' ');
+  const named = list.filter(p => words.every(x => p.t.includes(x))), have = new Set(named);
+  return [...named, ...(said.length > 2 ? list.filter(p => !have.has(p) && p.on && (p.on.includes(said) || words.length > 1 && words.every(x => p.on.includes(x)))) : [])];
 }

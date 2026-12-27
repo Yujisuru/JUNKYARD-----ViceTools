@@ -2,6 +2,7 @@
 // and the page that says what works. Names and hash keys are Save Garage's tables (NotHGM); every picture comes out of the player's own game.
 import {createViewer} from './viewer.js';
 import {LISTS, WORN, lookList, wordsOf, blankOf, camOf, shotOf, createTaker, followReading} from './lists.js';
+import {people} from './names.js';
 
 const CATS = [
   ['Wear', [['clothes', 'Clothes', 'shirt'], ['shoes', 'Shoes and socks', 'footprints'], ['accessories', 'Accessories', 'gem'], ['under', 'Underwear and swim', 'waves']]],
@@ -55,11 +56,14 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
     } else if (cat === 'story' || cat === 'npc') {
       out = S.cast.filter(p => p.m && (p.k === 'people') === (cat === 'npc')).map(p => { const r = st.people[p.m]; return {id: p.i, n: p.n, w: p.w, p, kind: 'people', h: modelHash(p.m), m: p.m, chip: p.k === 'monster' ? 'Creatures' : cat === 'story' ? 'People' : p.u ? 'Known by number' : p.w === 'L' ? 'Women' : 'Men', r, pics: [r ? pic('people', p.m) : '']}; });
     } else out = lookList(cat, {d, st, pic});
-    for (const x of out) x.t = wordsOf(x) + (x.g ? ` ${x.hs.join(' ')} ${x.g.c.map(c => c[1]).join(' ')} `.toLowerCase() : x.p ? x.p.t : '');
+    for (const x of out) x.t = wordsOf(x) + (x.g ? ` ${x.hs.join(' ')} ${x.g.c.map(c => c[1]).join(' ')} `.toLowerCase() : x.p ? x.p.t : ''), x.on = x.p?.on;
     L.sets.set(cat, out);
     return out;
   }
-  const found = () => { const q = L.q.toLowerCase().split(/\s+/).filter(Boolean); return items(L.cat).filter(x => (!L.who || !x.w || x.w.includes(L.who)) && q.every(k => x.t.includes(k))); };
+  const found = () => {
+    const q = L.q.toLowerCase().split(/\s+/).filter(Boolean), all = items(L.cat).filter(x => !L.who || !x.w || x.w.includes(L.who));
+    return L.cat === 'story' || L.cat === 'npc' ? people(all, L.q) : all.filter(x => q.every(k => x.t.includes(k)));
+  };
 
   // ---- drawing
   function side() {

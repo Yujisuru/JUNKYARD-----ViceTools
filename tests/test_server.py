@@ -6,6 +6,7 @@ import io
 import json
 import os
 import sys
+import threading
 import time
 import zipfile
 from urllib.parse import urlencode
@@ -346,3 +347,17 @@ def test_the_pages_scripts_can_be_read():
         with open(os.path.join(server.WEB, name), encoding="utf-8") as f:
             r = subprocess.run(["node", "--input-type=module", "--check"], stdin=f, capture_output=True, text=True)
         assert r.returncode == 0, r.stderr
+
+
+def test_a_pack_made_twice(page):
+    """The button pressed twice: one after the other, and both can be fetched."""
+    o = page.ok("/api/import", {"path": VRC})["outfits"][0]
+    d = {"of": "mod", "name": "Twice", "mods": [{"id": o["id"], "files": True}]}
+    got = []
+    both = [threading.Thread(target=lambda: got.append(page.ask("/api/pack/make", d))) for _ in range(2)]
+    [t.start() for t in both]
+    [t.join() for t in both]
+    assert [c for c, _r in got] == [200, 200]
+    for _c, r in got:
+        assert page.ask("/api/pack/file?t=" + r["t"])[0] == 200
+    assert page.ask("/api/swap", {"id": "00000000", "fit": "Top"})[0] == 400  # a change to a swap that was taken back

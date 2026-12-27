@@ -3,7 +3,7 @@ import {shape} from './shapes.js';
 import {createStage} from './stage.js';
 import {say, moment} from './done.js';
 import {createLibrary} from './library.js';
-import {together} from './names.js';
+import {together, people} from './names.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -43,14 +43,20 @@ function busy(t) { clearTimeout(busyLate); if (!t) { $('#busy').hidden = true; r
 // one change after another: the answer to each is the whole project
 let line = Promise.resolve();
 function act(path, body, {say = 'Working', quiet = false, raw = false} = {}) {
+  const of = S.p?.id;                                                          // it belongs to the project that is open now, also when another one is open by the time it is sent
   const run = async () => {
+    const x = !raw && body.part && S.p?.id === of ? partOf(body.part) : null;
+    if (x === undefined || x && (path === '/api/pattern' && !x.pattern || body.do === 'set' && body.layer && !x.layers?.some(y => y.id === body.layer))) return {};   // the part or the layer was deleted, or changed by hand, meanwhile
     if (!quiet) busy(say);
     try {
-      const r = await api(path, raw ? body : {id: S.p?.id, ...body}, raw);
-      if (r.project) await take(r.project);
+      const r = await api(path, raw ? body : {id: of, ...body}, raw);
+      if (r.project && (r.project.id !== of || S.p?.id === of)) await take(r.project);
       if (r.projects) { S.st.projects = r.projects; if (S.ltab === 'mine') drawLeft(); }
       if (r.said) toast(path === '/api/undo' ? `${body.forward ? 'Done again' : 'Undone'}: ${r.said}` : r.said);
       return r;
+    } catch (e) {
+      if (of && path !== '/api/new' && S.p?.id !== of) return {};                      // of a project that is closed: nothing to say about it here
+      throw e;
     } finally { busy(''); }
   };
   const p = line.then(run, run);
@@ -68,7 +74,9 @@ const partOf = id => S.p?.parts.find(x => x.id === id);
 const now = () => partOf(S.part) || S.p?.parts[0] || null;
 const image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('A picture couldn\'t be shown.')); i.src = src; });
 
+const deleted = new Set();                                                      // projects that were deleted: an answer that was still on its way doesn't bring them back
 async function take(p, fresh = false) {
+  if (deleted.has(p.id)) return;
   const other = !S.p || S.p.id !== p.id;
   if (other && !p.same_body) toast(`This piece was made on ${Who(p.who)}'s body from your game, which can't be read now. Connect the game in JUNKYARD's Setup before you go on with it.`, 'bad');
   S.p = p;
@@ -145,7 +153,7 @@ const whose = () => S.p?.who || S.who;
 async function everyone(again) {                                              // the app's list, and everyone else that the batch made: most of those are only a number in the game
   if (S.cast && !again) return S.cast;
   const [c, {people: more}] = await Promise.all([fetch('characters.json').then(r => r.json()), api('/api/lib/more').catch(() => ({people: []}))]);
-  const names = new Map(more.length ? S.W.garments.flatMap(g => g.c.map(x => [x[0], g.n])) : []);
+  const names = new Map(S.W.garments.flatMap(g => g.c.map(x => [x[0], g.n])));
   return S.cast = [...together(c.people, more, x => names.get(x)), ...c.looks].map(p => ({...p, t: ` ${p.n} ${p.m || ''} ${p.g || ''} `.toLowerCase()}));
 }
 function drawModel() {
@@ -214,7 +222,7 @@ function dressPerson() {                                                        
 }
 async function choosePerson() {
   const w = whose() === 'jason' ? 'J' : 'L', all = (await everyone()).filter(p => p.w === w), d = $('#dlg');
-  const rows = q => { const k = q.toLowerCase().split(/\s+/).filter(Boolean); return all.filter(p => k.every(x => p.t.includes(x))).slice(0, 60).map(p => `<button type="button" class="rowb plainrow" data-answer="${esc(p.i)}"><span><b>${esc(p.n)}</b><span class="sub">${p.i.startsWith('look/') ? `${Who(whose())}, ${esc(p.g)}` : p.k === 'cast' ? 'Story' : 'NPC'}</span></span></button>`).join('') || '<p class="none">Nobody found.</p>'; };
+  const rows = q => people(all, q).slice(0, 60).map(p => `<button type="button" class="rowb plainrow" data-answer="${esc(p.i)}"><span><b>${esc(p.n)}</b><span class="sub">${p.i.startsWith('look/') ? `${Who(whose())}, ${esc(p.g)}` : p.k === 'cast' ? 'Story' : 'NPC'}</span></span></button>`).join('') || '<p class="none">Nobody found.</p>';
   d.innerHTML = `<div class="dlg"><header><h2 id="dlg-t">Who wears it?</h2><button type="button" class="round" data-close aria-label="Close">${icon('x')}</button></header><p>People from your own game with ${Who(whose())}'s body.</p><label class="search">${icon('search')}<input id="pq" type="search" placeholder="Name" autocomplete="off" spellcheck="false"></label><div class="pickmesh" id="prows">${rows('')}</div></div>`;
   $('#pq').addEventListener('input', e => { $('#prows').innerHTML = rows(e.target.value); });
   d.returnValue = '';
@@ -380,7 +388,8 @@ const LAY = {
   rename: guard(async id => { const n = await ask({title: 'Rename the layer', label: 'Name', value: layerOf(now(), id).name}); if (n) await setLayer(id, {name: n}); }),
 };
 const lookFor = guard(async id => {                                              // light one layer up on the piece
-  const x = now(), had = S.loaded.get(x.id);
+  const x = now(), had = S.loaded.get(x?.id);
+  if (!had) return;
   S.found = id;
   had.picture = '';                                                             // the next look at the project puts the real one back
   if (id) { const img = await image('/api/found.png?' + new URLSearchParams({id: S.p.id, part: x.id, layer: id, v: x.picture})); if (S.found === id) stage.picture(x.id, img); } else await sync();
@@ -494,7 +503,7 @@ function setTool(t) {
   drawTools();
   drawOpts();
 }
-async function reshape() { const x = now(); if (!x) return; S.loaded.get(x.id).shape = ''; await sync(); }
+async function reshape() { const had = S.loaded.get(now()?.id); if (had) had.shape = ''; await sync(); }
 function dropCut() { for (const c of S.cut.parts) stage.heat(c.id, null); S.cut = null; }
 const keepCut = guard(async side => {
   const c = S.cut;
@@ -507,7 +516,8 @@ const sendShape = guard(async (id, pos) => {
   S.part = id;
   const run = async () => {
     const r = await api('/api/shape?' + new URLSearchParams({id: p.id, part: id}), pos.slice().buffer, true), x = r.project.parts.find(y => y.id === id);
-    if (x.points === n) had.shape = x.mesh + '|';                               // it is on the stage already
+    if (S.p?.id !== p.id) return;                                              // another project was opened meanwhile
+    if (had && x?.points === n) had.shape = x.mesh + '|';                       // it is on the stage already
     await take(r.project);
   };
   line = line.then(run, run);
@@ -529,7 +539,9 @@ function bake(id) {                                                            /
 }
 let baked = false;
 const sendPaint = guard(async id => {
-  const p = S.p, c = stage.canvas(id), was = baked, lay = !!partOf(id).layers, to = lay && S.tool === 'paint' && S.to?.part === id ? S.to : null;
+  const p = S.p, c = stage.canvas(id), was = baked;
+  if (!c || !partOf(id)) { baked = false; return; }                            // deleted, or another project was opened, in the middle of the stroke
+  const lay = !!partOf(id).layers, to = lay && S.tool === 'paint' && S.to?.part === id ? S.to : null;
   const more = lay ? {...(S.tool === 'paint' || S.tool === 'fill' ? {colour: to ? MARKER[to.way] : S.brush.colour} : {}), ...(was ? {baked: 1} : {}), ...(to ? {to: to.layer, way: to.way} : {})} : {};
   baked = false;
   const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
@@ -537,7 +549,9 @@ const sendPaint = guard(async id => {
     if (was && !lay) await api('/api/material', {id: p.id, part: id, look: {dye: '', light: 0}});
     const r = await api('/api/texture?' + new URLSearchParams({id: p.id, part: id, what: 'paint', ...more}), blob, true);
     while (S.stroking) await new Promise(ok => setTimeout(ok, 40));             // the next stroke is on its way: it goes on top of this one
-    S.loaded.get(id).picture = to ? '' : r.project.parts.find(y => y.id === id).picture;
+    if (S.p?.id !== p.id) return;
+    const had = S.loaded.get(id);
+    if (had) had.picture = to ? '' : r.project.parts.find(y => y.id === id)?.picture;
     await take(r.project);
   };
   line = line.then(run, run);
@@ -657,7 +671,7 @@ const DO = {
   again: guard(async () => { busy('Checking your game'); try { await state(true); S.who3d = ''; drawLeft(); await sync(); } finally { busy(''); } }),
   new: guard(async () => { const n = await ask({title: 'New project', label: 'Name', value: 'My piece'}); if (n) await act('/api/new', {what: 'empty', name: n, who: S.who}); }),
   copy: guard(async () => { const r = await api('/api/copy', {id: S.p.id}); S.st.projects = r.projects; await openProject(r.id); toast('This is the copy.', 'good'); }),
-  delete: guard(async () => { if (await ask({title: `Delete ${S.p.name}?`, text: 'The project and its files are deleted. A mod you sent to JUNKYARD stays there.', buttons: [['yes', 'Delete it', 'soft danger'], ['', 'Keep it', 'soft']]}) !== 'yes') return; const r = await api('/api/delete', {id: S.p.id}); S.st.projects = r.projects; S.p = null; S.part = null; for (const id of stage.ids()) stage.remove(id); S.loaded.clear(); setTool('look'); drawBar(); drawLeft(); drawRight(); if (r.projects[0]) await openProject(r.projects[0].id); }),
+  delete: guard(async () => { if (await ask({title: `Delete ${S.p.name}?`, text: 'The project and its files are deleted. A mod you sent to JUNKYARD stays there.', buttons: [['yes', 'Delete it', 'soft danger'], ['', 'Keep it', 'soft']]}) !== 'yes') return; const id = S.p.id; await line; const r = await api('/api/delete', {id}); deleted.add(id); S.st.projects = r.projects; S.p = null; S.part = null; for (const id of stage.ids()) stage.remove(id); S.loaded.clear(); setTool('look'); drawBar(); drawLeft(); drawRight(); if (r.projects[0]) await openProject(r.projects[0].id); }),
   move: async () => { const m = S.move; S.move = {}; await doing('/api/change', {do: 'move', part: now().id, ...m}); },
   'move-off': () => { S.move = {}; guard(reshape)(); drawRight(); },
   bones: guard(async () => { if (S.bones) { S.bones = null; if (S.bone) stage.heat(now().id, null); S.bone = ''; } else S.bones = await api('/api/bones?' + new URLSearchParams({id: S.p.id, part: now().id})); drawRight(); }),
@@ -793,8 +807,14 @@ function drawRail() {
 }
 
 // ---- events
-let later = 0;
-const soon = (f, ms = 160) => { clearTimeout(later); later = setTimeout(f, ms); };
+let later = 0, due = null;
+const soon = (f, ms = 160, key = '') => {                                       // once the slider rests. Another slider sends what the last one still had to say
+  clearTimeout(later);
+  const last = due;
+  due = {f, key};
+  later = setTimeout(() => { due = null; f(); }, ms);
+  if (last && last.key !== key) last.f();
+};
 document.addEventListener('click', e => {
   const b = e.target.closest('button, a');
   if (!b) return;
@@ -862,15 +882,15 @@ document.addEventListener('input', e => {
   if (t.type === 'range') { const o = t.closest('label')?.querySelector('output'); if (o) o.textContent = words(+t.value, d.u ?? ''); }
   if (S.mode !== 'workshop' && lib.input(t)) return;
   if (t.id === 'q') { S.q = t.value; S.shown = 60; soon(drawLeft, 120); }
-  else if (t.id === 'fq') { S.fq = t.value; soon(findFiles, 250); }
+  else if (t.id === 'fq') { S.fq = t.value; soon(findFiles, 250, 'fq'); }
   else if (t.id === 'tq') { S.target = t.value; $('#trows').innerHTML = targetRows(S.p); }
   else if (d.brush) { S.brush[d.brush] = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value; stage?.set(S.brush); }
-  else if (d.pat) soon(() => doing('/api/pattern', {part: now().id, sliders: {[d.pat]: +t.value}}, {say: 'Cutting the cloth'}), 90);
+  else if (d.pat) { const part = now()?.id, v = +t.value; if (part) soon(() => doing('/api/pattern', {part, sliders: {[d.pat]: v}}, {say: 'Cutting the cloth'}), 90, part + d.pat); }
   else if (d.mv) { const v = +t.value, base = d.mv.startsWith('s') ? 1 : 0; if (v === base) delete S.move[d.mv]; else S.move[d.mv] = v; previewMove(); const b = $('[data-do=move]'); if (b) b.disabled = !Object.keys(S.move).length; }
-  else if (d.fab && t.type !== 'checkbox' && t.tagName !== 'SELECT') soon(() => doing('/api/fabric', {part: now().id, fabric: {[d.fab]: t.type === 'range' ? +t.value : t.value}}, {say: 'Weaving'}), 200);
-  else if (d.lset && t.tagName !== 'SELECT') { const id = d.layer || S.layer, v = t.type === 'range' ? +t.value : t.value; soon(() => setLayer(id, {[d.lset]: v}, d.lset === 'colour' && !S.apart), 160); }
-  else if (d.lfab && t.tagName !== 'SELECT') { const id = S.layer, v = t.type === 'range' ? +t.value : t.value; soon(() => setLayer(id, {fabric: {[d.lfab]: v}}), 200); }
-  else if (d.look && t.type !== 'checkbox') { const x = now(); x.look = {...x.look, [d.look]: t.type === 'range' ? +t.value : t.value}; stage?.look(x.id, x.look); soon(() => doing('/api/material', {part: x.id, look: {[d.look]: x.look[d.look]}}, {quiet: true}), 350); }
+  else if (d.fab && t.type !== 'checkbox' && t.tagName !== 'SELECT') { const part = now()?.id, v = t.type === 'range' ? +t.value : t.value; if (part) soon(() => doing('/api/fabric', {part, fabric: {[d.fab]: v}}, {say: 'Weaving'}), 200, part + 'fab' + d.fab); }
+  else if (d.lset && t.tagName !== 'SELECT') { const id = d.layer || S.layer, v = t.type === 'range' ? +t.value : t.value; soon(() => setLayer(id, {[d.lset]: v}, d.lset === 'colour' && !S.apart), 160, id + d.lset); }
+  else if (d.lfab && t.tagName !== 'SELECT') { const id = S.layer, v = t.type === 'range' ? +t.value : t.value; soon(() => setLayer(id, {fabric: {[d.lfab]: v}}), 200, id + 'fab' + d.lfab); }
+  else if (d.look && t.type !== 'checkbox') { const x = now(), v = t.type === 'range' ? +t.value : t.value; if (!x) return; x.look = {...x.look, [d.look]: v}; stage?.look(x.id, x.look); soon(() => doing('/api/material', {part: x.id, look: {[d.look]: v}}, {quiet: true}), 350, x.id + 'look' + d.look); }
 });
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
@@ -894,7 +914,9 @@ document.addEventListener('change', e => {
   else if (d.brush) drawOpts();
 });
 function previewMove() {                                                       // on the stage only, until it is kept
-  const x = now(), p = stage.data(x.id), m = {sx: 1, sy: 1, sz: 1, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, ...S.move};
+  const x = now(), p = x && stage?.data(x.id);
+  if (!p) return;                                                              // not on the stage yet
+  const m = {sx: 1, sy: 1, sz: 1, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, ...S.move};
   p.home ??= p.pos.slice();
   if (p.homeFor !== x.mesh) { p.home = p.pos.slice(); p.homeFor = x.mesh; }
   const h = p.home, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], rad = v => v * Math.PI / 180;
