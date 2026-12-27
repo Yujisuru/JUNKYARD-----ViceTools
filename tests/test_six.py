@@ -165,6 +165,29 @@ def test_a_garment_by_its_hash(sixng, monkeypatch):
     assert sixng.pictured()["have"] == []
 
 
+def test_many_pictures_in_a_row(sixng, monkeypatch):
+    lead, before = "player_story000_00", sixng.wanted
+    seen = sixng.wearing(lead, "11112222")["key"]  # looked at: stays
+    keys = [sixng.wearing(lead, f"0000000{i}", True)["key"] for i in range(4)]
+    assert [os.path.isfile(sixng.path(k)) for k in (seen, *keys)] == [True, False, False, True, True] and sixng.wanted == before + 1
+    # a character that the player picks comes first, and the picture is asked for again later
+    monkeypatch.setenv("FAKE_SIX_SLOW", lead)
+    got = []
+
+    def slow():
+        try:
+            sixng.wearing(lead, "33334444", True)
+        except six.SixError as e:
+            got.append(e)
+
+    t = threading.Thread(target=slow)
+    t.start()
+    time.sleep(2.5)
+    assert sixng.person("cs_vicki", WORN, FILES)["key"]
+    t.join(10)
+    assert isinstance(got[0], six.Interrupted)
+
+
 def test_two_garments_at_once(sixng, monkeypatch):
     monkeypatch.setenv("FAKE_SIX_WAIT", "1.5")
     got = {}

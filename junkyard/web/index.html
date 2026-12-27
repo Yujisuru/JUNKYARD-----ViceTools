@@ -59,6 +59,10 @@
         <button type="button" class="nav " data-go="looks"><svg class="i"><use href="#sparkles"/></svg><span>Ready-made outfits</span></button>
       </div>
     </section>
+    <section class="sec" data-sec="looks">
+      <button type="button" class="sec-h" data-fold="looks" aria-expanded="true"><svg class="i"><use href="#eye"/></svg><span>Barber and tattoos</span><small></small><svg class="i s"><use href="#chevron-down"/></svg></button>
+      <div class="sec-b" id="looks-nav"></div>
+    </section>
     <section class="sec" data-sec="shop">
       <button type="button" class="sec-h" data-fold="shop" aria-expanded="true"><svg class="i"><use href="#wrench"/></svg><span>Workshop</span><small id="n-shop"></small><svg class="i s"><use href="#chevron-down"/></svg></button>
       <div class="sec-b">
@@ -100,6 +104,7 @@
         <div class="m-detail" id="cast-one"></div>
       </div>
       <div class="effective" id="effective" hidden></div>
+      <div class="looks" id="looks" hidden></div>
       <div class="w-head" data-wardrobe>
         <div class="w-title"><h2 id="w-name">Wardrobe</h2><p id="w-count"></p></div>
         <label class="search"><svg class="i"><use href="#search"/></svg><input id="q" type="search" placeholder="Search clothes, colours or item codes" autocomplete="off" spellcheck="false"></label>
@@ -120,7 +125,9 @@
         <select id="v-pose" class="chip" aria-label="Pose" title="See how the clothes move"><option value="">Pose: as made</option><option value="relaxed">Arms down</option><option value="bent">Arms bent</option><option value="hip">Hand on hip</option><option value="up">Arms up</option><option value="walk">Walking</option><option value="lean">Leaning forward</option><option value="sit">Sitting</option></select>
         <button type="button" class="chip" id="v-lead" hidden></button>
         <button type="button" class="chip" id="v-only" aria-pressed="false" hidden>Only this piece</button>
+        <button type="button" class="chip on" id="v-look" data-look-do="off" hidden></button>
       </div>
+      <div class="flat" id="look-flat" hidden></div>
       <div class="stand-in" id="stand-in" hidden><b></b><button type="button" class="soft" data-do="setup">Setup</button></div>
       <div class="busy" id="stage-busy" hidden><span class="spin"></span><span id="busy-x">Fitting</span></div>
       <p class="tip">Drag to turn, scroll to zoom</p>

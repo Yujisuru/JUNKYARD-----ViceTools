@@ -1116,7 +1116,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/lib/where":
             return self._json(a.library.where(d.get("names") or []))
         if path == "/api/lib/on":
-            return self._json(a.library.on(str(d.get("kind")), str(d.get("code")), str(d.get("who"))))
+            return self._json(a.library.on(str(d.get("kind")), str(d.get("code")), str(d.get("who")), d.get("aside") is True))
         if path == "/api/lib/keep":
             kind, _, b64 = str(d.get("picture")).partition(";base64,")
             if kind not in ("data:image/webp", "data:image/png"):

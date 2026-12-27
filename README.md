@@ -193,17 +193,25 @@ Such a piece holds Rockstar's model. Keep it for your own game; don't share it.
 
 ## Guide: look things up in the library
 
-Press **Library** at the top of ViceTools.
+In ViceTools, press **Library** at the top: clothes, hair, beards, make-up, tattoos and characters. In JUNKYARD, the same hair, beards, make-up and tattoos are
+under **Barber and tattoos** at the left, to look at.
 
 | | |
 |---|---|
-| **Clothes, hair, beards, make-up, tattoos, characters** | Search by name or hash, for Lucia, Jason or both. |
+| **Search** | By name, hash or model, for Lucia or Jason. |
 | **The hash** | Under each name. Click it to copy it, for Save Garage and other tools. |
 | **Where it is** | The file of the game that holds it, and where in it. |
 | **See it on Lucia** (or Jason) | Puts it on them, from your own game. |
 | **Read them** | Takes the newest list and the tattoos' pictures out of your game, once. |
 
-The names and hashes come with the app. Pictures and models are made from your own game, so they need it connected, and SixNG set up in JUNKYARD.
+The names and hashes come with the app; you need nothing else for those. Pictures are made from your own game, so they need it connected, and SixNG set up in JUNKYARD:
+
+| Pictures of | How to get them |
+|---|---|
+| Tattoos | "Read them": all the drawings in one go. |
+| Beards, brows, lashes, make-up | "Take all pictures" on that page. Some seconds each; it stops and goes on when you like. |
+| Hairstyles | `Render hairstyles.bat` ([below](#guide-every-character-and-hairstyle-in-3d)), or one at a time with "See it on Lucia". |
+| Hair colours | None needed: they are shown as colours. |
 
 **What works?** The page of that name says, for each kind of thing, whether you can mod it today:
 
@@ -228,7 +236,7 @@ best 0.55 or newer, chosen in JUNKYARD's Setup.
 2. **It tells you how long everything takes** and how much room it needs. On a gaming PC, everybody takes about half a day. It stops after 12 hours at the latest, the story's characters first.
 3. **Leave it running.** You can use the computer. Close the window to stop, and start it again to go on from there.
 4. **Look at them:** `Renders`, then `characters`, then `characters.html`. Names, hashes and places are in `characters.csv` too. ViceTools' library and JUNKYARD's
-   Characters tab show the pictures by themselves.
+   pages for characters and hairstyles show the pictures by themselves.
 
 On Linux the files are `Render characters` and `Render hairstyles`. On a Mac, type in Terminal, with JUNKYARD in Applications:
 `/Applications/JUNKYARD.app/Contents/MacOS/JUNKYARD render characters`. Options such as `--only mandy`, `--hours 6` and `--quality high` are in

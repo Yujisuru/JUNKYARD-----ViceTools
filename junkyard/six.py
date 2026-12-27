@@ -63,6 +63,7 @@ class Six:
         self.lanes = threading.BoundedSemaphore(2)  # and two garments, on a computer that can
         self.running: set[subprocess.Popen] = set()
         self.wanted = 0  # characters asked for so far: what was begun before the newest one gives way to it
+        self._passing: list[str] = []  # people made only for a picture, which don't take the place of those that were looked at
         self._looks: dict[str, list] = {}
 
         for n in os.listdir(data) if tidy and os.path.isdir(data) else ():  # left by an app that was cut off
@@ -235,27 +236,43 @@ class Six:
             return {"key": key, "hair": os.path.isfile(self.path(key, "-hair")), "parts": info, "tone": self._tone(key),
                     "same": bool(worn) and hits * 2 >= len([p for p in parts if not is_skin(p)])}
 
-    def wearing(self, model: str, code: str) -> dict:
-        """The character in their first outfit, with one item of the barber's or the tattoo parlour's on. -> {"key", "hair", "tone"}"""
+    def wearing(self, model: str, code: str, aside: bool = False) -> dict:
+        """The character in their first outfit, with one item of the barber's or the tattoo parlour's on. -> {"key", "hair", "tone"}
+        aside: one of many pictures in a row, which gives way to whatever the player picks (Interrupted)."""
+        if aside:
+            ask = self.wanted
+            try:
+                return self._wearing(model, code, ask, True)
+            except (SixError, OSError) as e:
+                if ask != self.wanted:
+                    raise Interrupted("A character was picked.") from e
+                raise
         ask = self.wanted = self.wanted + 1
         self.stop()
+        return self._wearing(model, code, ask, False)
+
+    def _wearing(self, model: str, code: str, ask: int, aside: bool) -> dict:
         with self.lock:
             if ask != self.wanted:
                 raise SixError("Another character was picked.")
             st = os.stat(self.exe)
             key = hashlib.sha256(json.dumps([st.st_size, int(st.st_mtime), os.path.getsize(os.path.join(self.game, "packs.rpf")), model, code, 2]).encode()).hexdigest()[:20]
             if not os.path.isfile(self.path(key)):
-                self._export(model, 0, key, ask, "--shop-item", code)
+                self._export(model, 0, key, ask, "--shop-item", code, aside=aside)
+                if aside:
+                    self._passing.append(key)
+                    while len(self._passing) > 2:
+                        self._drop(self._passing.pop(0))
             return {"key": key, "hair": os.path.isfile(self.path(key, "-hair")), "tone": self._tone(key)}
 
-    def _export(self, model: str, k: int, key: str, turn: int, *more) -> None:
+    def _export(self, model: str, k: int, key: str, turn: int, *more, aside: bool = False) -> None:
         tmp = os.path.join(self.data, "taking")
         shutil.rmtree(tmp, ignore_errors=True)
         os.makedirs(tmp)
         os.makedirs(os.path.join(self.data, "people"), exist_ok=True)
         try:
             at = os.path.join(tmp, "one.glb")
-            self.run("outfit", model, "--look", k, "--out", at, "--bake-res", "1k", "--hair-mesh", "crossed", "--hair-max", 3500, "--hair-points", 10, *more, turn=turn)
+            self.run("outfit", model, "--look", k, "--out", at, "--bake-res", "1k", "--hair-mesh", "crossed", "--hair-max", 3500, "--hair-points", 10, *more, turn=turn, aside=aside)
             if not os.path.isfile(at):
                 raise SixError("SixNG didn't write the character.")
             for a, b in ((os.path.join(tmp, "one.hair.glb"), self.path(key, "-hair")), (at, self.path(key))):  # the body last: it says that all is there
@@ -330,12 +347,15 @@ class Six:
     def _forget(self) -> None:
         folder = os.path.join(self.data, "people")
         rows = sorted((n for n in os.listdir(folder) if n.endswith(".glb") and not n.endswith("-hair.glb")), key=lambda n: os.path.getmtime(os.path.join(folder, n)))
-        for n in rows[:-KEEP]:
-            for x in (n, n[:-4] + "-hair.glb"):
-                try:
-                    os.remove(os.path.join(folder, x))
-                except OSError:
-                    pass
+        for n in [n for n in rows if n[:-4] not in self._passing][:-KEEP]:
+            self._drop(n[:-4])
+
+    def _drop(self, key: str) -> None:
+        for at in (self.path(key), self.path(key, "-hair")):
+            try:
+                os.remove(at)
+            except OSError:
+                pass
 
     def _tone(self, key: str) -> str | None:
         """The colour of the character's skin, for the skin that shows where a new piece is smaller than the old one."""

@@ -2,6 +2,7 @@
 import {shape} from './shapes.js';
 import {createViewer} from './viewer.js';
 import {createPacks} from './packs.js';
+import {createLooks} from './looks.js';
 import {say, moment} from './done.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -384,7 +385,7 @@ function busy(t) { const say = t || fetching; $('#stage-busy').hidden = !say; $(
 const drawn = new Map();                                                       // spot -> the fit it was drawn with
 async function dress() {
   const my = ++round, rows = onStage();
-  view?.keep(new Set([...rows.keys(), ...(S.stage?.on || [])]));
+  view?.keep(new Set([...rows.keys(), ...(S.stage?.on || []), ...looks.keys()]));
   for (const k of drawn.keys()) if (!rows.has(k)) drawn.delete(k);
   showPieces();
   const todo = [...rows].filter(([k, p]) => drawn.get(k) !== fitKey(p)).sort((a, b) => (b[1].key === S.piece) - (a[1].key === S.piece));
@@ -431,7 +432,7 @@ function showPieces() {
   const p = S.piece && pieceOf(S.piece), me = p && spot(p), not = aside();
   const loose = new Set(pieceList().filter(x => idle(x, not)).map(spot));
   const her = who(), st = her && S.stage, stands = !!st && (st.real || [...st.on].some(k => st.skin.has(k)));
-  const seen = k => S.only && me ? k === me : !S.hidden.has(k) && !loose.has(k);
+  const seen = k => k.startsWith('look|') ? false : S.only && me ? k === me : !S.hidden.has(k) && !loose.has(k);
   S.covers = new Set([...onStage()].filter(([k]) => seen(k)).flatMap(([, x]) => { const t = x.id ? x.fit || x.slot : x.slot; return half(t) ? [...half(t)] : t ? [t] : []; }));
   view?.lead(!stands);
   view?.show(k => k === 'real' || k === 'real-hair' ? !!st?.real && !(S.only && me) : k.startsWith('npc|') ? !!st && !(S.only && me) && npcShows(k) : seen(k));
@@ -447,18 +448,28 @@ function showPieces() {
   $('#stand-in').hidden = !her || stands || !!S.game?.ready;
   if (her) $('#stand-in b').textContent = `Connect your game to see ${her.n}`;
   $('#v-only').hidden = !p;
+  const l = looks.on();                                                        // something of the barber's or the tattoo parlour's
+  $('#v-look').hidden = !l;
+  if (l) {
+    const hats = new Set([...onStage()].filter(([, x]) => HEADWEAR.has(x.id ? x.fit || x.slot : x.slot)).map(([k]) => k));
+    view.lead(l.lead);
+    view.show(k => k.startsWith('look|') ? l.keys.has(k) : l.lead && k[0] === '[' && seen(k) && !hats.has(k));
+    $('#v-look').innerHTML = `${icon('x', 's')}${esc(l.n)}`;
+    for (const n of ['#v-pose', '#v-lead', '#v-only', '#stand-in']) $(n).hidden = true;
+  }
   $('#v-only').setAttribute('aria-pressed', S.only);
   clearTimeout(skinSoon);
   if (!busyNow()) skinSoon = setTimeout(skinUnder, 250);
 }
 let skinSoon = 0;
+const HEADWEAR = new Set(['Hair', 'Hat', 'Helmet', 'Mask', 'Headphones']);
 const busyNow = () => !$('#stage-busy').hidden;
 const theirs = p => p.icon && (p.variants?.length > 1 ? p.variants.find(v => v.id === p.variant)?.icon && theirIcon(p.outfit, p.mesh, p.variant) : theirIcon(p.outfit, p.mesh));
 const theirIcon = (o, mesh, colour = '') => '/api/icon.webp?' + new URLSearchParams({outfit: o, mesh, ...(colour ? {colour} : {})});   // the mod's own picture of it
 function drawPieces() {
   const o = outfitInfo(), has = !!S.st.outfits.length;
-  $('#empty').hidden = has || !!who();
-  $('#tray').hidden = !has;
+  $('#empty').hidden = has || !!who() || S.tab === 'looks';
+  $('#tray').hidden = !has || S.tab === 'looks';
   if (!o) { $('#pieces').innerHTML = ''; return; }
   const opt = (rows, sel) => rows.map(r => `<option value="${esc(r.id)}" ${r.id === sel ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
   $('#outfit-pick').innerHTML = `<select id="o-sel" aria-label="Outfit">${opt(S.st.outfits, S.outfit)}</select>`
@@ -878,7 +889,7 @@ function drawCastList() {
     || `<p class="none">Nobody found for "${esc(q)}".</p>`;
 }
 const avatar = p => `<span class="avatar">${p.m && S.lib?.people[p.m] ? `<img loading="lazy" alt="" src="/api/lib/picture?${new URLSearchParams({kind: 'people', id: p.m})}">` : esc(p.n.replace(/[^\p{L} ]/gu, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?')}</span>`;
-const library = async () => { try { S.lib = await api('/api/lib'); if (S.tab === 'people' && S.cast) drawCastList(); } catch { /* the initials do */ } };                       // the pictures that "Render characters" made
+const library = async () => { try { S.lib = await api('/api/lib'); looks.refresh(); if (S.tab === 'people' && S.cast) drawCastList(); } catch { /* the initials do */ } };                       // the pictures that "Render characters" made
 const renders = guard(async () => {
   await library();
   const r = S.lib?.renders || {}, bat = S.st.system === 'windows' ? '"Render characters.bat" and "Render hairstyles.bat"' : '"Render characters" and "Render hairstyles"';
@@ -921,6 +932,7 @@ function drawTabs() {
   $('#mods').hidden = S.tab !== 'mods';
   $('#cast').hidden = S.tab !== 'people';
   $('#effective').hidden = S.tab !== 'effective';
+  looks.draw();
   $('#n-mods').textContent = S.st.outfits.length || '';
   const n = S.st.effective.filter(e => e.shows).length;
   $('#n-eff').textContent = n || '';
@@ -930,8 +942,11 @@ function setTab(t) {
   S.tab = t;
   draw();
   if (t === 'people' && !S.cast) guard(loadCast)().then(draw);
+  if (t === 'looks' && S.lib) library();
   if (was !== !!castOn()) { S.garment = null; draw(); dress(); }               // the same person, now in their own clothes or trying on the outfit
 }
+const looks = createLooks({api, say: toast, S, esc, icon, plural, Who, view: () => view, busy: t => { fetching = t; busy(''); }, shows: () => showPieces(),
+  plain: async () => { if (S.pose) { S.pose = $('#v-pose').value = ''; $('#v-pose').classList.remove('on'); await loadBody(true); } }});
 function drawColl() {
   $('#coll').innerHTML = `<label title="A collection is a full look: its own swaps, colours and settings">${icon('layers')}<select id="coll-sel" aria-label="Collection">${S.st.collections.map(c => `<option value="${c.id}" ${c.id === S.st.collection ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
     <button type="button" class="round" data-coll="menu" aria-label="Change collections" title="New, copy, rename, delete">${icon('plus')}</button>`;
@@ -1342,6 +1357,7 @@ function setWho(w) {
   S.shown = PAGE;
   S.hidden.clear();
   if (who() && LEAD[who().w] !== w) leaveCharacter();
+  looks.forget();
   view?.keep(new Set());
   if (S.stage) S.stage.on.clear();
   drawn.clear();
@@ -1357,10 +1373,12 @@ document.addEventListener('click', e => {
   if (!e.target.closest('#swaps-p, #swaps-b') && !$('#swaps-p').hidden) { $('#swaps-p').hidden = true; $('#swaps-b').setAttribute('aria-expanded', false); }
   if (!b) return;
   const d = b.dataset;
+  let look = null;
   if (b.tagName === 'A' && b.hasAttribute('download')) return;                  // the browser saves it
   if (b.tagName === 'A') { e.preventDefault(); guard(api)('/api/open', {link: b.getAttribute('href')}); }
   else if (d.who) { leaveCharacter(); setWho(d.who); }
   else if (modClick(b, d)) { /* done there */ }
+  else if (look = looks.click(b, d)) { if (look === 'open') setTab('looks'); }
   else if (d.slot) { S.slot = +d.slot; S.show = 'all'; S.shown = PAGE; S.garment = null; if (S.tab !== 'wardrobe') setTab('wardrobe'); else { drawTabs(); drawWardrobe(); } $('#grid-wrap').scrollTop = 0; }
   else if (d.fold) { if (S.folds.has(d.fold)) S.folds.delete(d.fold); else S.folds.add(d.fold); keep('v2g-folds', [...S.folds]); drawTabs(); }
   else if (d.go) { S.castKind = d.go; S.cq = $('#cq').value = ''; S.castShown = 100; if (S.tab !== 'people') setTab('people'); else { drawTabs(); if (S.cast) drawCastList(); } $('#cast-list').scrollTop = 0; }
@@ -1464,7 +1482,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
-  if (modInput(t)) return;
+  if (modInput(t) || looks.input(t)) return;
   if (t.id === 'cq') { S.cq = t.value; S.castShown = 100; drawCastList(); $('#cast-list').scrollTop = 0; }
   else if (t.id === 'q') { const was = S.q.trim(); S.q = t.value; if (!was && S.q.trim()) S.slot = -1; S.shown = PAGE; S.garment = null; drawWardrobe(); $('#grid-wrap').scrollTop = 0; }
   else if (t.dataset.a && t.type === 'range') {
@@ -1474,7 +1492,7 @@ document.addEventListener('input', e => {
   }
 });
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.matches('input:not([type=range], [type=checkbox]), textarea') && !document.querySelector('dialog[open]')) { e.preventDefault(); if (S.st?.undo) undoLast(); } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (!$('#swaps-p').hidden) { $('#swaps-p').hidden = true; } else if (S.garment) { S.garment = null; drawWardrobe(); } else if (S.piece) { S.piece = null; S.only = false; draw(); view?.look(); } } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (!$('#swaps-p').hidden) { $('#swaps-p').hidden = true; } else if (looks.escape()) { /* done there */ } else if (S.garment) { S.garment = null; drawWardrobe(); } else if (S.piece) { S.piece = null; S.only = false; draw(); view?.look(); } } });
 $('#job').addEventListener('cancel', e => { if (polling) e.preventDefault(); });
 let over = 0;
 const files = e => [...(e.dataTransfer?.types || [])].includes('Files');
@@ -1520,6 +1538,7 @@ const CREDITS = `<div class="dlg"><header><h2 id="credits-t">Credits</h2><button
   library();
   $('#grid-wrap').addEventListener('scroll', () => wantPhotos(), {passive: true});
   view = createViewer($('#view'));
+  looks.load();
   if (!view) $('#no3d').hidden = false;
   setWho(S.who);
   loadStatus().then(() => { if (S.game?.ready) loadBody(); });

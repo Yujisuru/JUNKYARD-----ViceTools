@@ -111,6 +111,20 @@ outfits for Lucia and Jason (the story's, modded looks, costumes).
   one of every hairstyle ([how](../README.md#guide-every-character-and-hairstyle-in-3d)). Setup starts them too. Their pictures then show in this tab and in
   ViceTools' library.
 
+## Barber and tattoos
+
+Six pages at the left, to look at: **hairstyles, hair colours, beards, brows and lashes, make-up and tattoos**. A mod can't replace these yet, except hair in place of a
+full-head mask (that is **Hair** under **Head and hair**).
+
+- **Lists:** what fits Lucia or Jason, whoever is chosen at the top left. Search takes names, hashes and models. Those with a picture come first.
+- **A click on one** shows its hash and model (click to copy) and where it lies in the game's files. A tattoo's drawing shows large on the stage.
+- **See it on Lucia** or **Jason** puts it on them, from your own game through SixNG. The button with its name on the stage takes it off again.
+- **Hairstyles that `Render hairstyles.bat` made** go on the plain body at once, together with the outfit you are fitting.
+- **Read them** lists what your version of the game sells, and takes the tattoos' drawings out (some minutes, once). Make-up has no list before that.
+- **Take all pictures** puts everything on that page on Lucia or Jason, one after the other, and keeps a picture of each. It runs aside while you do something else, gives
+  way when you pick a character, and goes on where it was when you press it again. ViceTools shows the same pictures.
+- You need no pictures for the names and hashes. Without SixNG the pages show those alone.
+
 ## Mods and collections (as in Penumbra and TexTools)
 
 - **Mods:** every imported outfit is a mod. Switch it on or off, give it a **priority**, sort it into folders. "Copy this

@@ -199,6 +199,8 @@ if args[0] == "outfit":
         sys.exit(2)
     if model == "cs_gone":
         fail("part 3 can't be read")
+    if opt.get("--shop-item") == "00000bad":
+        fail('--shop-item "00000bad": no catalog item found in shops catalog')
     if os.environ.get("FAKE_SIX_SLOW") == model:
         import time
         time.sleep(30)

@@ -73,18 +73,23 @@ export function createViewer(canvas) {
   }
   new ResizeObserver(resize).observe(canvas.parentElement);
 
-  function look(back = false, box = null, now = false) {
+  const PART = {face: [0.86, 1.01], close: [0.885, 0.985], top: [0.52, 0.86], legs: [0.05, 0.56], shoes: [0, 0.13]};
+  const partBox = (name, foot, size) => { const [a, b] = PART[name], w = size * (name === 'shoes' ? 0.13 : name === 'close' ? 0.05 : 0.09); return Object.assign(new THREE.Box3(new THREE.Vector3(-w, foot + size * a, -w), new THREE.Vector3(w, foot + size * b, w)), {least: name === 'close' ? 0.22 : 0.34}); };
+  function aim(back, box, foot, size, aspect) {                                // where the camera stands, and what it looks at
     const c = new THREE.Vector3(0, foot + size * 0.5, 0);
     let h = size * 1.14, w = size * 0.5;
     if (box && !box.isEmpty()) {
       box.getCenter(c);
       const s = box.getSize(new THREE.Vector3());
-      h = Math.max(s.y * 1.45, 0.34);
+      h = Math.max(s.y * 1.45, box.least || 0.34);
       w = Math.max(s.x, s.z) * 1.35;
     }
     const half = THREE.MathUtils.degToRad(cam.fov / 2);
-    const d = Math.max(h / 2 / Math.tan(half), w / 2 / Math.tan(half) / Math.max(cam.aspect, 0.2)) + 0.1;
-    const to = c.clone().add(new THREE.Vector3(back ? -0.16 : 0.16, 0.05, back ? -1 : 1).normalize().multiplyScalar(d));
+    const d = Math.max(h / 2 / Math.tan(half), w / 2 / Math.tan(half) / Math.max(aspect, 0.2)) + 0.1;
+    return {c, to: c.clone().add(new THREE.Vector3(back ? -0.16 : 0.16, 0.05, back ? -1 : 1).normalize().multiplyScalar(d))};
+  }
+  function look(back = false, box = null, now = false) {
+    const {c, to} = aim(back, box, foot, size, cam.aspect);
     if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) { cam.position.copy(to); orbit.target.copy(c); orbit.update(); dirty = true; tween = null; return; }
     tween = {t: 0, p0: cam.position.clone(), p1: to, c0: orbit.target.clone(), c1: c, r0: cam.position.distanceTo(orbit.target)};
   }
@@ -136,14 +141,34 @@ export function createViewer(canvas) {
     for (const t of pics) { t.dispose(); t.source?.data?.close?.(); }           // at once: thousands are taken in a row
     return url;
   }
+  function darkroom() {
+    if (shot) return;
+    const r = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
+    r.toneMapping = THREE.NeutralToneMapping;
+    const s = new THREE.Scene();
+    lights(s, r);
+    shot = {r, s, c: new THREE.PerspectiveCamera(24, 1, 0.01, 20), b: new THREE.PerspectiveCamera(28, 1, 0.05, 30)};
+  }
+  function evening(w, h) {                                                     // a sheet with the sky the pictures of people have
+    const out = Object.assign(document.createElement('canvas'), {width: w, height: h}), x = out.getContext('2d'), sky = x.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#1b1230'); sky.addColorStop(0.62, '#4a1d4f'); sky.addColorStop(1, '#8a2f56');
+    x.fillStyle = sky;
+    x.fillRect(0, 0, w, h);
+    return [out, x];
+  }
+  function dressed(g, skin) {                                                  // a whole person's meshes, ready to be drawn
+    g.traverse(o => { o.userData.part ??= o.parent?.userData.part; });
+    g.traverse(m => {
+      if (!m.isMesh) return;
+      m.frustumCulled = false;
+      for (const t of [m.material.map, m.material.normalMap]) if (t) t.anisotropy = 4;
+      if (skin(m.userData.part)) m.material.onBeforeCompile = behind;
+      if (m.material.transparent) { m.material.depthWrite = false; m.renderOrder = 2; }
+    });
+    return g;
+  }
   function picture(group, side = 256, front = false) {
-    if (!shot) {
-      const r = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
-      r.toneMapping = THREE.NeutralToneMapping;
-      const s = new THREE.Scene();
-      lights(s, r);
-      shot = {r, s, c: new THREE.PerspectiveCamera(24, 1, 0.01, 20)};
-    }
+    darkroom();
     const copy = group.clone(), box = new THREE.Box3().setFromObject(copy);
     if (box.isEmpty()) return '';
     const c = box.getCenter(new THREE.Vector3()), e = box.getSize(new THREE.Vector3());
@@ -196,15 +221,7 @@ export function createViewer(canvas) {
     },
     // a whole person in one file, whose meshes say which part they are (extras.part): real(key, file, skin), then parts(key, shows)
     async real(key, data, skin) {
-      const g = await parse(data), old = on.get(key);
-      g.traverse(o => { o.userData.part ??= o.parent?.userData.part; });
-      g.traverse(m => {
-        if (!m.isMesh) return;
-        m.frustumCulled = false;
-        for (const t of [m.material.map, m.material.normalMap]) if (t) t.anisotropy = 4;
-        if (skin(m.userData.part)) m.material.onBeforeCompile = behind;
-        if (m.material.transparent) { m.material.depthWrite = false; m.renderOrder = 2; }
-      });
+      const g = dressed(await parse(data), skin), old = on.get(key);
       if (old) free(old);
       clothes.add(g);
       on.set(key, g);
@@ -245,12 +262,30 @@ export function createViewer(canvas) {
       renderer.render(scene, cam);
       const c = renderer.domElement, r = c.parentElement.getBoundingClientRect(), k = c.width / r.width;
       const fw = Math.max(r.width - padX, r.width * 0.4) * k, fh = Math.max(r.height - padY, r.height * 0.4) * k, sh = Math.min(fh, fw * h / w), sw = sh * w / h;
-      const out = Object.assign(document.createElement('canvas'), {width: w, height: h}), x = out.getContext('2d'), sky = x.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, '#1b1230'); sky.addColorStop(0.62, '#4a1d4f'); sky.addColorStop(1, '#8a2f56');
-      x.fillStyle = sky;
-      x.fillRect(0, 0, w, h);
+      const [out, x] = evening(w, h);
       x.drawImage(c, (fw - sw) / 2, (fh - sh) / 2, sw, sh, 0, 0, w, h);
       dirty = true;
+      return out.toDataURL('image/webp', 0.9);
+    },
+    async bust(data, hair, name = 'face', side = 384) {                       // a person's portrait, taken beside the stage: name: the part of the body it is about
+      darkroom();
+      const g = new THREE.Group();
+      for (const x of [data, hair]) if (x) g.add(dressed(await parse(x), () => false));
+      g.updateMatrixWorld(true);
+      const all = new THREE.Box3().setFromObject(g.children[0]), foot = all.min.y, size = all.max.y - foot;
+      const {c, to} = aim(false, PART[name] ? partBox(name, foot, size) : null, foot, size, 1);
+      if (shot.side !== side) { shot.side = side; shot.r.setSize(side, side); }
+      shot.b.position.copy(to);
+      shot.b.lookAt(c);
+      shot.s.add(g);
+      shot.r.render(shot.s, shot.b);
+      const [out, x] = evening(side, side);
+      x.drawImage(shot.r.domElement, 0, 0, side, side);
+      const pics = new Set();
+      g.traverse(m => { if (m.isMesh) for (const y of [].concat(m.material)) for (const t of Object.values(y)) if (t?.isTexture) pics.add(t); });
+      for (const p of [...g.children]) free(p);
+      g.removeFromParent();
+      for (const t of pics) { t.dispose(); t.source?.data?.close?.(); }         // at once: hundreds are taken in a row
       return out.toDataURL('image/webp', 0.9);
     },
     pad(x, y) { if (x !== padX || y !== padY) { padX = x; padY = y; resize(); } },
@@ -259,8 +294,7 @@ export function createViewer(canvas) {
     // a part of the body, from the front ('back': all of it from behind); the way the camera stands is kept
     spot(name) {
       if (name === 'full' || name === 'back') { look(name === 'back'); return; }
-      const [a, b] = {face: [0.86, 1.01], top: [0.52, 0.86], legs: [0.05, 0.56], shoes: [0, 0.13]}[name], w = size * (name === 'shoes' ? 0.13 : 0.09);
-      look(false, new THREE.Box3(new THREE.Vector3(-w, foot + size * a, -w), new THREE.Vector3(w, foot + size * b, w)));
+      look(false, partBox(name, foot, size));
     },
     turn(way) {                                                                // an eighth of a turn round what is looked at
       const s = new THREE.Spherical().setFromVector3(cam.position.clone().sub(orbit.target));

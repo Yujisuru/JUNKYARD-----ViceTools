@@ -16,6 +16,8 @@
 - **It says when something is done.** Installed, saved, sent and undone each get a clear message, with what to do next.
 - **Undo and Undo all.** The bar lists every change since your last install. Take back the last one, or all of them.
 - **ViceTools has a library.** Clothes, hair, beards, make-up, tattoos and every character: pictures, the hash to copy, and where each one lies in the game's files. "See it on Lucia" puts it on her. The pictures are made from your own game.
+- **JUNKYARD has pages for hairstyles, hair colours, beards, brows, lashes, make-up and tattoos**, under "Barber and tattoos". They are to look at: names, pictures, the hash to copy, where each one lies, and "See it on Lucia" (or Jason). The pictures and hair models that `Render hairstyles.bat` made show there too, on Lucia with your outfit.
+- **"Take all pictures"** goes through a page by itself, in both windows: it puts each beard, make-up or tattoo on Lucia or Jason and keeps a picture. You can go on working, stop at any time, and go on later.
 - **ViceTools says what works.** "What works" shows, for each kind of thing, whether it can be modded today, and how.
 - **`Render characters.bat` and `Render hairstyles.bat`** make a small 3D model and pictures of every character and every hairstyle of your game, with SixNG. They start with Mandy and a few test runs, stop after 12 hours at the latest, and go on
   where they were when you start them again. With SixNG 0.55 or newer, hair strands are joined into flat pieces: smaller files, quicker, and better to look at.

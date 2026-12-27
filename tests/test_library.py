@@ -66,6 +66,11 @@ def test_reading_the_game(game, kind):
     for bad in ({"kind": "makeup", "id": "../x", "picture": "data:image/png;base64,AAAA"}, {"kind": "makeup", "id": "0badcafe", "picture": "data:text/html;base64,AAAA"}):
         assert page.ask("/api/lib/keep", bad)[0] == 400
     assert page.ask("/api/lib/on", {"kind": "clothes", "code": "0badcafe", "who": "lucia"})[0] == 400
+    # many in a row: one that has a picture, one that the game doesn't have (told once, remembered until the game is read again), one that is made
+    many = lambda code: page.ok("/api/lib/on", {"kind": "makeup", "code": code, "who": "lucia", "aside": True})  # noqa: E731
+    assert many("0badcafe") == {"have": True} and "doesn't find" in many("00000bad")["none"] and page.ok("/api/lib")["none"] == ["makeup-00000bad"] and many("00000bad")["none"] and many("12121212")["key"]
+    page.ok("/api/lib/read", {})
+    assert until(page)["none"] == []
     assert page.ok("/api/lib/where", {"names": ["hairlong_fr1_003", "nothing_like_it", "../../x", 5]}) == {"hairlong_fr1_003": "packs.rpf@0x40"}
 
 

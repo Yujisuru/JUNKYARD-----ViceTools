@@ -73,10 +73,11 @@ class Library:
         f, people = self.book("characters")
         g, hair = self.book("hairstyles")
         try:
-            shots = sorted(n[:-5] for n in os.listdir(self.folder) if n.endswith(".webp"))
+            here = os.listdir(self.folder)
         except OSError:
-            shots = []
-        return {"six": bool(x and x.ready()), "clothes": x.pictured()["have"] if x is not None and self._size() else [], "shots": shots, "scan": self.scan() or None,
+            here = []
+        shots, none = (sorted(n[:-len(e)] for n in here if n.endswith(e)) for e in (".webp", ".no"))
+        return {"six": bool(x and x.ready()), "clothes": x.pictured()["have"] if x is not None and self._size() else [], "shots": shots, "none": none, "scan": self.scan() or None,
                 "people": {m: {"whole": "whole" in r.get("files", {}), "where": r.get("where", ""), "head": r.get("head", ""), "looks": r.get("looks", 0)} for m, r in people.items()},
                 "hair": {r["hash"]: {"n": r.get("name", ""), "m": r.get("model", ""), "guid": k, "who": r.get("who", ""), "wearers": r.get("wearers", 0), "where": r.get("where", ""), "triangles": r.get("triangles", 0)} for k, r in hair.items() if CODE.fullmatch(str(r.get("hash", "")))},
                 "renders": {"folder": self.app.project.renders(), "characters": len(people), "hairstyles": len(hair), "can": bool(bat("characters"))}}
@@ -134,18 +135,30 @@ class Library:
             os.makedirs(self.folder, exist_ok=True)
             im.convert("RGBA").save(os.path.join(self.folder, f"{kind}-{key}.webp"), "WEBP", quality=86)
 
-    def on(self, kind: str, code: str, who: str) -> dict:
-        """Lucia or Jason with this hairstyle, beard, make-up or tattoo, through SixNG. -> {"key", "hair", "tone"} for /api/person.glb"""
+    def on(self, kind: str, code: str, who: str, aside: bool = False) -> dict:
+        """Lucia or Jason with this hairstyle, beard, make-up or tattoo, through SixNG. -> {"key", "hair", "tone"} for /api/person.glb
+        aside: for its picture, one of many: {"have"} when there is one, {"none": why} when there can't be, {"busy"} to ask again later."""
         x = self.app.sixng()
         if x is None or not x.ready():
             raise six.SixError("This needs SixNG. Set it up in JUNKYARD, under Setup: it reads your game once.")
         if kind not in SLOTS.values() and kind != "tattoos" or not CODE.fullmatch(code):
             raise ValueError("not here")
+        gone, at = "SixNG doesn't find this one in your version of the game.", os.path.join(self.folder, f"{kind}-{code}")
+        if aside and os.path.isfile(at + ".webp"):
+            return {"have": True}
+        if aside and os.path.isfile(at + ".no"):
+            return {"none": gone}
         try:
-            return x.wearing(LEADS[who if who in LEADS else "lucia"], code)
+            return x.wearing(LEADS[who if who in LEADS else "lucia"], code, aside)
+        except six.Interrupted:
+            return {"busy": True}
         except six.SixError as e:
             if "no catalog item" in str(e).lower() or "unknown" in str(e).lower():
-                raise six.SixError("SixNG doesn't find this one in your version of the game.") from e
+                if aside:
+                    os.makedirs(self.folder, exist_ok=True)
+                    open(at + ".no", "wb").close()
+                    return {"none": gone}
+                raise six.SixError(gone) from e
             raise
 
     def where(self, names: list[str]) -> dict[str, str]:
@@ -184,6 +197,9 @@ class Library:
             raise six.SixError("This needs SixNG. Set it up in JUNKYARD, under Setup: it reads your game once.")
         rows: dict[str, list] = {k: [] for k in (*SLOTS.values(), "tattoos")}
         os.makedirs(self.folder, exist_ok=True)
+        for n in os.listdir(self.folder):  # what an older game or SixNG didn't have may be there now
+            if n.endswith(".no"):
+                os.remove(os.path.join(self.folder, n))
         for i, kind in enumerate(("barbershop", "tattoo")):
             say(0.05 + i * 0.2, "Reading the barbers' shelves" if i == 0 else "Reading the tattoo parlours' books")
             for t in x.run("shops", "--kind", kind, "--limit", 0, say=lambda s, d, i=i: say(0.05 + i * 0.2 + (d or 0) * 0.18, "SixNG is reading your game")).get("items", []):

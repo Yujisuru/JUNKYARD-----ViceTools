@@ -1,11 +1,12 @@
 // ViceTools - GPL-3.0-or-later. The library: everything of the game that a mod can be about, with its picture, its hash keys and where it lies,
 // and the page that says what works. Names and hash keys are Save Garage's tables (NotHGM); every picture comes out of the player's own game.
 import {createViewer} from './viewer.js';
+import {LISTS, WORN, lookList, wordsOf, blankOf, camOf, shotOf, createTaker, followReading} from './lists.js';
 
 const CATS = [
   ['Wear', [['clothes', 'Clothes', 'shirt'], ['shoes', 'Shoes and socks', 'footprints'], ['accessories', 'Accessories', 'gem'], ['under', 'Underwear and swim', 'waves']]],
-  ['Head', [['hair', 'Hairstyles', 'scissors'], ['colours', 'Hair colours', 'palette'], ['beards', 'Beards', 'user'], ['brows', 'Brows and lashes', 'eye'], ['makeup', 'Makeup', 'drama']]],
-  ['Skin', [['tattoos', 'Tattoos', 'pen-tool']]],
+  ['Head', LISTS.filter(c => c[0] !== 'tattoos')],
+  ['Skin', LISTS.filter(c => c[0] === 'tattoos')],
   ['People', [['story', 'Story characters', 'crown'], ['npc', 'NPCs and peds', 'users']]]];
 const SLOTS = {shoes: ['Shoes', 'Socks'], under: ['Bra or bikini top', 'Underwear', 'Swimsuit'],
   accessories: ['Hat', 'Helmet', 'Headphones', 'Mask', 'Glasses', 'Watch', 'Bracelet', 'Rings', 'Necklace', 'Earrings', 'Neckwear', 'Gloves', 'Belts and straps', 'Bag', 'Body armour', 'Costume pieces']};
@@ -33,10 +34,19 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
   const pic = (kind, id, view = '') => `/api/lib/picture?${new URLSearchParams({kind, id, ...(view ? {view} : {})})}${L.stamp ? '&t=' + L.stamp : ''}`;
   const label = id => CATS.flatMap(c => c[1]).find(c => c[0] === id)[1];
 
+  const taker = createTaker({api, view: () => L.view, changed(x, end) {
+    if (x) { L.st.shots.push(`${x.kind}-${x.h}`); x.pics[0] = pic(x.kind, x.h); fresh(x); }
+    if (!end) { tellNote(); return; }
+    guard(async () => { L.st = await api('/api/lib'); L.sets.clear(); grid(true); })();
+    if (end.error) say(`The pictures stopped: ${end.error}`, 'bad');
+    else say(end.stop ? `Stopped. ${plural(end.made, 'picture')} kept; it goes on where it was.` : `${end.label}: ${plural(end.made, 'new picture')}.${end.none ? ` ${end.none.toLocaleString()} aren't in your version of the game.` : ''}`, 'good');
+  }});
+  const tellNote = () => { const n = $('#lib-note'); if (n) n.innerHTML = notice(); };
+
   // ---- the lists
   function items(cat) {
     if (L.sets.has(cat)) return L.sets.get(cat);
-    const st = L.st, d = L.d, shots = new Set(st.shots), scan = st.scan || {};
+    const st = L.st, d = L.d;
     let out = [];
     if (['clothes', 'shoes', 'accessories', 'under'].includes(cat)) {
       const other = Object.values(SLOTS).flat(), have = new Set(st.clothes);
@@ -44,19 +54,8 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
         .map(g => ({id: g.k, n: g.n, w: g.w, g, kind: 'clothes', h: g.c[0][0], m: g.m, chip: S.W.slots[g.s], hs: g.c.map(c => c[0]), draw: shape(g.d), c: g.c[0][2], pics: g.c.map(c => have.has(c[0]) ? pic('clothes', c[0]) : '')}));
     } else if (cat === 'story' || cat === 'npc') {
       out = S.cast.filter(p => p.m && (p.k === 'people') === (cat === 'npc')).map(p => { const r = st.people[p.m]; return {id: p.i, n: p.n, w: p.w, p, kind: 'people', h: modelHash(p.m), m: p.m, chip: p.k === 'monster' ? 'Creatures' : cat === 'story' ? 'People' : p.w === 'L' ? 'Women' : 'Men', r, pics: [r ? pic('people', p.m) : '']}; });
-    } else if (cat === 'tattoos') {
-      const seen = new Map((scan.tattoos || []).map(t => [t.h, t])), Z = {Head: 'Head and neck', Upper: 'Upper body and arms', Lower: 'Legs'};
-      out = d.tattoos.map(t => { const x = seen.get(t.h); seen.delete(t.h); return {...t, x, chip: x?.z ? Z[x.z] || x.z : t.z || 'Place not known', style: d.styles[t.y]}; }).concat([...seen.values()].map(x => ({h: x.h, n: x.n || 'Tattoo ' + x.h, w: x.w, x, chip: Z[x.z] || 'Place not known'})))
-        .map(t => ({...t, g: null, id: t.h, kind: 'tattoos', pics: [shots.has('tattoos-' + t.h) ? pic('tattoos', t.h) : '']}));
-    } else {
-      const own = {hair: d.hair, colours: [...d.colours, ...d.beard_colours.map(c => ({...c, beard: true}))], beards: d.beards, brows: [...d.brows.map(r => ({...r, t: 'Brows'})), ...d.lashes.map(r => ({...r, t: 'Lashes'}))], makeup: []}[cat];
-      const more = cat === 'brows' ? [...(scan.brows || []).map(r => ({...r, t: 'Brows'})), ...(scan.lashes || []).map(r => ({...r, t: 'Lashes'}))] : scan[cat] || [], by = new Map(own.map(r => [r.h, {...r}]));
-      for (const x of more) by.set(x.h, {k: 'sold', ...x, ...(by.get(x.h) || {}), m: x.m || by.get(x.h)?.m, p: x.p});
-      if (cat === 'hair') for (const [h, r] of Object.entries(st.hair)) by.set(h, {h, n: r.n, w: '', k: 'npc', ...(by.get(h) || {}), m: r.m || by.get(h)?.m, r});
-      const K = {barber: 'At the barber', sold: 'At the barber', story: 'From the story', npc: 'Worn by NPCs', game: 'In the files'};
-      out = [...by.values()].map(r => { const kind = cat === 'brows' ? r.t.toLowerCase() : cat; return {...r, id: r.h, kind, chip: r.t || (r.beard ? 'For beards' : K[r.k] || r.c && typeof r.c === 'string' && r.c || ''), pics: [cat === 'hair' && r.r || shots.has(`${kind}-${r.h}`) ? pic(kind, r.h) : ''], sw: cat === 'colours' ? r.c : null}; });
-    }
-    for (const x of out) x.t = ` ${x.n} ${x.h} ${x.m || ''} ${x.g ? x.hs.join(' ') + ' ' + x.g.c.map(c => c[1]).join(' ') : ''} ${x.o || ''} ${x.r?.who || ''} ${x.x?.t || ''} ${x.style || ''}`.toLowerCase();
+    } else out = lookList(cat, {d, st, pic});
+    for (const x of out) x.t = wordsOf(x) + (x.g ? ` ${x.hs.join(' ')} ${x.g.c.map(c => c[1]).join(' ')} `.toLowerCase() : '');
     L.sets.set(cat, out);
     return out;
   }
@@ -69,7 +68,7 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
   }
   const foot = () => `<button type="button" class="nav discord" data-link="https://discord.gg/FtReAqN5Nh">${icon('messages-square')}<span>Join the Discord</span>${icon('external-link', 's')}</button><button type="button" class="nav" data-link="https://github.com/Yujisuru/JUNKYARD-----ViceTools/issues">${icon('github')}<span>Problems and help</span>${icon('external-link', 's')}</button>`;
   const initials = n => esc(n.replace(/[^\p{L} ]/gu, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?');
-  const blank = x => x.sw ? `<i class="dab" style="--a:${x.sw[0] || '#6b687b'};--b:${x.sw[1] || x.sw[0] || '#6b687b'}"></i>` : x.draw ? `<span style="display:contents${x.c ? ';--c:' + x.c : ''}">${x.draw}</span>` : x.kind === 'people' ? `<span class="avatar big">${initials(x.n)}</span>` : icon({hair: 'scissors', beards: 'user', brows: 'eye', lashes: 'eye', makeup: 'drama', tattoos: 'pen-tool'}[x.kind], 'faint');
+  const blank = x => x.draw ? `<span style="display:contents${x.c ? ';--c:' + x.c : ''}">${x.draw}</span>` : x.kind === 'people' ? `<span class="avatar big">${initials(x.n)}</span>` : blankOf(x, icon);
   const picture = (x, i = 0) => x.pics[i] ? `<img loading="lazy" alt="" src="${x.pics[i]}">` : blank(x);
   function grid(keep) {
     const rows = found(), chips = new Map();
@@ -78,18 +77,21 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
     const list = L.chip ? rows.filter(x => x.chip === L.chip) : rows, mark = MARK[L.cat], el = $('#lib-mid'), top = keep ? $('.lib-grid', el)?.parentElement.scrollTop || 0 : 0, focus = document.activeElement?.id === 'lq', at = focus && $('#lq').selectionStart;
     el.innerHTML = `<header class="lib-head"><div><h2>${label(L.cat)}</h2><p><span class="mark ${mark[0]}">${icon(mark[2])}${mark[1]}</span> ${plural(list.length, 'item')}${L.who ? ` for ${L.who === 'L' ? 'Lucia' : 'Jason'}${L.cat === 'npc' || L.cat === 'story' ? '\'s body' : ''}` : ''}</p></div>
         <label class="search">${icon('search')}<input id="lq" type="search" value="${esc(L.q)}" placeholder="Name, hash key or model" autocomplete="off" spellcheck="false" aria-label="Search ${label(L.cat).toLowerCase()}"></label>
-        <div class="chips">${[['', 'Everyone'], ['L', 'Lucia'], ['J', 'Jason']].map(([k, n]) => `<button type="button" class="chip" data-for="${k}" aria-pressed="${L.who === k}">${n}</button>`).join('')}${chips.size > 1 ? '<i class="rule"></i>' + [['', rows.length], ...[...chips].sort((a, b) => b[1] - a[1])].map(([c, n]) => `<button type="button" class="chip" data-chip="${esc(c)}" aria-pressed="${L.chip === c}">${esc(c || 'All')} <small>${n.toLocaleString()}</small></button>`).join('') : ''}</div>${notice()}</header>
+        <div class="chips">${[['', 'Everyone'], ['L', 'Lucia'], ['J', 'Jason']].map(([k, n]) => `<button type="button" class="chip" data-for="${k}" aria-pressed="${L.who === k}">${n}</button>`).join('')}${chips.size > 1 ? '<i class="rule"></i>' + [['', rows.length], ...[...chips].sort((a, b) => b[1] - a[1])].map(([c, n]) => `<button type="button" class="chip" data-chip="${esc(c)}" aria-pressed="${L.chip === c}">${esc(c || 'All')} <small>${n.toLocaleString()}</small></button>`).join('') : ''}</div><div id="lib-note">${notice()}</div></header>
       <div class="lib-scroll"><div class="lib-grid ${L.cat}">${list.slice(0, L.shown).map((x, i) => `<article class="card2" aria-current="${L.at === x.id}" style="--i:${Math.min(i, 24)}"><button type="button" class="face" data-item="${esc(x.id)}"><span class="pic">${picture(x)}</span><b>${esc(x.n)}</b></button><button type="button" class="key" data-copy="${x.h}" title="Copy the hash key">${x.h.toUpperCase()}</button><small>${esc(x.g ? `${x.chip}${x.g.c.length > 1 ? `, ${x.g.c.length} colours` : ''}` : x.kind === 'people' ? x.m : x.style || x.chip)}</small></article>`).join('')}</div>
         ${list.length > L.shown ? `<button type="button" class="soft more" data-lib="more">Show more of ${list.length.toLocaleString()}</button>` : list.length ? '' : `<p class="none">${L.cat === 'makeup' && !L.st.scan ? 'Makeup has no list of its own here: ViceTools reads it out of your game.' : 'Nothing fits that.'}</p>`}</div>`;
     if (keep) $('.lib-scroll', el).scrollTop = top;
     if (focus) { $('#lq').focus(); $('#lq').setSelectionRange(at, at); }
   }
   function notice() {                                                           // what would give this list its pictures
-    const st = L.st, r = st.renders, j = st.job;
-    if (j && !j.done) return `<div class="note live"><span class="spin"></span><p>${esc(j.text)}</p><div class="meter"><i style="inline-size:${Math.max(3, j.part * 100)}%"></i></div></div>`;
+    const st = L.st, r = st.renders, j = st.job, run = taker.run;
+    if (run) return `<div class="note live"><span class="spin"></span><p>${esc(taker.words())}</p><button type="button" class="soft" data-lib="halt">Stop</button><div class="meter"><i style="inline-size:${Math.max(2, run.n / run.total * 100)}%"></i></div></div>`;
+    if (j && !j.done) return `<div class="note live"><span class="spin"></span><p>${esc(j.text)}</p><span></span><div class="meter"><i style="inline-size:${Math.max(3, j.part * 100)}%"></i></div></div>`;
     if (['hair', 'beards', 'brows', 'makeup', 'tattoos'].includes(L.cat) && !st.scan) return `<div class="note">${icon('info')}<p>${j?.error ? esc(j.error) + ' ' : ''}${st.six ? `Read them out of your own game: ${L.cat === 'tattoos' ? 'the drawings, the part of the body and the texture' : 'names, models and places'} of every one the shops sell.` : 'With SixNG set up in JUNKYARD, ViceTools reads these out of your own game, with pictures.'}</p>${st.six ? '<button type="button" class="soft" data-lib="read">Read them</button>' : ''}</div>`;
     const what = L.cat === 'hair' ? 'hairstyles' : L.cat === 'story' || L.cat === 'npc' ? 'characters' : '';
     if (what && r[what] < (what === 'hairstyles' ? 30 : 200)) return `<div class="note">${icon('camera')}<p>${r[what] ? `${r[what].toLocaleString()} have a picture. ` : ''}"Render ${what}${S.st.system === 'windows' ? '.bat' : ''}" in the JUNKYARD folder makes a 3D model and a picture of every ${what === 'hairstyles' ? 'hairstyle' : 'character'} out of your own game. It can take hours, and goes on where it was.</p>${r.can ? `<button type="button" class="soft" data-lib="render" data-what="${what}">Start it</button>` : ''}</div>`;
+    const rows = ['beards', 'brows', 'makeup', 'tattoos', ...(r.can ? [] : ['hair'])].includes(L.cat) && st.six && st.scan ? items(L.cat) : [], left = taker.left(rows, st).length;
+    if (left) return `<div class="note">${icon('camera')}<p>${(rows.length - left).toLocaleString()} of ${rows.length.toLocaleString()} have a picture. ViceTools can take the others by itself: it puts each one on Lucia or Jason and photographs it, some seconds each. You can go on meanwhile, and stop at any time.</p><button type="button" class="soft" data-lib="take">Take all pictures</button></div>`;
     return '';
   }
   const row = (k, v, note = '') => v ? `<div class="keyrow"><dt>${k}</dt><dd><button type="button" class="key" data-copy="${esc(v)}" title="Copy">${esc(v)}${icon('copy', 's')}</button>${note ? `<small>${note}</small>` : ''}</dd></div>` : '';
@@ -108,7 +110,7 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
         ${x.o || x.r?.who ? `<div class="keyrow"><dt>Worn by</dt><dd>${esc(x.o || x.r.who)}${x.r?.wearers > 1 ? `<small>and in ${plural(x.r.wearers - 1, 'more look')}</small>` : ''}</dd></div>` : ''}${worn.length ? `<div class="keyrow"><dt>Worn by</dt><dd>${worn.map(p => esc(p.n)).join(', ')}</dd></div>` : ''}</dl>
       <p class="hint">${mark[3]}</p>
       <div class="btns">${x.g ? `<button type="button" class="main" data-lib="make">${icon('hammer')}Make a mod from it</button>` : ''}${x.kind === 'hair' ? `<button type="button" class="main" data-lib="bring">${icon('file-up')}Bring in a hair model</button>` : ''}${x.kind === 'people' ? `<button type="button" class="main" data-lib="stage">${icon('person-standing')}Try my piece on ${esc(x.n.split(' ')[0])}</button>` : ''}
-        ${['hair', 'beards', 'brows', 'lashes', 'makeup', 'tattoos'].includes(x.kind) && L.st.six ? `<button type="button" class="soft" data-lib="on">${icon('user-round')}See it on ${wearer(x) === 'jason' ? 'Jason' : 'Lucia'}</button>` : ''}
+        ${WORN.includes(x.kind) && L.st.six ? `<button type="button" class="soft" data-lib="on">${icon('user-round')}See it on ${wearer(x) === 'jason' ? 'Jason' : 'Lucia'}</button>` : ''}
         ${x.r ? `<a class="soft" download="${esc((x.m || x.h).replace(/[^\w-]/g, '_'))}.glb" href="/api/lib/model.glb?${new URLSearchParams({kind: x.kind, id: x.kind === 'people' ? x.m : x.h})}">${icon('file-down')}3D model</a>` : ''}${x.pics[x.g ? L.hue : 0] ? `<a class="soft" download="${esc(h)}.webp" href="${x.pics[x.g ? L.hue : 0]}">${icon('image')}Picture</a>` : ''}</div>`;
   }
   const wearer = x => x.w === 'J' || !x.w && L.who === 'J' ? 'jason' : 'lucia';
@@ -121,7 +123,6 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
   }
   const clear = () => { L.view?.keep(new Set()); };
   const spot = n => { for (const b of document.querySelectorAll('#lib [data-cam]')) b.setAttribute('aria-pressed', b.dataset.cam === n); L.view?.spot(n); };
-  const cam = x => ({hair: 'face', beards: 'face', brows: 'face', lashes: 'face', makeup: 'face'}[x.kind] || (x.kind === 'tattoos' ? {'Legs': 'legs', 'Head and neck': 'face', 'Left leg': 'legs', 'Right leg': 'legs'}[x.chip] || 'top' : 'full'));
   const show = guard(async (x, on = false) => {
     const my = ++L.asked, mine = () => my === L.asked;
     if (!L.view) return;
@@ -176,19 +177,18 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
       }
       L.view.lead(true);
       await body(wearer(x));
-      if (mine()) spot(cam(x));
+      if (mine()) spot(camOf(x));
       if (!on || !st.six || x.sw) return;
       busy(`Putting it on ${Who(wearer(x))} (some seconds)`);
       const r = await api('/api/lib/on', {kind: x.kind, code: x.h, who: wearer(x)});
       if (!mine()) return;
       L.view.lead(false);
       await person(r, mine);
-      spot(cam(x));
+      spot(camOf(x));
       $('#lib-flat').hidden = true;
       if (!x.pics[0]) {
-        await new Promise(ok => setTimeout(ok, 1100));
+        await taker.portrait(x, r);
         if (!mine()) return;
-        await api('/api/lib/keep', {kind: x.kind, id: x.h, picture: L.view.stage(384, 384)});
         L.st.shots.push(`${x.kind}-${x.h}`);
         x.pics[0] = pic(x.kind, x.h);
         fresh(x);
@@ -201,7 +201,7 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
     await L.view.real('one', one, () => false);
     if (hair) await L.view.real('hair', hair, () => false);
   }
-  function fresh(x) { const c = document.querySelector(`#lib [data-item="${CSS.escape(x.id)}"] .pic`); if (c && !x.g) c.innerHTML = picture(x); else if (c && L.hue === 0) c.innerHTML = picture(x); if (L.at === x.id) detail(); }
+  function fresh(x) { const c = document.querySelector(`#lib [data-item="${CSS.escape(x.id)}"] .pic`); if (c && !x.g) c.innerHTML = picture(x); else if (c && L.hue === 0) c.innerHTML = picture(x); if (L.at === x.id) detail(); tellNote(); }
   const places = guard(async x => {
     const n = [x.r?.head, x.m].filter(m => m && !L.places.has(m));
     if (!n.length) return;
@@ -239,13 +239,7 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
   // ---- what the buttons do
   let late = 0;
   async function follow() {                                                     // while SixNG lists the game's hair and tattoos
-    for (;;) {
-      const st = await api('/api/lib');
-      L.st = st;
-      if (!st.job || st.job.done) break;
-      if (!$('#lib').hidden) { const n = $('#lib .note.live'); if (n) { $('p', n).textContent = st.job.text; $('.meter i', n).style.inlineSize = `${Math.max(3, st.job.part * 100)}%`; } else grid(true); }
-      await new Promise(r => setTimeout(r, 700));
-    }
+    L.st = await followReading(api, st => { L.st = st; tellNote(); });
     L.sets.clear();
     L.stamp = Date.now();
     side();
@@ -256,6 +250,8 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
     more: () => { L.shown += 120; grid(true); },
     read: guard(async () => { await api('/api/lib/read', {}); await follow(); }),
     render: guard(async b => { await api('/api/lib/render', {what: b.dataset.what}); say('It runs in a window of its own. The pictures show up here as they are made.', 'good'); }),
+    take: () => taker.start(label(L.cat), taker.left(items(L.cat), L.st)),
+    halt: () => taker.stop(),
     on: () => show(items(L.cat).find(y => y.id === L.at), true),
     make: () => { const x = items(L.cat).find(y => y.id === L.at); work.make(x.g, x.g.c[L.hue][0]); },
     bring: () => work.bring(),
