@@ -14,6 +14,14 @@ body.jy, body.vt {
 .logo b { color: var(--ny-pink); text-shadow: 0 0 16px color-mix(in oklab, var(--ny-pink) 60%, transparent); }
 .social:hover { color: var(--ny-cyan); }
 
+/* who made it, beside the name; the way from an outfit to the game goes under it where the window isn't very wide */
+.by { flex: none; margin: 0; display: grid; font-size: .8125rem; line-height: 1.2; color: var(--sg-text-3); } .by a { color: inherit; text-decoration: none; } .by a:hover { text-decoration: underline; text-underline-offset: 2px; color: var(--sg-text-1); } .by b { font-weight: 700; color: var(--ny-cyan); }
+.bar { flex-wrap: wrap; } .turn { flex-basis: 100%; block-size: 0; }
+@media (min-width: 112.01rem) { .jy .bar .grow { display: none; } }
+@media (max-width: 112rem) { .jy .rail { order: 9; flex-basis: 100%; } }
+@media (max-width: 70rem) { .jy .rail { order: 0; flex: 1 1 22rem; justify-content: flex-start; } .jy .bar .grow { display: none; } }
+@media (max-width: 52rem) { .by { flex: 1 1 100%; order: 1; } }
+
 /* the steps along the top */
 .rail { flex: 1; min-inline-size: 0; list-style: none; display: flex; align-items: center; justify-content: center; margin: 0; padding: 0; gap: .25rem; }
 .rail li { display: flex; align-items: center; min-inline-size: 0; }

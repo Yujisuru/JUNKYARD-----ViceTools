@@ -14,8 +14,9 @@ import sys
 EXE = ".exe" if os.name == "nt" else ""
 
 TITLES = {"game": "Choose your GTA VI folder (the one with packs.rpf)", "vicerpf": f"Choose vicerpf{EXE}", "six": f"Choose sixng{EXE}", "mods": "Choose your mods folder",
-          "outfit": "Choose an outfit: VRChat, Sims 4 or Cyberpunk 2077", "picture": "Choose a picture", "pack": "Choose a mod pack"}
-FOLDERS = ("game", "mods")
+          "outfit": "Choose an outfit: VRChat, Sims 4 or Cyberpunk 2077", "picture": "Choose a picture", "pack": "Choose a mod pack",
+          "renders": 'Choose the "Renders" folder of the JUNKYARD that made the 3D pictures'}
+FOLDERS = ("game", "mods", "renders")
 FILTERS = {"vicerpf": [("vicerpf", "vicerpf*.exe"), ("Programs", "*.exe")], "six": [("SixNG", "sixng.exe"), ("Programs", "*.exe")], "picture": [("Pictures", "*.png;*.jpg;*.jpeg;*.tga;*.bmp;*.webp")],
            "outfit": [("VRChat, Sims 4, Cyberpunk 2077 and mod packs", "*.unitypackage;*.package;*.archive;*.zip;*.7z;*.rar;*.fbx;*.glb;*.vrm;*.obj;*.junkpack;*.v2gmod"), ("All files", "*.*")],
            "pack": [("JUNKYARD mod packs", "*.junkpack;*.v2gmod")]}

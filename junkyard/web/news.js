@@ -8,11 +8,11 @@
     ['clipboard-check', 'Check my mod', 'Finds holes, tears and wrong bones before it goes to JUNKYARD, and fixes most.', 'workshop'],
     ['palette', 'Find its colours', 'Takes a print apart, so you can change one colour and keep the rest, folds and all.', 'workshop'],
     ['scissors', 'Hair, beards, makeup, tattoos', 'All in the library, with pictures, hash keys and 3D models.', 'library'],
-    ['graduation-cap', 'What works', 'What can be modded today, what can\'t, and your first mod step by step.', 'learn']] : [
+    ['sparkles', 'A look of its own', 'A yellow room full of old television sets. The dial changes the channel.', '']] : [
+    ['sparkles', 'A look for each of them', 'Lucia in hot red, Jason in deep blue: the whole window changes with who you dress.', ''],
     ['scissors', 'Barber and tattoos', 'Every hairstyle, beard, makeup and tattoo, with pictures, hash keys and 3D models.', 'looks'],
     ['shirt', 'Real names on Cyberpunk mods', 'Drop in a whole Nexus download: its clothes come with their own names and icons.', 'mods'],
-    ['undo-2', 'Undo, one by one or all', 'The bar at the bottom counts your changes, and takes them back.', ''],
-    ['camera', 'Everybody in 3D', 'Two batch files make a model and pictures of every character and hairstyle.', 'renders'],
+    ['camera', 'Everybody in 3D', 'Two batch files make every character and hairstyle, and they stand here and in ViceTools.', 'renders'],
     ['circle-check', 'Works with larp-more-better 0.9.0', 'And the "2.93 TiB" error at Install is gone.', '']];
   const kept = (k, v) => { try { return v === undefined ? localStorage.getItem(KEY + k) : localStorage.setItem(KEY + k, v); } catch { return null; } };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = ms => new Promise(ok => setTimeout(ok, ms));
@@ -85,7 +85,12 @@
     e.stopPropagation();
   }, true);
   document.addEventListener('click', e => { const b = e.target.closest('[data-news]'); if (b) { from = b; window.WHATSNEW.open(); } });
-  window.WHATSNEW = {ready: done, open() { if (!el.isConnected) show(true); }};
+  function letters(text, still) {   // a page's name in JUNKYARD; long ones go on in the next line, word by word
+    let n = 0;
+    const words = text.split(' ').map(w => { const at = n; n += w.length; return `<span style="--at:${at}">${cutout(w, text.length + at)}</span>`; });
+    return `<span class="in-cut${still ? ' in-still' : ''}${text.length > 14 ? ' in-long' : ''}" aria-hidden="true">${words.join('')}</span>`;
+  }
+  window.WHATSNEW = {ready: done, open() { if (!el.isConnected) show(true); }, letters};
   if (again || new URLSearchParams(location.search).has('plain') || (kept('news-every') === 'no' && kept('news-seen') === VERSION)) lit();
   else {
     show(false);

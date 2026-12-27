@@ -11,6 +11,13 @@
 - **"Check my mod"** looks a piece over before it goes to JUNKYARD: parts that hang on no bone, cloth that tears in a pose, skin that pokes through, small holes, loose bits, a piece that is inside out, pictures that are missing, coarse or
   clear, too many triangles, no slot, options that look the same. Each comes with what to do, most with a button that does it. "Send to JUNKYARD" checks first.
 - Two new tools in ViceTools: close small holes, and take loose bits away.
+- **JUNKYARD has a look of its own.** Black paper on a hot ground, everything on the slant, names cut out letter by letter, and a menu that snaps out where you point. The whole window goes with who you
+  dress: Lucia in hot red, Jason in deep blue.
+- **So does ViceTools.** A yellow room full of old television sets, with stripes of retro colour. The dial at the top changes the channel.
+- **Who made it stands at the top now**, beside the name.
+- **What the batches made shows in JUNKYARD too.** Pick a character and their finished 3D model is there at once, also before your game is connected. Made by another copy of JUNKYARD? "3D pictures of everyone"
+  has a button to choose its Renders folder. They show while more are being made.
+- Fixed: ViceTools left the details of a character empty once a batch had made them.
 - **"What's new" greets you.** Both apps open on it at once and load behind it, under two palms with the washing hung between them: JUNKYARD at sunset, ViceTools in its workshop. Press Start, the
   palms part, and the window is there. Untick "Show this at every start" and it only comes after an update. It is also at the left, whenever you like.
 - **New logos.** JUNKYARD's is a pile of clothes on old wrecked cars, with a palm tree next to it. ViceTools' V has a sewing needle for its right arm. Their names light up in neon at the top.

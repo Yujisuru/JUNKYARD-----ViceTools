@@ -1108,7 +1108,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({**a.library.state(), "job": a.reading.row() if a.reading else None})
         if path in ("/api/lib/picture", "/api/lib/model.glb"):
             data = a.library.picture(q["kind"], q["id"], q.get("view", "")) if path.endswith("picture") else a.library.model(q["kind"], q["id"], q.get("who", ""))
-            return self._send(200, data, "image/webp" if path.endswith("picture") else "model/gltf-binary") if data else self._send(404, b"Not here", "text/plain")
+            return self._send(200, data, "image/webp" if path.endswith("picture") else "model/gltf-binary") if data else self._send(404, b"Its file is no longer in the Renders folder.", "text/plain")
         return self._json({"error": "not here"}, 404)
 
     def _library_do(self, path: str, d: dict) -> None:
@@ -1129,6 +1129,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/lib/read":
             a.read_library()
             return self._json({"ok": True})
+        if path == "/api/lib/bring":
+            return self._json(a.library.bring(str(d.get("folder") or "")))
         if path == "/api/lib/render":
             library.start(str(d.get("what")))
             return self._json({"ok": True})

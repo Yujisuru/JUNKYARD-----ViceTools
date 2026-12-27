@@ -38,6 +38,28 @@ class Library:
     def folder(self) -> str:
         return os.path.join(self.app.folder, "sixng", "library")
 
+    @staticmethod
+    def renders_in(folder: str) -> str:
+        """The folder with what the batches made: the one that was named, the one around it, or Renders in it. '' when there is none."""
+        for p in (folder, os.path.join(folder, "Renders"), os.path.join(folder, "JUNKYARD", "Renders"), os.path.dirname(folder)) if folder else ():
+            if any(os.path.isfile(os.path.join(p, w, "list.json")) for w in ("characters", "hairstyles")):
+                return os.path.abspath(p)
+        return ""
+
+    @property
+    def renders(self) -> str:
+        """Where the batches' pictures are: the place they noted, or Renders beside the app when that one is gone."""
+        noted = self.app.project.renders()
+        return self.renders_in(noted) or self.renders_in(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")) or noted
+
+    def bring(self, folder: str) -> dict:
+        """Pictures and 3D models that another copy of JUNKYARD made: they stay where they are, and are shown from there."""
+        at = self.renders_in(os.path.abspath(folder)) if folder else ""
+        if not at:
+            raise ValueError('No characters or hairstyles are in that folder. Choose the one called "Renders", with the folders "characters" and "hairstyles" in it.')
+        self.app.project.note_renders(at)
+        return self.state()["renders"]
+
     def _size(self) -> int:
         try:
             return os.path.getsize(os.path.join(self.app.project.settings["game"] or "-", "packs.rpf"))
@@ -46,7 +68,7 @@ class Library:
 
     def book(self, what: str) -> tuple[str, dict]:
         """The folder and the rows of what a batch made: "characters" or "hairstyles"."""
-        folder = os.path.join(self.app.project.renders() or "-", what)
+        folder = os.path.join(self.renders or "-", what)
         at = os.path.join(folder, "list.json")
         try:
             t = os.path.getmtime(at)
@@ -86,7 +108,7 @@ class Library:
         return {"six": bool(x and x.ready()), "clothes": x.pictured()["have"] if x is not None and self._size() else [], "shots": shots, "none": none, "models": models, "scan": self.scan() or None,
                 "people": {m: {"whole": "whole" in r.get("files", {}), "where": r.get("where", ""), "head": r.get("head", ""), "looks": r.get("looks", 0)} for m, r in people.items()},
                 "hair": {r["hash"]: {"n": r.get("name", ""), "m": r.get("model", ""), "guid": k, "who": r.get("who", ""), "wearers": r.get("wearers", 0), "where": r.get("where", ""), "triangles": r.get("triangles", 0)} for k, r in hair.items() if CODE.fullmatch(str(r.get("hash", "")))},
-                "renders": {"folder": self.app.project.renders(), "characters": len(people), "hairstyles": len(hair), "can": bool(bat("characters"))}}
+                "renders": {"folder": self.renders, "characters": len(people), "hairstyles": len(hair), "can": bool(bat("characters"))}}
 
     # --- one thing ---------------------------------------------------------------------------------------------------
 

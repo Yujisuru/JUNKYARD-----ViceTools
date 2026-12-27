@@ -285,7 +285,7 @@ function drawWardrobe() {
   $('#filters').innerHTML = FILTERS.map(([k, t, f]) => `<button type="button" class="chip" data-show="${k}" aria-pressed="${S.show === k}">${k === 'fav' ? icon('heart', 's') : ''}${t} <small>${here.filter(f).length}</small></button>`).join('');
   const rows = here.filter(FILTERS.find(f => f[0] === S.show)[2]);
   const total = found.reduce((a, g) => a + g.c.length, 0);
-  $('#w-name').textContent = S.slot === -1 ? 'Found' : slotName(S.slot);
+  title($('#w-name'), S.slot === -1 ? 'Found' : slotName(S.slot));
   $('#w-count').textContent = searching ? `${plural(found.length, 'garment')} found` : `${plural(here.length, 'garment')} of ${Who(S.who)}'s ${found.length.toLocaleString()}, ${plural(total, 'colour')} in all`;
   const p = S.piece && pieceOf(S.piece), best = p && p.slot !== 'Hair' && slotName(S.slot) === p.slot ? p.types?.[0] : null;
   $('#grid').innerHTML = rows.slice(0, S.shown).map((g, i) => tile(g, undefined, best && i < 6 && (g.m || '').startsWith(best) ? '<span class="badge best">Close match</span>' : '')).join('') || `<p class="none">${S.show === 'fav' ? 'No favourites here yet. Press the heart on a garment to keep it.' : S.show === 'mine' ? 'None of your pieces is in this slot yet.' : searching ? `Nothing found for "${esc(S.q)}".${S.showOthers ? '' : ' Turn on "Also what only other characters wear" to search those too.'}` : 'Nothing here.'}</p>`;
@@ -295,6 +295,11 @@ function drawWardrobe() {
   drawSheet();
   drawCast();
   wantPhotos();
+}
+function title(h, text) {   // a page's name, cut out letter by letter
+  if (h.getAttribute('aria-label') === text) return;
+  h.setAttribute('aria-label', text);
+  h.innerHTML = window.WHATSNEW.letters(text);
 }
 function drawHand() {
   const p = S.piece && pieceOf(S.piece), s = p && swapFor(p), el = $('#hand');
@@ -385,7 +390,7 @@ function busy(t) { const say = t || fetching; $('#stage-busy').hidden = !say; $(
 const drawn = new Map();                                                       // spot -> the fit it was drawn with
 async function dress() {
   const my = ++round, rows = onStage();
-  view?.keep(new Set([...rows.keys(), ...(S.stage?.on || []), ...looks.keys()]));
+  view?.keep(new Set([...rows.keys(), ...(S.stage?.on || []), ...looks.keys(), ...(S.batch && S.batch === S.person ? ['batch'] : [])]));
   for (const k of drawn.keys()) if (!rows.has(k)) drawn.delete(k);
   showPieces();
   const todo = [...rows].filter(([k, p]) => drawn.get(k) !== fitKey(p)).sort((a, b) => (b[1].key === S.piece) - (a[1].key === S.piece));
@@ -434,10 +439,12 @@ function showPieces() {
   const her = who(), st = her && S.stage, stands = !!st && (st.real || [...st.on].some(k => st.skin.has(k)));
   const seen = k => k.startsWith('look|') ? false : S.only && me ? k === me : !S.hidden.has(k) && !loose.has(k);
   S.covers = new Set([...onStage()].filter(([k]) => seen(k)).flatMap(([, x]) => { const t = x.id ? x.fit || x.slot : x.slot; return half(t) ? [...half(t)] : t ? [t] : []; }));
-  view?.lead(!stands);
-  view?.show(k => k === 'real' || k === 'real-hair' ? !!st?.real && !(S.only && me) : k.startsWith('npc|') ? !!st && !(S.only && me) && npcShows(k) : seen(k));
+  const made = !!her && S.batch === her.i && !st?.real && !(S.only && me) && !wornNow().some(x => covered(x.g));   // whole, in one file: a piece of the player's can't take a part of it away
+  view?.lead(!stands && !made);
+  $('#stage').dataset.name = (her && !isLook(her) ? her.n : Who(S.who)).split(' ')[0];
+  view?.show(k => k === 'batch' ? made : made && k.startsWith('npc|') ? false : k === 'real' || k === 'real-hair' ? !!st?.real && !(S.only && me) : k.startsWith('npc|') ? !!st && !(S.only && me) && npcShows(k) : seen(k));
   if (st?.real) view?.parts('real', realShows);
-  if (st) {
+  if (st && !made) {
     const real = st.real && Object.values(st.real.parts), dressed = new Set(S.covers);
     for (const {g, code} of wornNow()) if (!covered(g) && (st.on.has('npc|' + code) || real?.some(p => p.c === code))) for (const h of half(slotName(g.s))) dressed.add(h);
     view?.mannequin(h => her.k !== 'monster' && !dressed.has(h) && (h === 'B' || her.w === 'L'));
@@ -445,7 +452,7 @@ function showPieces() {
   $('#v-lead').hidden = !her && !S.game?.six_ready;
   $('#v-pose').hidden = !!her;
   $('#v-lead').textContent = her ? (isLook(her) ? 'Plain body' : `Back to ${Who(S.who)}`) : `Real ${Who(S.who)}`;
-  $('#stand-in').hidden = !her || stands || !!S.game?.ready;
+  $('#stand-in').hidden = !her || stands || made || !!S.game?.ready;
   if (her) $('#stand-in b').textContent = `Connect your game to see ${her.n}`;
   $('#v-only').hidden = !p;
   const l = looks.on();                                                        // something of the barber's or the tattoo parlour's
@@ -775,7 +782,7 @@ function npcShows(k) {                                                        //
   if (real && Object.values(real.parts).some(p => p.c === c)) return false;
   return !covered(garmentOf(c).g);
 }
-function leaveCharacter() { S.person = null; S.stage = null; S.garment = null; fetching = ''; asking++; }
+function leaveCharacter() { S.person = null; S.stage = null; S.batch = null; S.garment = null; fetching = ''; asking++; }
 let asking = 0;
 const showCharacter = guard(async (id, outfit = 0) => {
   const p = S.cast.by.get(id), my = ++asking, same = S.person === id;
@@ -786,7 +793,8 @@ const showCharacter = guard(async (id, outfit = 0) => {
   if (LEAD[p.w] !== S.who) setWho(LEAD[p.w]);
   draw();
   if (!same) $('#cast-one').scrollTop = 0;
-  if (!S.game?.ready) { dress(); view?.look(); return; }
+  const made = showMade(p, outfit, my);
+  if (!S.game?.ready) { dress(); view?.look(); await made; return; }
   const key = `${id}|${outfit}`;
   fetching = `Taking ${p.n} from your game${S.dressed.size ? '' : ' (the first one takes longer)'}`;
   busy('');
@@ -817,6 +825,16 @@ const showCharacter = guard(async (id, outfit = 0) => {
     if (S.game.six_ready && view) await showReal(p, r, my);
   } finally { if (my === asking) { fetching = ''; busy(''); drawCast(); } }
 });
+async function showMade(p, outfit, my) {                                     // the 3D model that a batch made of them: there at once, and without the game too
+  if (S.batch !== p.i || outfit) S.batch = null;
+  if (!view || outfit || S.batch || !S.lib?.people[p.m]) return;
+  const data = await api('/api/lib/model.glb?' + new URLSearchParams({kind: 'people', id: p.m})).catch(() => null);
+  if (!data || my !== asking || S.stage?.real) return;
+  await view.real('batch', data, () => false);
+  if (my !== asking) return;
+  S.batch = p.i;
+  showPieces();
+}
 async function showReal(p, r, my) {                                           // then the person as they really look, through SixNG
   fetching = `Adding ${isLook(p) ? Who(S.who) : p.n}'s real face, skin and hair`;
   busy('');
@@ -893,9 +911,15 @@ const library = async () => { try { S.lib = await api('/api/lib'); looks.refresh
 const renders = guard(async () => {
   await library();
   const r = S.lib?.renders || {}, bat = S.st.system === 'windows' ? '"Render characters.bat" and "Render hairstyles.bat"' : '"Render characters" and "Render hairstyles"';
-  const a = await askFor({title: '3D pictures of everyone', text: `${r.characters || 0} characters and ${r.hairstyles || 0} hairstyles are done. ${bat} in the JUNKYARD folder make the rest: each one a 3D model and a picture, out of your own game with SixNG. They begin with Mandy and a few tests, stop after 12 hours at most, and go on where they were. You can use your PC meanwhile.`, ok: 'OK',
-    buttons: r.can ? '<button class="soft" value="characters">Start the characters</button><button class="soft" value="hairstyles">Start the hairstyles</button>' : ''});
+  const n = v => (v || 0).toLocaleString(), a = await askFor({title: '3D pictures of everyone', text: `${n(r.characters)} characters and ${n(r.hairstyles)} hairstyles are done${r.folder && (r.characters || r.hairstyles) ? `, in ${r.folder}` : ''}. ${bat} in the JUNKYARD folder make the rest: each one a 3D model and a picture, out of your own game with SixNG. They begin with Mandy and a few tests, stop after 12 hours at most, and go on where they were. You can use your PC meanwhile. Were they made by another copy of JUNKYARD? Choose its Renders folder, and they show here and in ViceTools, also while more are being made.`, ok: 'OK',
+    buttons: (r.can ? '<button class="soft" value="characters">Start the characters</button><button class="soft" value="hairstyles">Start the hairstyles</button>' : '') + '<button class="soft" value="choose">Choose a Renders folder</button>'});
   if (a.did === 'characters' || a.did === 'hairstyles') { await api('/api/lib/render', {what: a.did}); toast('It runs in a window of its own.', 'good'); }
+  if (a.did !== 'choose') return;
+  const got = await api('/api/pick', {what: 'renders'});
+  if (!got.path) return;
+  const now = await api('/api/lib/bring', {folder: got.path});
+  await library();
+  toast(`${n(now.characters)} characters and ${n(now.hairstyles)} hairstyles are in.`, 'good');
 });
 function drawCast() {
   if (S.tab !== 'people') return;
@@ -910,7 +934,7 @@ function drawCast() {
   const facts = [isLook(p) ? `Outfit for ${Who(S.who)}, ${p.g}` : `Fits ${Who(S.who)}'s body`, x.length ? `look ${x.slice(0, 6).join(', ')}${x.length > 6 ? ` and ${x.length - 6} more` : ''}` : ''].filter(Boolean).join(', ');
   const plain = r && !isLook(p) && r.parts.some(y => y.skin);
   el.innerHTML = `<header><h3>${esc(p.n)}</h3><p class="hint" style="margin:0">${esc(facts)}</p></header><div class="m-body">`
-    + (!S.game?.ready ? `<div class="note" style="margin-block:0 .75rem">${icon('info')}<p>Connect your game in Setup to see ${isLook(p) ? 'it' : esc(p.n)} in 3D. You can already place your pieces.</p></div>` : '')
+    + (!S.game?.ready ? `<div class="note" style="margin-block:0 .75rem">${icon('info')}<p>${S.lib?.people[p.m] ? `Connect your game in Setup to see your pieces on ${isLook(p) ? 'it' : esc(p.n)}.` : `Connect your game in Setup to see ${isLook(p) ? 'it' : esc(p.n)} in 3D.`} You can already place your pieces.</p></div>` : '')
     + (more > 1 ? `<h4 style="margin-block-start:0">Outfits <small>${more}</small></h4><div class="chips worn">${r.outfits.map((_, i) => `<button type="button" class="chip" data-worn="${i}" aria-pressed="${i === r.outfit}">${i + 1}</button>`).join('')}</div>` : '')
     + `<h4 ${more > 1 ? '' : 'style="margin-block-start:0"'}>${isLook(p) ? 'The outfit' : 'Wears'} <small>${on.length ? 'pick one to put your piece on it' : 'no clothes of the wardrobe'}</small></h4>
     <div class="grid" role="list">${on.map(y => tile(y.g, y.i, '', slotName(y.g.s))).join('')}</div>`
@@ -1348,9 +1372,17 @@ const loadBody = guard(async (still) => {                                      /
   if (!S.piece && !still) view.look(false, null, true);
   dress();
 });
+function slash(w) {   // from one of them to the other
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = w === 'jason' ? ['#5cf0ff', '#1b6bff', '#051a66'] : ['#fff', '#f5124f', '#0b0407'];
+  document.body.insertAdjacentHTML('beforeend', `<div class="slash" aria-hidden="true">${c.map((x, i) => `<b style="--c:${x};--d:${i * 45}ms"></b>`).join('')}<span>${Who(w)}</span></div>`);
+  const el = document.body.lastElementChild;
+  setTimeout(() => el.remove(), 800);
+}
 function setWho(w) {
   S.who = w;
   document.body.dataset.who = w;
+  $('#stage').dataset.name = Who(w);
   for (const b of document.querySelectorAll('.who button')) b.setAttribute('aria-pressed', b.dataset.who === w);
   try { localStorage.setItem('v2g-who', w); } catch { /* not kept */ }
   S.garment = null;
@@ -1376,7 +1408,7 @@ document.addEventListener('click', e => {
   let look = null;
   if (b.tagName === 'A' && b.hasAttribute('download')) return;                  // the browser saves it
   if (b.tagName === 'A') { e.preventDefault(); guard(api)('/api/open', {link: b.getAttribute('href')}); }
-  else if (d.who) { leaveCharacter(); setWho(d.who); }
+  else if (d.who) { if (d.who !== S.who) slash(d.who); leaveCharacter(); setWho(d.who); }
   else if (modClick(b, d)) { /* done there */ }
   else if (look = looks.click(b, d)) { if (look === 'open') setTab('looks'); }
   else if (d.slot) { S.slot = +d.slot; S.show = 'all'; S.shown = PAGE; S.garment = null; if (S.tab !== 'wardrobe') setTab('wardrobe'); else { drawTabs(); drawWardrobe(); } $('#grid-wrap').scrollTop = 0; }

@@ -203,7 +203,7 @@ export function createViewer(canvas) {
       size = box.max.y - box.min.y;
       ring.position.y = foot;
       floor.position.y = foot - 0.001;
-      ring.material.color.setHex(TUBE[who]);
+      ring.material.color.set(getComputedStyle(document.body).getPropertyValue('--ring').trim() || TUBE[who]);
       dirty = true;
     },
     lead(visible) { if (people.visible !== visible) { people.visible = visible; dirty = true; } },

@@ -99,7 +99,7 @@ export function createLibrary({api, say, S, esc, icon, plural, shape, Who, every
     $('#lib-flat').hidden = !(x?.kind === 'tattoos' && x.pics[0]);
     $('#lib-flat').innerHTML = x?.kind === 'tattoos' && x.pics[0] ? `<img alt="${esc(x.n)}" src="${x.pics[0]}">` : '';
     if (!x) { el.innerHTML = `<p class="none">Pick something to see it in 3D, with its hash keys and where it is in the game's files.</p>`; return; }
-    const at = L.places.get(x.r?.head || x.m) || x.r?.where || x.p, h = x.g ? x.g.c[L.hue][0] : x.h, sell = x.x?.p;
+    const at = L.places.get(x.r?.head || x.m) || x.r?.where || (typeof x.p === 'string' ? x.p : ''), h = x.g ? x.g.c[L.hue][0] : x.h, sell = x.x?.p;
     const worn = x.g ? S.cast.filter(p => p.m && p.c.includes(h)).slice(0, 6) : [];
     el.innerHTML = `<header><h2>${esc(x.n)}</h2><span class="mark ${mark[0]}">${icon(mark[2])}${mark[1]}</span></header>
       ${x.g && x.g.c.length > 1 ? `<div class="cols">${x.g.c.map((c, i) => `<button type="button" data-hue="${i}" aria-pressed="${i === L.hue}" title="${esc(c[1])}"><i style="--c:${c[2] || '#6b687b'}"></i>${esc(c[1] || 'Colour ' + (i + 1))}</button>`).join('')}</div>` : ''}

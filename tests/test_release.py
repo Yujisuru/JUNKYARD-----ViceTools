@@ -46,7 +46,10 @@ def test_whats_new_is_about_this_version():
     for page in ("junkyard", "vicetools"):
         with open(os.path.join(ROOT, page, "web", "index.html"), encoding="utf-8") as f:
             html = f.read()
-        assert '<script src="news.js"></script>' in html and "JUNKYARD + ViceTools Features and Development by 3ˣ‿ˣSTYLE" in html and "UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)" in html and "Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)" in html
+        text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html))
+        line = "Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)"  # at the top, and in the footer, where its licence wants it
+        assert '<script src="news.js"></script>' in html and text.count(line) == 2 and line in html and "A modified version, not the official one" in text
+        assert "JUNKYARD + ViceTools Features and Development by 3ˣ‿ˣSTYLE" in text and "UI inspiration by Boyley1996's LeonidaLabsSE (https://github.com/Boyley1996)" in text
 
 
 def test_an_installed_copy_has_every_file_of_the_windows():

@@ -1,0 +1,143 @@
+/* JUNKYARD - GPL-3.0-or-later. The window's own loud look since 0.26: black paper on a hot ground, everything on the slant, and names cut out of
+   print. Lucia's side is hot red, Jason's is deep blue water and glass. Every shape is made here in CSS. app.css and look.css lay the window out, this file dresses it. */
+body.jy {
+  --p-hot: #e80b46; --p-deep: #97002c; --p-dark: #5c001c; --p-ink: #0b0407; --p-ink2: #1a0b12; --p-ink3: #2d1420; --p-pop: #ffe04a; --p-paper: #fff; --p-on-hot: #fff;
+  --p-lean: polygon(.7rem 0, 100% 0, calc(100% - .7rem) 100%, 0 100%); --p-snap: cubic-bezier(.2, 1.5, .4, 1);
+  --sg-surface-1: var(--p-ink); --sg-surface-2: var(--p-ink2); --sg-surface-3: var(--p-ink3); --sg-surface-sunken: #050103; --sg-night-850: var(--p-ink); --sg-night-700: #6b4353;
+  --sg-text-2: #efdfe6; --sg-text-3: #c4a9b5; --sg-line-1: rgb(255 255 255 / .12); --sg-line-2: rgb(255 255 255 / .2); --sg-line-control: rgb(255 255 255 / .46);
+  --sg-radius-lg: 0; --sg-radius-md: 0; --sg-radius-sm: 0; --sg-coral: var(--p-hot); --sg-flamingo: var(--p-pop); --sg-focus: var(--p-pop); --sg-orchid: var(--p-hot); --sg-lagoon: var(--p-hot);
+  --ring: #ffffff; --ny-pink: var(--p-hot); --ny-cyan: var(--p-pop); --ny-go: var(--p-hot); --ny-edge: rgb(255 255 255 / .12); --tube: var(--p-hot);
+  padding: .5rem .875rem .375rem; gap: .5rem; background: var(--p-hot);
+}
+body.jy[data-who="jason"] {
+  --p-hot: #1b6bff; --p-deep: #0a2fa8; --p-dark: #051a66; --p-ink: #030a1f; --p-ink2: #0a1838; --p-ink3: #122a5c; --p-pop: #5cf0ff; --p-on-hot: #fff; --ring: #5cf0ff;
+  --sg-surface-sunken: #01040f; --sg-night-700: #37589a; --sg-text-2: #dcebff; --sg-text-3: #9fbbe6;
+}
+/* the ground: shards of darker colour, and print dots running out */
+.jy::before, .jy::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.jy::before { background: linear-gradient(104deg, transparent 0 11%, var(--p-deep) 11.05% 19%, transparent 19.05% 58%, var(--p-deep) 58.05% 63%, transparent 63.05% 66%, var(--p-dark) 66.05% 83%, transparent 83.05%), linear-gradient(76deg, transparent 0 38%, var(--p-dark) 38.05% 42%, transparent 42.05%); }
+.jy::after { background: radial-gradient(circle, var(--p-ink) 32%, transparent 35%) 0 0 / .75rem .75rem; mask-image: linear-gradient(170deg, #000, transparent 17%), linear-gradient(-8deg, #000, transparent 20%); opacity: .75; }
+[data-who="jason"].jy::before { background: radial-gradient(ellipse 60% 26% at 18% 2%, rgb(140 240 255 / .55), transparent 70%), radial-gradient(ellipse 50% 30% at 86% 100%, rgb(92 240 255 / .5), transparent 70%), linear-gradient(112deg, transparent 0 9%, rgb(120 200 255 / .32) 9.05% 15%, transparent 15.05% 17%, rgb(120 200 255 / .18) 17.05% 30%, transparent 30.05% 70%, rgb(120 220 255 / .25) 70.05% 74%, transparent 74.05%), linear-gradient(180deg, var(--p-hot), var(--p-deep)); }
+[data-who="jason"].jy::after { background: repeating-radial-gradient(ellipse 34rem 9rem at 24% 3%, transparent 0 1.6rem, rgb(255 255 255 / .35) 1.65rem 1.75rem, transparent 1.8rem 3rem), repeating-radial-gradient(ellipse 40rem 9rem at 80% 98%, transparent 0 1.6rem, rgb(255 255 255 / .3) 1.65rem 1.75rem, transparent 1.8rem 3rem); mask-image: linear-gradient(#000, transparent 12% 86%, #000); opacity: 1; }
+
+/* letters: everything that is a name or a button speaks up */
+.jy :is(h2, h3, .main, .soft, .nav, .side .slots button, .sec-h, .rail button, .who button, .swaps-b b, .tabs button, .pill) { font-family: var(--sg-font-display); font-style: italic; font-weight: 800; font-stretch: 76%; letter-spacing: .005em; }
+.jy :focus-visible { outline: 3px solid var(--p-pop); outline-offset: 1px; }
+.jy ::selection { background: var(--p-pop); color: var(--p-ink); }
+
+/* buttons */
+.jy :is(.main, .soft, .chip, .pill, select.chip, .swaps-b) { border: 0; border-radius: 0; clip-path: var(--p-lean); transition: background-color .1s, color .1s, transform .14s var(--p-snap); }
+.jy :is(.main, .soft, .chip, .pill, .swaps-b):focus-visible { outline-offset: -4px; }
+.jy .main { min-block-size: 2.875rem; padding-inline: 1.75rem; background: var(--p-hot); color: var(--p-on-hot); font-size: 1.3125rem; font-weight: 900; box-shadow: none; text-shadow: .08em .08em 0 var(--p-dark); }
+.jy .main .i { inline-size: 1.3rem; block-size: 1.3rem; stroke-width: 2.6; }
+.jy .main:hover:not(:disabled) { background: var(--p-paper); color: var(--p-ink); text-shadow: none; transform: scale(1.05) rotate(-1.2deg); }
+.jy .main:disabled { background: var(--p-ink3); color: var(--sg-text-3); text-shadow: none; opacity: 1; }
+.jy .soft { padding-inline: 1.25rem; background: var(--p-ink3); font-size: 1.0625rem; } .jy .soft:hover:not(:disabled) { background: var(--p-paper); color: var(--p-ink); transform: scale(1.04) rotate(-1deg); }
+.jy .chip { min-block-size: 2rem; padding-inline: 1.1rem; background: var(--p-ink3); color: var(--p-paper); font-weight: 600; } .jy select.chip { padding-inline-end: 2.2rem; background: linear-gradient(45deg, transparent 50%, var(--p-paper) 50%) calc(100% - 21px) 52% / 6px 6px no-repeat, linear-gradient(-45deg, transparent 50%, var(--p-paper) 50%) calc(100% - 15px) 52% / 6px 6px no-repeat, var(--p-ink3); }
+.jy .chip:hover { background: var(--p-hot); color: var(--p-on-hot); } .jy .chip:hover small { color: inherit; }
+.jy .chip[aria-pressed="true"], .jy .filters .chip[aria-pressed="true"], .jy .cams .chip[aria-pressed="true"] { background: var(--p-paper); color: var(--p-ink); box-shadow: none; } .jy .chip[aria-pressed="true"] small { color: var(--p-deep); }
+.jy .round { border-radius: 0; color: var(--p-paper); clip-path: polygon(14% 0, 100% 8%, 88% 100%, 0 92%); } .jy .round:hover { background: var(--p-paper); color: var(--p-ink); }
+.jy .check input { border-radius: 0; clip-path: polygon(.3rem 0, 100% 0, calc(100% - .3rem) 100%, 0 100%); inline-size: 2.2rem; background: #6b4353; } .jy .check input::after { border-radius: 0; inset-inline-start: 5px; background: var(--p-paper); } .jy .check input:checked { background: var(--p-hot); } .jy .check input:checked::after { translate: .75rem 0; }
+.jy :is(select, input[type="text"], input[type="search"]):not(.chip) { border: 0; border-block-end: 3px solid var(--p-paper); border-radius: 0; background-color: var(--p-ink2); } .jy :is(input[type="text"], input[type="search"]):focus { background: var(--p-paper); color: var(--p-ink); outline: 0; border-color: var(--p-hot); } .jy .search:has(input:focus) .i { color: var(--p-ink); z-index: 1; }
+.jy input[type="range"]::-webkit-slider-runnable-track { block-size: 6px; border-radius: 0; background: linear-gradient(90deg, var(--p-hot), var(--p-ink3)); } .jy input[type="range"]::-webkit-slider-thumb { inline-size: .875rem; block-size: 1.375rem; margin-block-start: -8px; border-radius: 0; box-shadow: none; transform: skewX(-16deg); }
+
+/* along the top */
+.jy .bar { gap: .375rem .5rem; min-block-size: 3.5rem; }
+.jy .by { padding: .3rem 1.75rem .35rem 1.5rem; margin-inline-start: -1.25rem; background: var(--p-ink); color: var(--sg-text-2); clip-path: polygon(1.4rem 0, 100% 0, calc(100% - 1.1rem) 100%, 0 100%); } .jy .by b { color: var(--p-pop); font-weight: 700; } .jy .by a:hover { color: var(--p-pop); }
+.jy .logo { flex: none; white-space: nowrap; --ny-pink: #ff3d9a; --ny-cyan: #43e0ea; position: relative; padding: .25rem 2rem .3rem .55rem; margin: -.5rem 0 -.25rem -.875rem; font-size: 2rem; background: var(--p-ink); clip-path: polygon(0 0, 100% 0, calc(100% - 1.4rem) 100%, 0 92%); }
+.jy .rail { gap: .1875rem; } .jy .rail li + li::before { display: none; }
+.jy .rail button { min-block-size: 2.25rem; padding: 0 1.15rem 0 1rem; border-radius: 0; background: var(--p-ink); color: var(--p-paper); font-size: 1.0625rem; clip-path: var(--p-lean); box-shadow: none; transition: transform .14s var(--p-snap), background-color .1s; }
+.jy .rail i { inline-size: auto; block-size: auto; border: 0; border-radius: 0; background: none; color: var(--p-hot); font: italic 900 1.25rem/1 var(--sg-font-display); } .jy .rail i .i { inline-size: 1.1rem; block-size: 1.1rem; }
+.jy .rail .past button { color: var(--p-paper); } .jy .rail .past i { background: none; color: var(--p-pop); }
+.jy .rail .now button { min-block-size: 2.75rem; background: var(--p-paper); color: var(--p-ink); font-size: 1.375rem; font-weight: 900; transform: rotate(-2deg); } .jy .rail .now i { background: none; color: var(--p-hot); font-size: 1.75rem; }
+.jy .rail button:hover { background: var(--p-paper); color: var(--p-ink); transform: rotate(-2deg) scale(1.05); }
+.jy .pill { min-block-size: 2.25rem; padding-inline: 1.15rem; background: var(--p-ink); color: var(--p-paper); font-size: 1.0625rem; } .jy .pill:hover { background: var(--p-paper); color: var(--p-ink); } .jy .dot { border-radius: 0; transform: rotate(45deg); }
+.jy .bar > .round { background: var(--p-ink); } .jy .bar > .round:hover { background: var(--p-paper); color: var(--p-ink); }
+
+/* the menu at the left */
+.jy .work { gap: 0; grid-template-columns: 16.5rem minmax(24rem, 1fr) clamp(21rem, 28vw, 33rem); }
+.jy .side { margin-inline-end: -.75rem; padding: .625rem 2rem .625rem .625rem; border: 0; background: var(--p-ink); clip-path: polygon(0 0, 100% 0, calc(100% - 1.75rem) 100%, 0 100%); }
+.jy .side > .who { grid-template-columns: 1fr 1fr; gap: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.jy .who button { min-block-size: 3rem; padding: 0; border-radius: 0; font-size: 1.5rem; font-weight: 900; color: var(--sg-text-3); background: var(--p-ink2); clip-path: polygon(.6rem 0, 100% 0, calc(100% - .6rem) 100%, 0 100%); transition: transform .14s var(--p-snap); } .jy .who button:hover { background: var(--p-ink3); color: var(--p-paper); }
+.jy .who button[aria-pressed="true"] { background: var(--p-paper); color: var(--p-ink); clip-path: polygon(3% 10%, 97% 0, 100% 86%, 0 100%); transform: rotate(-3deg) scale(1.06); z-index: 1; } .jy .who .tube { display: none; }
+.jy .coll select { border-radius: 0; }
+.jy .sec-h { min-block-size: 2.375rem; background: var(--p-ink); color: var(--p-paper); font-size: 1.1875rem; font-weight: 900; } .jy .sec-h > .i:first-child { color: var(--p-hot); inline-size: 1.125rem; block-size: 1.125rem; stroke-width: 2.6; } .jy .sec-h:hover { color: var(--p-pop); }
+.jy :is(.nav, .side .slots button) { min-block-size: 2.0625rem; padding: .1rem .75rem .1rem .7rem; border-radius: 0; color: var(--p-paper); font-size: 1.125rem; font-weight: 700; transition: transform .14s var(--p-snap), background-color .06s, color .06s; }
+.jy :is(.nav, .side .slots button) small { font: 600 .8125rem/1 var(--sg-font-text); color: var(--sg-text-3); } .jy .nav > .i:first-child { color: var(--sg-text-3); }
+.jy :is(.nav, .side .slots button):not([aria-current="true"]):hover { background: var(--p-hot); color: var(--p-on-hot); clip-path: polygon(0 14%, 98% 0, 100% 84%, 2% 100%); transform: translateX(.5rem) scale(1.03) rotate(-1deg); } .jy :is(.nav, .side .slots button):not([aria-current="true"]):hover :is(small, .i, .shape) { color: inherit; }
+.jy :is(.nav, .side .slots button)[aria-current="true"] { background: linear-gradient(103deg, var(--p-paper) 0 82%, var(--p-hot) 82.4%); color: var(--p-ink); font-weight: 900; font-size: 1.3125rem; box-shadow: none; clip-path: polygon(0 12%, 98% 0, 100% 88%, 3% 100%); transform: translateX(.35rem) rotate(-1.5deg); }
+.jy :is(.nav, .side .slots button)[aria-current="true"] small { color: var(--p-on-hot); font-weight: 700; } .jy :is(.nav, .side .slots button)[aria-current="true"] > :is(.i, .shape):first-child { color: var(--p-hot); }
+.jy .side-foot { border-block-start: 3px solid var(--p-hot); }
+
+/* the middle */
+.jy .mid { gap: .5rem; clip-path: polygon(1.75rem 0, 100% 0, calc(100% - 1.75rem) 100%, 0 100%); z-index: 1; }
+.jy .mid .drop { padding: 1.25rem 3rem; background: linear-gradient(103deg, var(--p-ink) 0 74%, var(--p-paper) 74.1% 74.9%, var(--p-deep) 75%); } .jy .mid .drop::before { border: 0; } .jy .mid .drop h2 { font-size: 2.125rem; font-weight: 900; } .jy .i.big { color: var(--p-hot); }
+.jy .tray { padding: .75rem 2rem .75rem 2.5rem; border: 0; background: var(--p-ink); }
+.jy .piece { border: 0; background: var(--p-ink3); clip-path: polygon(0 0, 100% 0, 100% calc(100% - .8rem), calc(100% - .8rem) 100%, 0 100%); } .jy .piece .pic { background: linear-gradient(115deg, var(--p-ink2) 49.7%, var(--p-ink3) 50%); } .jy .piece.on { background: var(--p-paper); color: var(--p-ink); box-shadow: none; } .jy .piece.on .cap .to { color: #00642d; } .jy .piece .see { border-radius: 0; }
+.jy .board { border: 0; background: var(--p-ink); }
+.jy .w-head, .jy .lib-head { padding: .75rem 2.5rem .625rem 2.75rem; } .jy .w-title h2 { font-size: 2.875rem; } .jy .lib-head h2 { font-size: 2.5rem; margin-block-end: .5rem; } .jy .w-title p { margin-block-start: .3rem; font-size: .875rem; color: var(--sg-text-2); }
+.jy .search input { border-radius: 0; min-block-size: 2.5rem; font-size: 1rem; }
+.jy .board .grid-wrap, .jy .lib-scroll { border-block-start: 3px solid var(--p-hot); padding: .875rem 2.25rem .875rem 1.75rem; }
+.jy .grid { gap: .75rem; }
+.in-cut { --in-pink: var(--p-hot); --in-ink: #0a0312; --in-cyan: #43e0ea; --in-sun: #ffe04a; display: flex; align-items: center; line-height: 1; } .in-cut { flex-wrap: wrap; gap: .06em .3em; } .in-cut > span { display: inline-flex; } .in-cut.in-long { font-size: .54em; } .in-cut.in-still .in-tile { animation: none; }
+.in-cut .in-tile { font-size: 1em; animation: in-tile .2s var(--p-snap) calc((var(--at) + var(--n)) * .022s) both; }
+[data-who="jason"] .in-cut .in-tile { background: none; box-shadow: none; color: var(--p-paper); clip-path: none !important; rotate: 0deg; padding: .04em .01em; margin: 0; font-style: italic; font-stretch: 74%; font-weight: 900; text-shadow: .055em .05em 0 var(--p-hot), -.03em -.02em 0 var(--p-pop); }
+
+/* garments */
+.jy :is(.g, .card2) { border: 0; border-radius: 0; background: var(--p-ink2); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1.1rem), calc(100% - 1.1rem) 100%, 0 100%); transition: transform .16s var(--p-snap), background-color .08s, color .08s; box-shadow: none; }
+.jy :is(.g, .card2) .pic { border-radius: 0; background: linear-gradient(115deg, #3a2430 49.6%, #4b2f3e 50%); } [data-who="jason"].jy :is(.g, .card2) .pic { background: linear-gradient(115deg, #17305f 49.6%, #21407a 50%); }
+.jy :is(.g, .card2) b { font: italic 700 1rem/1.08 var(--sg-font-display); font-stretch: 78%; }
+.jy :is(.g, .card2):hover { transform: scale(1.05) rotate(-1.6deg); background: var(--p-paper); color: var(--p-ink); z-index: 2; box-shadow: none; } .jy :is(.g, .card2):hover .pic { background: linear-gradient(115deg, var(--p-hot) 49.6%, var(--p-deep) 50%); } .jy :is(.g, .card2):hover :is(small, .cap span, .cap small, .key, code) { color: var(--p-deep); }
+.jy :is(.g.on, .g[aria-pressed="true"], .card2[aria-current="true"]) { background: var(--p-paper); color: var(--p-ink); box-shadow: none; } .jy :is(.g.on, .g[aria-pressed="true"], .card2[aria-current="true"]) .pic { background: linear-gradient(115deg, var(--p-hot) 49.6%, var(--p-deep) 50%); } .jy :is(.g.on, .g[aria-pressed="true"], .card2[aria-current="true"]) :is(small, .cap span, .key, code) { color: var(--p-deep); }
+.jy .g .badge { inset: .3rem auto auto 0; padding: .1rem .8rem .12rem .5rem; border-radius: 0; background: var(--p-pop); color: var(--p-ink); font: italic 900 .9375rem/1.2 var(--sg-font-display); clip-path: polygon(0 0, 100% 0, calc(100% - .45rem) 100%, 0 100%); }
+.jy .g .add { border-radius: 0; background: var(--p-hot); color: var(--p-on-hot); clip-path: var(--p-lean); } .jy :is(.g, .card2) .fav { border-radius: 0; }
+
+/* what lies in the middle beside the garments: the edges lean, so what is in them keeps away */
+.jy .mods { padding-inline: 1.75rem 1.5rem; } .jy .effective { padding-inline: 2.75rem 2.5rem; } .jy .hand { margin: 0; padding-inline: 2.5rem; border: 0; border-radius: 0; background: linear-gradient(103deg, var(--p-hot) 0 1.4rem, var(--p-paper) 1.45rem 1.75rem, var(--p-ink) 1.8rem); }
+.jy .m-row { border-radius: 0; clip-path: polygon(0 0, 100% 0, calc(100% - .5rem) 100%, 0 100%); } .jy .m-row b { font: italic 700 1.0625rem/1.1 var(--sg-font-display); font-stretch: 78%; } .jy .m-row:hover { background: var(--p-hot); } .jy .m-row:hover span { color: inherit; } .jy .m-row.on { background: var(--p-paper); color: var(--p-ink); box-shadow: none; } .jy .m-row.on span { color: var(--p-deep); }
+.jy .m-detail h3 { font-size: 2rem; font-weight: 900; } .jy .tabs button { font-size: 1.125rem; } .jy :is(.item, .group, .mat, .pk-piece, .pk-opt, .pk-edit, .pk-cover, .big-pic, .pic, .pk-pic, .note) { border-radius: 0 !important; } .jy input[type="number"] { border: 0; border-block-end: 3px solid var(--p-paper); border-radius: 0; background: var(--p-ink2); }
+.jy .avatar.avatar.avatar { inline-size: 3.25rem; block-size: 3.25rem; border-radius: 0; clip-path: polygon(12% 0, 100% 6%, 90% 100%, 0 92%); background: linear-gradient(115deg, var(--p-hot) 49.6%, var(--p-deep) 50%); color: #fff; font: italic 900 1.375rem/1 var(--sg-font-display); }
+.jy .sheet { z-index: 3; padding: 1rem 2.5rem 1rem 1.75rem; border-block-start: 4px solid var(--p-paper); background: var(--p-ink2); box-shadow: 0 -1.5rem 2.5rem -1rem #000; } .jy .sheet h3 { font-size: 1.875rem; font-weight: 900; } .jy .sheet .big-pic { background: linear-gradient(115deg, var(--p-hot) 49.6%, var(--p-deep) 50%); }
+.jy .cols button { border: 0; border-radius: 0; background: var(--p-ink); clip-path: var(--p-lean); padding-inline: 1rem; } .jy .cols button:hover { background: var(--p-paper); color: var(--p-ink); } .jy .mark { border-radius: 0; clip-path: var(--p-lean); padding-inline: .9rem; background: var(--p-pop); color: var(--p-ink); } .jy .mark.yes { background: #2fe07c; } .jy .key { border-radius: 0; }
+.jy .note { background: var(--p-ink2); color: var(--p-paper); border-inline-start: .35rem solid var(--p-pop); } .jy .note.bad { border-color: var(--p-hot); } .jy .note.good { border-color: #2fe07c; } .jy .pk-opt[aria-pressed="true"] { background: var(--p-paper); color: var(--p-ink); box-shadow: none; } .jy .pk-opt[aria-pressed="true"] small { color: var(--p-deep); }
+
+/* the stage */
+.jy .see { gap: .5rem; margin-inline-start: -1.25rem; }
+.jy .see .stage { border: 0; border-radius: 0; box-shadow: none; background: linear-gradient(103deg, var(--p-ink) 0 24%, var(--p-paper) 24.1% 25%, var(--p-deep) 25.1% 70%, var(--p-ink) 70.1%); clip-path: polygon(1.75rem 0, 100% 0, 100% 100%, 0 100%); }
+.jy .see .stage::before { content: attr(data-name); position: absolute; left: 1.25rem; bottom: 1rem; writing-mode: vertical-rl; rotate: 180deg; font: italic 900 clamp(6rem, 17vh, 12rem)/.78 var(--sg-font-display); font-stretch: 66%; text-transform: uppercase; color: var(--p-paper); opacity: .16; pointer-events: none; }
+.jy .see .stage::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--p-ink) 34%, transparent 37%) 0 0 / .8rem .8rem; mask-image: linear-gradient(0deg, #000, transparent 32%); pointer-events: none; opacity: .8; }
+.jy .stage :is(canvas, .flat, .no3d, .stand-in, .busy, .tip, .stage-tools) { z-index: 1; } .jy .stage-tools { inset-inline-start: 2.5rem; } .jy .stage .tip { opacity: 1; color: var(--p-paper); }
+[data-who="jason"].jy .see .stage { background: radial-gradient(ellipse 70% 14% at 50% 91%, rgb(92 240 255 / .55), transparent 72%), linear-gradient(103deg, rgb(140 230 255 / .16) 0 24%, transparent 24.1% 26%, rgb(140 230 255 / .10) 26.1% 60%, transparent 60.1%), linear-gradient(180deg, #0b3bd0, #030a1f 88%); }
+[data-who="jason"].jy .see .stage::after { background: repeating-radial-gradient(ellipse 60% 13% at 50% 91%, transparent 0 13%, rgb(190 248 255 / .5) 13.5% 14.5%, transparent 15% 26%); mask-image: none; }
+.jy .cams { border: 0; border-radius: 0; background: var(--p-ink); padding: .375rem .5rem .375rem 1rem; clip-path: polygon(.9rem 0, 100% 0, 100% 100%, 0 100%); } .jy .cams .chip { padding-inline: .75rem; background: none; font: italic 800 1.0625rem/1 var(--sg-font-display); font-stretch: 76%; }
+.jy .busy { border-radius: 0; background: var(--p-ink); clip-path: var(--p-lean); padding-inline: 1.2rem; inset-inline-start: 1.25rem; }
+.jy .fit { border: 0; border-radius: 0; background: var(--p-ink); padding: .75rem 1rem .75rem 1.5rem; }
+
+/* the bar with the changes */
+.jy .dock { z-index: 5; padding: .5rem 1rem .5rem .875rem; border: 0; border-radius: 0; background: none; isolation: isolate; } .jy .dock::before { content: ""; position: absolute; inset: 0 -.875rem; z-index: -1; background: var(--p-ink); clip-path: polygon(0 8%, 100% 0, 100% 100%, 0 100%); }
+.jy .dock.pending { background: none; } .jy .dock.pending::before { background: linear-gradient(103deg, var(--p-hot) 0 19rem, var(--p-paper) 19.05rem 19.5rem, var(--p-ink) 19.55rem); } .jy .dock.pending .swaps-b > .i:first-child { color: inherit; }
+.jy .swaps-b { background: none; clip-path: none; } .jy .swaps-b b { font-size: 1.25rem; } .jy .dock.pending .swaps-b small { color: var(--p-paper); } .jy .swaps-b:hover { background: none; color: var(--p-pop); } .jy .dock.pending .swaps-b { min-inline-size: 19rem; } .jy .swaps-b small { font-size: .8125rem; font-weight: 600; } .jy .dock-note { color: var(--sg-text-2); }
+.jy .swaps-p { border: 3px solid var(--p-paper); border-radius: 0; background: var(--p-ink); box-shadow: .6rem .6rem 0 var(--p-deep); } .jy .swap:hover { background: var(--p-ink3); } .jy .swap .pic { border-radius: 0; }
+.jy .legal { margin-inline: -.875rem; margin-block-start: -.5rem; padding: .1rem .875rem .3rem; background: var(--p-ink); color: var(--sg-text-3); }
+
+/* what opens over the window */
+.jy dialog { border: 0; border-radius: 0; background: var(--p-paper); padding: .3rem; clip-path: polygon(0 1.1rem, 100% 0, 100% calc(100% - 1.1rem), 0 100%); box-shadow: none; } .jy dialog::backdrop { background: linear-gradient(104deg, rgb(0 0 0 / .72) 0 30%, color-mix(in srgb, var(--p-deep) 80%, transparent) 30.1% 70%, rgb(0 0 0 / .72) 70.1%); }
+.jy dialog > * { background: var(--p-ink); clip-path: polygon(0 1.1rem, 100% 0, 100% calc(100% - 1.1rem), 0 100%); } .jy .dlg { padding: 2rem 1.75rem 2.25rem; } .jy .dlg h2 { font-size: 2.25rem; font-weight: 900; line-height: 1; }
+.jy dialog[open] { display: flex; overflow: hidden; } .jy dialog > * { flex: 1; min-inline-size: 0; overflow: auto; scrollbar-width: thin; }
+.jy dialog[open] { animation: p-slam .24s cubic-bezier(.2, 1.2, .4, 1); } @keyframes p-slam { from { transform: translateX(-12vw) rotate(-5deg) scale(.9); opacity: 0; } }
+.jy .steps li { background: var(--p-ink2); border-inline-start: .35rem solid var(--p-ink3); } .jy .steps li.ok { border-color: var(--sg-sign-green); } .jy .steps li.todo { border-color: var(--p-pop); }
+.jy .meter { border-radius: 0; transform: skewX(-20deg); } .jy .meter i { background: var(--p-hot); }
+.jy .toast { border: 0; border-radius: 0; padding: .7rem 1.8rem .7rem 2.1rem; background: linear-gradient(103deg, var(--p-hot) 0 .9rem, var(--p-ink) .95rem 1.2rem, var(--p-paper) 1.25rem); color: var(--p-ink); font-weight: 600; font-size: 1rem; clip-path: polygon(.4rem 0, 100% 6%, calc(100% - .8rem) 100%, 0 94%); box-shadow: none; }
+.jy .toast.bad { background: linear-gradient(103deg, var(--p-pop) 0 .9rem, var(--p-ink) .95rem 1.2rem, var(--p-paper) 1.25rem); } .jy .toast .i, .jy .toast.good > .i { color: var(--p-hot); } .jy .toast.bad .i { color: #b00020; } .jy .toast button { border: 0; border-radius: 0; background: var(--p-ink); color: var(--p-paper); font: italic 800 1rem/1 var(--sg-font-display); clip-path: var(--p-lean); padding-inline: 1rem; } .jy .toast button:hover { background: var(--p-hot); color: var(--p-on-hot); }
+.jy .passed { background: rgb(0 0 0 / .55); } .jy .passed .band { rotate: -5deg; inline-size: 120%; margin-inline: -10%; padding: 2.5rem 1.5rem; background: var(--p-ink); box-shadow: 0 0 0 .6rem var(--p-paper), 0 0 0 2.2rem var(--p-hot); animation: p-band .3s cubic-bezier(.1, .9, .3, 1); } @keyframes p-band { from { transform: translateX(-110vw); } }
+.jy .passed .big { font-size: clamp(3.5rem, 2rem + 8vw, 9rem); font-weight: 900; color: var(--p-paper); text-shadow: .045em .05em 0 var(--p-hot); animation: p-big .4s var(--p-snap) .12s both; } @keyframes p-big { from { transform: scale(2.6); opacity: 0; } } .jy .passed .line { block-size: .5rem; background: var(--p-hot); transform: skewX(-30deg); } .jy .passed .line::after { display: none; }
+
+/* from one to the other: three slabs and the name */
+.slash { position: fixed; inset: 0; z-index: 80; overflow: hidden; pointer-events: none; }
+.slash b { position: absolute; inset-block: -10%; inset-inline: -30%; background: var(--c); transform: translateX(-130%) skewX(-14deg); animation: p-slash .62s cubic-bezier(.5, 0, .3, 1) var(--d) both; } @keyframes p-slash { 42%, 52% { transform: translateX(0) skewX(-14deg); } to { transform: translateX(130%) skewX(-14deg); } }
+.slash span { position: absolute; inset: 0; display: grid; place-items: center; font: italic 900 clamp(9rem, 27vw, 26rem)/.8 var(--sg-font-display); font-stretch: 66%; text-transform: uppercase; color: #fff; rotate: -6deg; animation: p-name .5s cubic-bezier(.2, 1, .3, 1) .12s both; } @keyframes p-name { from { transform: translateX(-60vw); opacity: 0; } 30%, 72% { transform: none; opacity: 1; } to { transform: translateX(70vw); opacity: 0; } }
+
+@media (max-width: 78rem) { .jy .work { grid-template-columns: 14.75rem minmax(20rem, 1fr) 19.5rem; } .jy .rail button { padding-inline: .8rem; } }
+@media (max-width: 62rem) { .jy .work { grid-template-columns: minmax(0, 1fr); gap: .5rem; } .jy :is(.side, .see) { margin: 0; } .jy :is(.mid, .side, .see .stage) { clip-path: none; } }
+@media (max-width: 48rem) { .jy .bar { flex-wrap: wrap; } .jy .logo { margin-inline-end: auto; } .jy .rail { overflow: visible; flex-wrap: wrap; } }
+@media (prefers-reduced-motion: reduce) { .jy *, .jy *::before { transition: none !important; } .in-cut .in-tile, .jy dialog[open], .jy .passed :is(.band, .big) { animation: none; } .slash { display: none; } }

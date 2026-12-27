@@ -213,3 +213,18 @@ def test_what_hangs_on_a_bone_that_moved():
     assert np.allclose(m.points, p + [0, 1.2, 0.5])
     m, = studio.load(gltf.join([data], lean=True))
     assert np.allclose(m.points, p + [0, 1.2, 0.5]) and len(m.faces) == 1
+
+
+def test_renders_of_another_copy(game, tmp_path):
+    """Made in one JUNKYARD folder, shown in another: they are pointed at, and nothing is copied."""
+    at = tmp_path / "Other JUNKYARD" / "JUNKYARD" / "Renders"
+    (at / "characters").mkdir(parents=True)
+    (at / "characters" / "list.json").write_text(json.dumps({"rows": {"cs_mandy": {"state": "ok", "name": "Mandy", "files": {"face": "cs_mandy.face.webp"}}, "cs_null": {"state": "failed"}}}), encoding="utf-8")
+    page = Page(game)
+    assert page.ok("/api/lib")["renders"]["characters"] == 0
+    for named in (at, at / "characters", at.parent, at.parent.parent):
+        project.Project(str(game)).note_renders("")
+        assert page.ok("/api/lib/bring", {"folder": str(named)}) | {"can": 0} == {"folder": str(at), "characters": 1, "hairstyles": 0, "can": 0}
+    assert list(page.ok("/api/lib")["people"]) == ["cs_mandy"]
+    code, r = page.ask("/api/lib/bring", {"folder": str(tmp_path)})
+    assert code == 400 and "Renders" in r["error"] and page.ok("/api/lib")["renders"]["characters"] == 1

@@ -13,6 +13,7 @@ const PAGE = 90;
 
 // view(): the 3D view. busy(text): said on the stage. shows(): what is on the stage changed. plain(): the lead as made, for hair that stands still.
 export function createLooks({api, say, S, esc, icon, plural, Who, view, busy, shows, plain}) {
+  let named = '';   // the name that is up there already
   const $ = (s, r = document) => r.querySelector(s);
   const L = {cat: 'hair', q: '', chip: '', shown: PAGE, at: null, d: null, lists: new Map(), places: new Map(), stamp: 0, stage: null, asked: 0, following: false};
   const guard = f => async (...a) => { try { return await f(...a); } catch (e) { busy(''); say(e.message, 'bad'); } };
@@ -39,7 +40,7 @@ export function createLooks({api, say, S, esc, icon, plural, Who, view, busy, sh
     if (run) return `<div class="note live"><span class="spin"></span><p>${esc(taker.words())}</p><button type="button" class="soft" data-look-do="halt">Stop</button><div class="meter"><i style="inline-size:${Math.max(2, run.n / run.total * 100)}%"></i></div></div>`;
     if (j && !j.done) return `<div class="note live"><span class="spin"></span><p>${esc(j.text)}</p><span></span><div class="meter"><i style="inline-size:${Math.max(3, j.part * 100)}%"></i></div></div>`;
     if (L.cat === 'colours') return '';
-    if (!st.six) return `<div class="note">${icon('info')}<p>These have no pictures yet. SixNG, a free tool, takes them out of your own game and puts them on ${Who(S.who)}.</p><button type="button" class="soft" data-do="setup">Add it in Setup</button></div>`;
+    if (!st.six) return `<div class="note">${icon('info')}<p>${L.cat === 'hair' && r.hairstyles ? `${r.hairstyles.toLocaleString()} have a picture and a 3D model from your batch. SixNG, a free tool, adds the others and puts them` : 'These have no pictures yet. SixNG, a free tool, takes them out of your own game and puts them'} on ${Who(S.who)}.</p><button type="button" class="soft" data-do="setup">Add it in Setup</button></div>`;
     if (!st.scan) return `<div class="note">${icon('info')}<p>${j?.error ? esc(j.error) + ' ' : ''}Read them out of your own game once: ${L.cat === 'tattoos' ? 'the drawings, the part of the body and the texture' : 'names, models and places'} of every one the shops sell.</p><button type="button" class="soft" data-look-do="read">Read them</button></div>`;
     if (L.cat === 'hair' && r.can) return r.hairstyles < 30 ? `<div class="note">${icon('camera')}<p>${r.hairstyles ? `${r.hairstyles.toLocaleString()} have a 3D model. ` : ''}"Render hairstyles${S.st.system === 'windows' ? '.bat' : ''}" in the JUNKYARD folder makes a 3D model and a picture of every one the game's people wear. It can take hours, and goes on where it was.</p><button type="button" class="soft" data-look-do="render">Start it</button></div>` : '';
     return taker.offer(mine(L.cat), {app: 'JUNKYARD', who: Who(S.who), icon, act: k => `data-look-do="${k}"`});
@@ -50,12 +51,13 @@ export function createLooks({api, say, S, esc, icon, plural, Who, view, busy, sh
     for (const x of rows) chips.set(x.chip, (chips.get(x.chip) || 0) + 1);
     if (L.chip && !chips.has(L.chip)) L.chip = '';
     const list = L.chip ? rows.filter(x => x.chip === L.chip) : rows, was = $('.lib-scroll', el)?.scrollTop || 0, typing = document.activeElement?.id === 'looks-q', at = typing && $('#looks-q').selectionStart;
-    el.innerHTML = `<header class="lib-head"><div><h2>${label(L.cat)}</h2><p><span class="mark look">${icon('eye')}To look at</span> ${plural(list.length, 'item')} for ${Who(S.who)}</p></div>
+    el.innerHTML = `<header class="lib-head"><div><h2 aria-label="${label(L.cat)}">${window.WHATSNEW.letters(label(L.cat), named === L.cat)}</h2><p><span class="mark look">${icon('eye')}To look at</span> ${plural(list.length, 'item')} for ${Who(S.who)}</p></div>
         <label class="search">${icon('search')}<input id="looks-q" type="search" value="${esc(L.q)}" placeholder="Name, hash key or model" autocomplete="off" spellcheck="false" aria-label="Search ${label(L.cat).toLowerCase()}"></label>
         ${chips.size > 1 ? `<div class="chips">${[['', rows.length], ...[...chips].sort((a, b) => b[1] - a[1])].map(([c, n]) => `<button type="button" class="chip" data-look-chip="${esc(c)}" aria-pressed="${L.chip === c}">${esc(c || 'All')} <small>${n.toLocaleString()}</small></button>`).join('')}</div>` : ''}<div id="looks-note">${notice()}</div></header>
       <div class="lib-scroll"><div class="lib-grid ${L.cat}">${list.slice(0, L.shown).map((x, i) => `<article class="card2" aria-current="${L.at === x.id}" style="--i:${Math.min(i, 24)}"><button type="button" class="face" data-look-item="${esc(x.id)}"><span class="pic">${picture(x)}</span><b>${esc(x.n)}</b></button><button type="button" class="key" data-copy="${x.h.toUpperCase()}" title="Copy the hash key">${x.h.toUpperCase()}</button><small>${esc(x.style || x.chip)}</small></article>`).join('')}</div>
         ${list.length > L.shown ? `<button type="button" class="soft more" data-look-do="more">Show more of ${list.length.toLocaleString()}</button>` : list.length ? '' : `<p class="none">${L.cat === 'makeup' && !S.lib.scan ? 'Makeup has no list that comes with JUNKYARD: it is read out of your game.' : L.q.trim() ? `Nothing found for "${esc(L.q)}".` : `None of these are for ${Who(S.who)}. Press ${Who(S.who === 'jason' ? 'lucia' : 'jason')} at the top left.`}</p>`}</div>
       <div class="sheet look-sheet" id="look-sheet" hidden></div>`;
+    named = L.cat;
     if (!top) $('.lib-scroll', el).scrollTop = was;
     if (typing) { $('#looks-q').focus(); $('#looks-q').setSelectionRange(at, at); }
     sheet();

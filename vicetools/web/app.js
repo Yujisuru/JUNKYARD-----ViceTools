@@ -748,7 +748,22 @@ const lib = createLibrary({api, say, S, esc, icon, plural, shape, Who, everyone,
     await lead();
     await wear(id);
   })}});
+let snow = '';
+function zap() {   // from one page to the next, as a set changes its channel
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!snow) {
+    const c = Object.assign(document.createElement('canvas'), {width: 128, height: 128}), g = c.getContext('2d'), d = g.createImageData(128, 128);
+    for (let i = 0; i < d.data.length; i += 4) { const v = 70 + Math.random() * 120; d.data.set([v, v, v, 255], i); }
+    g.putImageData(d, 0, 0);
+    snow = c.toDataURL();
+  }
+  const el = Object.assign(document.createElement('div'), {className: 'snow'});
+  el.style.backgroundImage = `url(${snow})`;
+  document.body.append(el);
+  setTimeout(() => el.remove(), 380);
+}
 function setMode(m) {
+  if (S.mode && S.mode !== m) zap();
   S.mode = m;
   for (const b of document.querySelectorAll('#modes [data-mode]')) b.setAttribute('aria-current', b.dataset.mode === m);
   $('#lib').hidden = m !== 'library';
